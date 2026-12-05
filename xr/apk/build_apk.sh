@@ -41,8 +41,8 @@ command -v bubblewrap >/dev/null || { echo "bubblewrap이 없습니다: npm inst
 
 domain="${domain#http://}"; domain="${domain#https://}"; domain="${domain%%/*}"
 base="https://$domain"
-start="/quest/index.html"
-[ -n "$token" ] && start="$start?token=$token"
+start="/quest/index.html?app=1"                 # app=1: 앱이면 버튼 없이 바로 XR로 (index.js)
+[ -n "$token" ] && start="$start&token=$token"
 
 curl -fsS -H 'ngrok-skip-browser-warning: 1' "$base/api/health" >/dev/null \
   || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요."

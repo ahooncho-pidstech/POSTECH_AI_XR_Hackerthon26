@@ -41,28 +41,34 @@ class CrystalSystem extends createSystem({}) {
 world.registerSystem(CrystalSystem);
 emit('struct');
 
-// 4) 시작 버튼 (브라우저) / Quest 앱(PWA)에서는 열자마자 XR로
+// 4) 시작 버튼 (브라우저) / Quest 앱(APK, 몰입형 PWA)에서는 열자마자 XR로
+// 앱 안에서는 2D 화면이 없다: XR에 들어가기 전까지 Quest는 별이 지나가는 로딩 화면만 보여 준다.
+// 그래서 앱이면 버튼을 기다리지 않고, 마이크 권한 창도 먼저 띄우지 않는다(보이지 않는 창을 기다리며 멈춘다).
+// 앱 판별: Meta PWA 문서의 getDigitalGoodsService, TWA가 넘기는 referrer(android-app://), APK 시작 주소의 ?app=1
+const inApp = window.getDigitalGoodsService !== undefined || document.referrer.startsWith('android-app://') || new URLSearchParams(location.search).has('app');
 async function enter() {
   let asked = false;
   try {
-    // 마이크 권한을 아직 안 정했으면 XR 밖에서 먼저 묻는다 (XR 안에서 뜬 권한 창은 가려지거나 세션을 끊는다)
-    if (await agent.micPermission() === 'prompt') { asked = true; await agent.micWarm(); }
+    // 브라우저: 마이크 권한을 아직 안 정했으면 XR 밖에서 먼저 묻는다 (XR 안에서 뜬 권한 창은 가려지거나 세션을 끊는다)
+    if (!inApp && await agent.micPermission() === 'prompt') { asked = true; await agent.micWarm(); }
     await world.launchXR();
     agent.micWarm(true);
+    return true;
   } catch (e) {
     console.error(e);
     startMsg.textContent = asked ? '마이크 설정을 마쳤습니다. 한 번 더 누르세요.' : '이 기기에서는 XR을 시작할 수 없습니다. Meta Quest 브라우저에서 여세요.';
     startMsg.className = asked ? '' : 'err';
+    return false;
   }
 }
 startBtn.onclick = enter;
 const support = navigator.xr ? await navigator.xr.isSessionSupported('immersive-ar').catch(() => false) : false;
-startBtn.disabled = !support;
-startBtn.textContent = support ? '내 공간에 띄우기' : 'Quest에서 여세요';
-if (!support) startMsg.textContent = '이 화면은 Meta Quest 전용입니다. 휴대폰과 PC는 첫 화면(/)을 쓰세요.';
+startBtn.disabled = !support && !inApp;
+startBtn.textContent = support || inApp ? '내 공간에 띄우기' : 'Quest에서 여세요';
+if (!support && !inApp) startMsg.textContent = '이 화면은 Meta Quest 전용입니다. 휴대폰과 PC는 첫 화면(/)을 쓰세요.';
 world.visibilityState.subscribe(v => { document.getElementById('start').style.display = v === VisibilityState.NonImmersive ? 'flex' : 'none'; });
-// Quest 앱으로 설치한 PWA(몰입형)는 아이콘을 누른 것이 사용자 동작: 바로 세션을 연다 (Meta PWA 문서)
-if (support && window.getDigitalGoodsService !== undefined) enter();
+// 앱: 바로 들어가고, 실패하면 1초마다 몇 번 더 (세션 준비가 늦는 경우)
+if (inApp) (async () => { for (let i = 0; i < 10 && !(await enter()); i++) await new Promise(r => setTimeout(r, 1000)); })();
 
 agent.health();
 setInterval(() => { if (!A.busy) agent.health(); }, 30000);
