@@ -11,7 +11,7 @@
 //  - 오른쪽 AI 창에 답 수준(쉽게/자세히)과 소리 켜기를 둔다. 도구 막대는 보기 켜고 끄기만 (숨긴 메뉴 없음).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Box, Link, Axis3d, Layers, Rotate3d,
-  Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves } from './uikit-bridge.js';
+  Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves, Eye } from './uikit-bridge.js';
 import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from '../../web/js/state.js';
 import { EXAMPLES } from '../../web/js/content.js';
 import { hklText, moirePeriod, isHex } from '../../web/js/science.js';
@@ -384,20 +384,86 @@ function renderLeft() {
   if (tab === 'orb') return orbCard(P, d);
   structCard(P, d);
 }
+let openSec = new Set();   // 구조 탭에서 펼친 묶음 (격자/대칭/자리/계산값)
+function secRow(key, title, aside, body) {
+  const on = openSec.has(key);
+  const head = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 16, paddingRight: 14, cursor: 'pointer', borderRadius: 16,
+    hover: { backgroundColor: 'rgba(255,255,255,0.05)' }, onClick: () => { on ? openSec.delete(key) : openSec.add(key); renderLeft(); } });
+  head.add(txt(title, { fontSize: 16, fontWeight: 'semi-bold', lineHeight: 1.2 }), new UI.Container({ flexGrow: 1 }),
+    ...(Array.isArray(aside) ? [line(aside)] : [txt(aside, { fontSize: 14, color: T3, lineHeight: 1.2 })]),
+    new (on ? ChevronDown : ChevronRight)({ width: 18, height: 18, color: T3 }));
+  const c = col({ gap: 0, borderRadius: 16, backgroundColor: on ? S2 : 'rgba(255,255,255,0.035)' }, head);
+  if (on && body) c.add(body);
+  return c;
+}
+// 이름-값 줄들 (펼친 묶음 안). r = [이름, 값, 오른쪽 부품?]
+const kvRows = rows => col({ gap: 10, paddingX: 16, paddingBottom: 16 }, ...rows.filter(Boolean).map(([a, v, extra]) =>
+  row({ gap: 8, alignItems: 'center', minHeight: 26 }, txt(a, { fontSize: 14, color: T3, width: 96, lineHeight: 1.3 }),
+    typeof v === 'string' ? txt(v, { fontSize: 16, lineHeight: 1.3, flexShrink: 1 }) : v, extra ? new UI.Container({ flexGrow: 1 }) : null, extra || null)));
+const eyeBtn = (on, f) => btn(on ? '켜짐' : '보이기', f, { Icon: Eye, size: 'sm', on, variant: on ? 'primary' : 'secondary' });
 function structCard(P, d) {
-  const F = facts(d), k = kindOf(d);
-  // 핵심 수치 4개: 작은 이름 위, 큰 값 아래. 입방정은 a 하나, 직각이면 90°
-  const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|분자량|크기|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 4).map(r => [...r]);
-  for (const r of keyRows) { const v = r[1].replace(/ Å$/, '').split(', ');
-    if (r[0] === 'a, b, c' && v.every(x => x === v[0])) { r[0] = 'a'; r[1] = `${v[0]} Å`; }
-    if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°';
-    if (r[0] === '밴드갭') r[0] = '밴드갭 (DFT)'; }
-  // 두 칸씩 줄로 (flexWrap 줄은 높이를 덜 재서 아래 칸이 창 밖으로 잘렸다)
+  const F = facts(d), k = kindOf(d), Fx = Object.fromEntries(F.rows);
+  const crystal = Array.isArray(d.lattice) && k !== 'molecule';
+  // 머리: 화학식 + 이름 / 공간군 · 번호 · 결정계 · 출처
+  if (crystal) {
+    const name = k === 'bulk' ? firstName(d) : label(d).sub;
+    P.add(line([...chemParts(k === 'slab' ? shortName(d) : d.formula, 34, 'semi-bold'), name ? { t: name, fs: 17, color: T2, ml: 12, shrink: true } : null].filter(Boolean)));
+    P.add(line([...symParts(d, 18, 'rgba(255,255,255,0.93)'), d.sg_number ? { t: `${d.sg_number}번`, fs: 14, color: T3, ml: 12 } : null, d.system ? { t: `${d.system}계`, fs: 14, color: T3, ml: 12 } : null,
+      F.src ? { t: F.src, fs: 14, color: T3, ml: 12 } : null].filter(Boolean)));
+    // 원소 범례 + 조성 막대 (색 = 결정 속 원자 색)
+    const C = {}; for (const e of d.species) C[e] = (C[e] || 0) + 1;
+    const els = Object.entries(C), colr = e => d.colors?.[e] || '#aaaaaa';
+    P.add(row({ gap: 14 }, ...els.map(([e, n]) => row({ gap: 6 }, new UI.Container({ width: 12, height: 12, borderRadius: 6, backgroundColor: colr(e) }),
+      line([{ t: e, f: 'stix', fs: 18, w: 'semi-bold' }, { t: `${n}개`, fs: 14, color: T2, ml: 6 }]))),
+      row({ flexGrow: 1, gap: 2, height: 8 }, ...els.map(([e, n]) => new UI.Container({ flexGrow: n, flexBasis: 0, height: 8, borderRadius: 4, backgroundColor: colr(e) })))));
+  }
+  // 핵심 수치 4개: 격자 상수(서로 다른 것만), 밴드갭, 밀도. 없으면 원자 수 등
+  const keyRows = [];
+  if (crystal) {
+    const [a, b, c] = d.abc.map(v => v.toFixed(3)), names = a === b && b === c ? [['a', a]] : a === b ? [['a', a], ['c', c]] : [['a', a], ['b', b], ['c', c]];
+    if (names.length === 3) keyRows.push(['a, b, c', `${a}, ${b}, ${c} Å`]); else names.forEach(([n, v]) => keyRows.push([n, `${v} Å`]));
+    if (!d.angles.every(x => Math.abs(x - 90) < 0.01)) keyRows.push(['α, β, γ', Fx['α, β, γ'].split(', ').every(x => x === '90.00°') ? '90°' : Fx['α, β, γ']]);
+    if (d.props?.band_gap != null) keyRows.push(['밴드갭 (DFT)', d.props.band_gap > 0 ? `${d.props.band_gap.toFixed(2)} eV` : '0 (금속)']);
+    if (d.props?.density != null) keyRows.push(['밀도', `${d.props.density.toFixed(2)} g/cm³`]);
+    if (keyRows.length < 4) keyRows.push(['원자 수', `${d.species.length}개`]);
+    for (const r of F.rows) if (keyRows.length < 4 && /^(치환|공공|표면|흡착|농도)$/.test(r[0])) keyRows.push([...r]);
+  } else keyRows.push(...F.rows.filter(r => /^(원자 수|분자량|크기|모양)$/.test(r[0])).map(r => [...r]));
+  const tiles = keyRows.slice(0, 4);
   const tile = ([a, b]) => box({ gap: 2, flexGrow: 1, flexBasis: 0 },
-    txt(a, { fontSize: 13, color: T3, ...(/^[a-zαβγ, ]+$/.test(a) ? { fontFamily: /^[a-z]/.test(a) ? 'stixi' : 'pretendard' } : {}) }),
+    txt(a, { fontSize: 14, color: T3, ...(/^[a-zαβγ, ]+$/.test(a) ? { fontFamily: /^[a-z]/.test(a) ? 'stixi' : 'pretendard' } : {}) }),
     txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 }));
-  for (let j = 0; j < keyRows.length; j += 2)
-    P.add(row({ gap: 12, alignItems: 'stretch', alignSelf: 'stretch' }, tile(keyRows[j]), keyRows[j + 1] ? tile(keyRows[j + 1]) : box({ flexGrow: 1, flexBasis: 0, backgroundColor: 'rgba(0,0,0,0)' })));
+  for (let j = 0; j < tiles.length; j += 2)
+    P.add(row({ gap: 10, alignItems: 'stretch', alignSelf: 'stretch' }, tile(tiles[j]), tiles[j + 1] ? tile(tiles[j + 1]) : box({ flexGrow: 1, flexBasis: 0, backgroundColor: 'rgba(0,0,0,0)' })));
+  // 접히는 묶음: 처음엔 접혀 있고 오른쪽에 요약, 누르면 펼친다
+  if (crystal) {
+    const L = F.sections.find(x => x.h === '격자'), V = Fx['부피'];
+    P.add(secRow('latt', '격자', `부피 ${V}, 원자 ${d.species.length}개`, kvRows(L.rows.map(r => [r[0], r[1]]))));
+    if (hasSymmetry(d)) {
+      const nAx = {}; for (const x of d.axes) nAx[x.n] = (nAx[x.n] || 0) + 1;
+      const rot = Object.entries(nAx).sort((a, b) => b[0] - a[0]).map(([n, c]) => `${n}회 ${c}개`).join(', ') || '없음';
+      const pg = d.pointgroup && d.pointgroup !== '-' ? line(sgParts(d.pointgroup, 17, 'rgba(255,255,255,0.93)')) : '-';
+      P.add(secRow('sym', '대칭', [...(d.pointgroup ? sgParts(d.pointgroup, 16, T3) : []), { t: `, 거울면 ${d.mirrors.length}개`, fs: 14, color: T3 }],
+        kvRows([['점군', pg], ['회전축', rot, d.axes.length ? eyeBtn(!!S.axes, () => { S.axes = !S.axes; emitView(); }) : null],
+          ['거울면', `${d.mirrors.length}개`, d.mirrors.length ? eyeBtn(!!S.mirrors, () => { S.mirrors = !S.mirrors; emitView(); }) : null],
+          ['반전 중심', d.inversion ? '있음' : '없음']])));
+    }
+    if (d.sites?.length) {
+      const an = ANAL[d.mp] && ANAL[d.mp] !== 'loading' ? ANAL[d.mp] : null;
+      const siteRows = col({ gap: 6, paddingX: 10, paddingBottom: 12 }, ...d.sites.slice(0, 6).map(s => {
+        const a = an?.sites?.find(x => x.el === s.el && x.wyckoff === s.w) || an?.sites?.find(x => x.el === s.el);
+        const xyz = d.frac[s.idx?.[0] ?? s.i]?.map(v => +v.toFixed(3)).join(', ');
+        return row({ gap: 10, height: 46, paddingX: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' },
+          new UI.Container({ width: 12, height: 12, borderRadius: 6, backgroundColor: d.colors?.[s.el] || '#aaa' }),
+          line([{ t: s.el, f: 'stix', fs: 19, w: 'semi-bold' }, { t: s.w.slice(0, -1), f: 'stix', fs: 17, ml: 8 }, { t: s.w.slice(-1), f: 'stixi', fs: 17 }]),
+          new UI.Container({ flexGrow: 1 }), txt(xyz ? `(${xyz})` : '', { fontSize: 14, color: T3 }),
+          a ? txt(`${a.shape || ''}${a.shape ? ', ' : ''}${a.cn}배위`, { fontSize: 14, color: T2 }) : null);
+      }));
+      P.add(secRow('site', '원자 자리', d.sites.slice(0, 4).map(s => `${s.el} ${s.w}`).join(', '), siteRows));
+    }
+    const cv = F.sections.find(x => x.h === '계산값');
+    if (cv) P.add(secRow('calc', '계산값', 'Materials Project', col({ gap: 0 }, kvRows(cv.rows.map(r => [r[0], r[1]])),
+      txt('DFT 값, 밴드갭은 실제보다 작음', { fontSize: 14, color: T3, paddingX: 16, paddingBottom: 14 }))));
+  }
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt(warn, { fontSize: 14, color: '#ffd98a' }));
   // 바뀐 점 (결함 모델): 도핑 종류, 운반자 농도, 원자 위치를 풀었으면 이동, 거리, 에너지
@@ -838,4 +904,4 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ renderMs, root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
+export const vrDebug = () => ({ renderMs, root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, openSec: (...k) => { openSec = new Set(k); renderLeft(); }, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
