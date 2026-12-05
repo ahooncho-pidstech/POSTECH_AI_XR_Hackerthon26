@@ -2,7 +2,12 @@
 # Crystal XR → Meta Quest 앱(APK). Meta가 지금 안내하는 방식(Bubblewrap, 몰입형 PWA)으로 만든다. Mac/Linux.
 #
 #   xr/apk/build_apk.sh <도메인> [APP_TOKEN] [버전번호]   (APP_TOKEN을 빼면 .env에서 읽는다. 버전만 줄 때는 토큰 자리에 "")
-#   예) xr/apk/build_apk.sh rundown-step-subsystem.ngrok-free.dev "$APP_TOKEN" 1
+#   예) xr/apk/build_apk.sh my-mac.tailXXXX.ts.net        (토큰은 .env의 APP_TOKEN, 버전 1)
+#
+# 공개 주소는 ngrok 무료 주소를 쓰면 안 된다: 브라우저처럼 보이는 요청에 ngrok 경고 페이지(HTML)를 주는데,
+# Quest가 /.well-known/assetlinks.json 을 그렇게 받아 확인에 실패하고 앱을 바로 닫는다 (2026-12-06 실기기 확인).
+# 대신 Tailscale Funnel(무료, 경고 페이지 없음, 주소 고정): tailscale funnel --bg 8000
+# 확인: curl -s -A "Mozilla/5.0" https://<주소>/.well-known/assetlinks.json 이 JSON이어야 한다.
 #
 # 처음 한 번:
 #   npm install --global @meta-quest/bubblewrap-cli
@@ -16,11 +21,11 @@
 #      몰입형 앱은 이 확인이 실패하면 실행되지 않는다. 서버를 다시 켤 필요는 없다(요청마다 파일을 읽음).
 # 결과: xr/apk/crystal-xr.apk → adb install -r xr/apk/crystal-xr.apk
 #
-# APK는 서버 주소를 여는 껍데기다. 시연할 때 노트북 서버와 ngrok이 켜져 있어야 한다.
+# APK는 서버 주소를 여는 껍데기다. 시연할 때 노트북 서버와 공개 주소(Tailscale Funnel)가 켜져 있어야 한다.
 # 토큰을 넣으면 APK 안 시작 주소에 들어가므로, 이 APK는 팀 밖에 나눠 주지 않는다.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-domain="${1:?도메인을 주세요 (예: name.ngrok-free.dev)}"
+domain="${1:?도메인을 주세요 (예: my-mac.tailXXXX.ts.net)}"
 token="${2:-}"
 # 토큰을 안 주면 저장소의 .env에서 APP_TOKEN을 읽는다 (긴 토큰을 명령줄에 붙여 넣지 않아도 되게)
 envf="$here/../../.env"
@@ -40,7 +45,7 @@ start="/quest/index.html"
 [ -n "$token" ] && start="$start?token=$token"
 
 curl -fsS -H 'ngrok-skip-browser-warning: 1' "$base/api/health" >/dev/null \
-  || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 ngrok이 켜져 있는지 확인하세요."
+  || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요."
 
 # 아이콘은 이 컴퓨터에서 바로 준다: bubblewrap이 ngrok 주소로 받으면 ngrok 안내 페이지(HTML)가 와서
 # "invalid Content-Type text/html"로 멈추는 일이 있었다 (서버가 꺼졌거나 ngrok 무료 경고 페이지)
@@ -51,7 +56,9 @@ sleep 1
 ibase="http://127.0.0.1:$iport"
 curl -fsS -o /dev/null "$ibase/icons/icon-512.png" || { echo "아이콘을 이 컴퓨터에서 줄 수 없습니다 ($web/icons)."; exit 1; }
 ct="$(curl -sI "$base/icons/icon-512.png" | awk -F': ' 'tolower($1)=="content-type"{print $2}' | tr -d '\r')"
-[ "$ct" = "image/png" ] || echo "경고: $base 가 그림 대신 '$ct'를 돌려줍니다. 서버와 ngrok이 켜져 있는지 확인하세요 (APK는 만들어지지만 실행하려면 필요)."
+al="$(curl -s -A 'Mozilla/5.0 (Linux; Android 12) Chrome/120' "$base/.well-known/assetlinks.json" | head -c 1)"
+[ "$al" = "[" ] || [ ! -f "$here/assetlinks.json" ] || echo "경고: 브라우저로 보면 $base/.well-known/assetlinks.json 이 JSON이 아닙니다 (ngrok 무료 경고 페이지?). 이러면 Quest에서 앱이 열리자마자 닫힙니다."
+[ "$ct" = "image/png" ] || echo "경고: $base 가 그림 대신 '$ct'를 돌려줍니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요 (APK는 만들어지지만 실행하려면 필요)."
 
 work="$here/build"; mkdir -p "$work"
 ks="$work/crystal.keystore"

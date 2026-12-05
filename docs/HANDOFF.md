@@ -22,8 +22,12 @@
 - 그래서 Quest는 `xr/quest/` (IWSDK, 패스스루 AR) 앱을 씁니다. 주소 `/quest/`. 웹과 휴대폰은 그대로 `/`.
 - 패널은 Horizon 부품만(Panel, Button, Toggle, Divider). 시안: `docs/mockups/quest_iwsdk_*.png`. Meta 규칙 요약: `docs/research/meta_quest_guidelines.md`.
 - APK는 Meta가 지금 안내하는 Bubblewrap(몰입형 PWA)으로 `xr/apk/build_apk.sh`. 옛 `ovr-platform-util create-pwa` 방식은 지웠습니다.
-- 아직 Quest 앱에 없는 것: 측정 판(XRD, SAED), 계산 탭, 원자 편집, 원자 고르기, 검색칸. 웹 `/`의 옛 VR 패널(`ui-vr.js`)에는 남아 있습니다.
-- 실제 기기와 실제 AI 키로는 아직 시험 못 함(클라우드에 키 없음). 에뮬레이터 시험: `tests/xr/quest_iwsdk.js`.
+- 패널 코드는 `xr/quest/src/ui-quest.js` (옛 `panels.js`는 없음). 웹 VR 화면(`ui-vr.js`)의 기능(측정, 계산, 원자 편집, 오비탈, 모아레)을 모두 갖춤. 기능별 검증 사진: `node tests/xr/quest_verify.js http://localhost:8000/quest/` → `docs/verify/quest/`.
+- 사용자 평가(2026-12-06): 왼쪽 패널과 EELS 그래프가 아직 매우 마음에 들지 않음. 다음 세션에서 다시 디자인할 것.
+- 2026-12-06 사용자 Mac에서 APK를 만들어 Quest 실기기에 설치함. 겪은 문제와 해결:
+  - bubblewrap이 JDK와 Android SDK 압축 풀기에서 말없이 끝남 → brew openjdk@17과 Google commandlinetools zip을 직접 두고 `~/.bubblewrap/config.json`에 경로 지정. Mac에서 jdkPath는 `.../openjdk.jdk`까지(`Contents/Home`은 bubblewrap이 붙임).
+  - ngrok 무료 주소는 브라우저 요청에 경고 HTML을 줘서 Quest의 assetlinks 확인이 실패, 앱이 열리자마자 닫힘 → Tailscale Funnel(`tailscale funnel --bg 8000`)로 바꿈.
+  - 스크립트는 아이콘과 매니페스트를 이 컴퓨터에서 읽고, 토큰을 빼면 `.env`의 APP_TOKEN을 씀.
 
 ## 2. 사용자와 일하는 방식 (계속 유효)
 

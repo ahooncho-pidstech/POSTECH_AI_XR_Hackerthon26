@@ -22,7 +22,7 @@ xr\run.ps1 [-Domain <name>.ngrok-free.app]          # server + optional ngrok tu
 .venv\Scripts\python recipes.py --update            # download full ALD DB (data/) + MP synthesis (out/recipes/)
 .venv\Scripts\python recipes.py HfO2                # recipe search smoke test
 cd xr\quest; npm install; npm run build              # Quest app (IWSDK) → xr/web/quest/ (committed; served at /quest/)
-xr/apk/build_apk.sh <domain> [APP_TOKEN] [version]   # Quest APK via Meta Bubblewrap (macOS/Linux; npm i -g @meta-quest/bubblewrap-cli)
+xr/apk/build_apk.sh <domain> [APP_TOKEN] [version]   # Quest APK via Meta Bubblewrap (macOS/Linux; npm i -g @meta-quest/bubblewrap-cli; token defaults to .env APP_TOKEN). Public URL must be Tailscale Funnel (`tailscale funnel --bg 8000`), NOT ngrok free: its browser-warning HTML breaks the assetlinks check and the app closes on launch
 ```
 
 Env vars come from `.env` at repo root (loaded by `front.py` via `load_dotenv()`): `ANTHROPIC_API_KEY`, `MP_API_KEY` (required); `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `WHISPER_MODEL` (default `small`), `APP_TOKEN` (if set, every `/api` request needs `X-App-Token` header or `?token=`). Keys stay on the server only — never put them in `xr/web/` or the APK.
