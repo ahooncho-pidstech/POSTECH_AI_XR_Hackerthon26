@@ -39,6 +39,7 @@ scene.init(container, { renderer: world.renderer, scene: world.scene, camera: wo
 vr.initVR(Object.assign(Object.create(scene), { fontBase: '../' }));
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));
 agent.setHaptic(scene.haptic);
+agent.setInXR(() => !!scene.session);
 
 // 3) 매 프레임: 결정(회전, 애니메이션, 컨트롤러 입력)과 패널. 세션이 열리고 닫힐 때 웹 VR과 같은 알림
 let wasXR = false;

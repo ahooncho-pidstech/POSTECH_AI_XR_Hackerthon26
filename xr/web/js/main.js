@@ -39,6 +39,7 @@ async function toggleXR(mode) {
 initWeb({ resetView: scene.resetView, setViewShift: scene.setViewShift, toggleXR, picked: scene.picked, unpick: scene.unpick });
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));
 agent.setHaptic(scene.haptic);
+agent.setInXR(() => !!scene.session);
 emit('struct');
 
 scene.xrSupport().then(x => { setXRButtons(x); if (x.vr) loadVR(); });

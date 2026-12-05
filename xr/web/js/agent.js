@@ -104,7 +104,7 @@ export async function ask(text) {
   if (A.online === false) { await health(); if (!A.online) { A.err = 'AI에 연결되지 않았습니다.'; return emit('agent'); } }
   stopSpeak(); A.heard = text; A.live = null; busy('생각하는 중…');
   const d = cur();
-  const body = JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...cmpCtx() } });
+  const body = JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...(inXR() ? { device: 'xr' } : {}), ...cmpCtx() } });
   const fail = e => { A.busy = ''; A.live = null; A.err = /fetch|NetworkError|network/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message; emit('agent'); };
   try {
     const headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
@@ -352,6 +352,9 @@ export function resetChat() {
 let micStream = null, rec = null, chunks = [];
 export let onHaptic = () => { };
 export const setHaptic = f => { onHaptic = f; };
+// 헤드셋 안(XR 세션)에서 물으면 서버가 답을 더 짧게 한다 (패널 글자는 읽기 힘들고 귀로 듣는다)
+let inXR = () => false;
+export const setInXR = f => { inXR = f; };
 // 마이크는 한 번 열면 계속 쓴다 (누를 때마다 열면 기기가 매번 권한을 묻고, VR 안에서 뜬 권한 창은 VR과 부딪친다).
 // 트랙이 끝났으면(기기가 잠들었다 깨는 등) 다시 연다.
 const liveMic = s => !!s && s.getAudioTracks().some(t => t.readyState === 'live');

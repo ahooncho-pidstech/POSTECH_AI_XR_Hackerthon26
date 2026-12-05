@@ -67,6 +67,7 @@ XR 화면 규칙 (이 답변은 Meta Quest·휴대폰의 XR 결정구조·분자
 - 사용자 메시지 앞의 [화면: ...]은 지금 화면에 떠 있는 물질이다. "이거", "이 구조"는 그 물질을 뜻한다. 이미 조회한 물질이면 다시 조회하지 않아도 된다.
 - 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다.
 - [답 수준: 쉽게]면 학부생 눈높이로 개념(대칭, 면, 회절 조건)을 화면과 연결해 설명한다. [답 수준: 자세히]면 대학원 연구자 기준으로 짧게, 숫자·모델의 한계·다음에 할 계산(완화, 수렴 확인 등)을 중심으로 답한다.
+- [기기: 헤드셋]이 붙으면 헤드셋 안에서 듣고 있다. 본문은 2~3문장, 150자 안팎으로 가장 중요한 것 하나만 말하고 나머지는 화면(set_view 등)으로 보여 준다. 이 규칙이 위의 350자 안팎보다 앞선다. 다음 질문 줄은 그대로 쓴다.
 
 연구용 구조 도구 (모든 구조는 id로 가리킨다: MP는 mp-id, 업로드는 upload1, 만든 구조는 mp-149/defect1 같은 id):
 - make_supercell / make_defect / make_slab은 기존 구조(base)에서 새 구조를 만들어 화면에 띄운다.
@@ -508,6 +509,8 @@ class XRAgent(front.Agent):
             lv = context.get("level") or {"class": "easy", "research": "deep"}.get(context.get("mode"))
             if lv in ("easy", "deep"):
                 prefix = f"[답 수준: {'쉽게' if lv == 'easy' else '자세히'}]" + prefix
+            if context.get("device") == "xr":
+                prefix = "[기기: 헤드셋]" + prefix
         out = self.ask(prefix + text, on_event=on_event)
         show = self.turn_view.get("mp_id") or (self.turn_structs[-1]["mp"] if self.turn_structs else None)
         return dict(answer=out["answer"], followups=out["followups"], structures=self.turn_structs,
