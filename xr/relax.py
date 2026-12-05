@@ -51,7 +51,7 @@ def calculator():
         elif MODEL == "orb-v3":
             from orb_models.forcefield import pretrained
             from orb_models.forcefield.calculator import ORBCalculator
-            _calc = ORBCalculator(pretrained.orb_v3_conservative_inf_mpa(device="cpu", precision="float32-highest"), device="cpu")
+            _calc = ORBCalculator(pretrained.orb_v3_conservative_inf_mpa(device="cpu", precision="float32-highest", compile=False), device="cpu")
     return _calc
 
 

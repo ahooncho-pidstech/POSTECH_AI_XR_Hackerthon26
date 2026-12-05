@@ -22,7 +22,7 @@ def _orb(fn):
     def f():
         from orb_models.forcefield import pretrained
         from orb_models.forcefield.calculator import ORBCalculator
-        orbff = getattr(pretrained, fn)(device="cpu", precision="float32-highest")
+        orbff = getattr(pretrained, fn)(device="cpu", precision="float32-highest", compile=False)   # Windows엔 torch.compile용 MSVC가 없음
         return ORBCalculator(orbff, device="cpu")
     return f
 

@@ -1,0 +1,352 @@
+{
+ "model": "orb-v3",
+ "note": "ORB v3 conservative (MPtrj+Alex)",
+ "rattle": 0.0,
+ "fmax": 0.02,
+ "endmember": [
+  {
+   "case": "GaAs→AlAs",
+   "target_mp": "mp-2172",
+   "vol_err_pct": 3.2,
+   "unrelaxed_vol_err_pct": 3.98,
+   "bond_err": 0.0258,
+   "steps": 7,
+   "sec": 11.4
+  },
+  {
+   "case": "GaAs→InAs",
+   "target_mp": "mp-20305",
+   "vol_err_pct": 4.19,
+   "unrelaxed_vol_err_pct": -16.53,
+   "bond_err": 0.0363,
+   "steps": 7,
+   "sec": 5.1
+  },
+  {
+   "case": "GaAs→GaP",
+   "target_mp": "mp-2490",
+   "vol_err_pct": 3.01,
+   "unrelaxed_vol_err_pct": 17.35,
+   "bond_err": 0.0233,
+   "steps": 28,
+   "sec": 19.7
+  },
+  {
+   "case": "GaAs→GaSb",
+   "target_mp": "mp-1156",
+   "vol_err_pct": 4.07,
+   "unrelaxed_vol_err_pct": -17.75,
+   "bond_err": 0.0353,
+   "steps": 21,
+   "sec": 13.1
+  },
+  {
+   "case": "GaAs→AlP",
+   "target_mp": "mp-1550",
+   "vol_err_pct": 1.52,
+   "unrelaxed_vol_err_pct": 15.98,
+   "bond_err": 0.0119,
+   "steps": 18,
+   "sec": 12.5
+  },
+  {
+   "case": "GaAs→InP",
+   "target_mp": "mp-20351",
+   "vol_err_pct": 2.88,
+   "unrelaxed_vol_err_pct": -7.61,
+   "bond_err": 0.0242,
+   "steps": 20,
+   "sec": 12.9
+  },
+  {
+   "case": "Si→Ge",
+   "target_mp": "mp-32",
+   "vol_err_pct": 4.44,
+   "unrelaxed_vol_err_pct": -11.73,
+   "bond_err": 0.0357,
+   "steps": 21,
+   "sec": 14.4
+  },
+  {
+   "case": "Si→C",
+   "target_mp": "mp-66",
+   "vol_err_pct": 0.87,
+   "unrelaxed_vol_err_pct": 257.32,
+   "bond_err": 0.0039,
+   "steps": 40,
+   "sec": 45.7
+  },
+  {
+   "case": "GaN→AlN",
+   "target_mp": "mp-661",
+   "vol_err_pct": 0.05,
+   "unrelaxed_vol_err_pct": 7.53,
+   "bond_err": 0.0003,
+   "steps": 26,
+   "sec": 20.2
+  },
+  {
+   "case": "GaN→InN",
+   "target_mp": "mp-22205",
+   "vol_err_pct": 2.85,
+   "unrelaxed_vol_err_pct": -26.94,
+   "bond_err": 0.0201,
+   "steps": 26,
+   "sec": 14.0
+  },
+  {
+   "case": "ZnS→ZnSe",
+   "target_mp": "mp-1190",
+   "vol_err_pct": 4.27,
+   "unrelaxed_vol_err_pct": -13.99,
+   "bond_err": 0.0344,
+   "steps": 21,
+   "sec": 14.9
+  },
+  {
+   "case": "ZnS→ZnTe",
+   "target_mp": "mp-2176",
+   "vol_err_pct": 3.78,
+   "unrelaxed_vol_err_pct": -31.49,
+   "bond_err": 0.0327,
+   "steps": 22,
+   "sec": 18.3
+  },
+  {
+   "case": "ZnS→CdTe",
+   "target_mp": "mp-406",
+   "vol_err_pct": 2.98,
+   "unrelaxed_vol_err_pct": -44.72,
+   "bond_err": 0.0278,
+   "steps": 23,
+   "sec": 19.7
+  },
+  {
+   "case": "CdTe→HgTe",
+   "target_mp": "mp-2730",
+   "vol_err_pct": 4.08,
+   "unrelaxed_vol_err_pct": -0.72,
+   "bond_err": 0.0377,
+   "steps": 20,
+   "sec": 18.8
+  },
+  {
+   "case": "CdTe→CdSe",
+   "target_mp": "mp-2691",
+   "vol_err_pct": 3.5,
+   "unrelaxed_vol_err_pct": 22.16,
+   "bond_err": 0.0306,
+   "steps": 9,
+   "sec": 5.6
+  },
+  {
+   "case": "TiO2→SnO2",
+   "target_mp": "mp-856",
+   "vol_err_pct": 3.89,
+   "unrelaxed_vol_err_pct": -14.02,
+   "bond_err": 0.0295,
+   "steps": 41,
+   "sec": 30.9
+  },
+  {
+   "case": "TiO2→GeO2",
+   "target_mp": "mp-470",
+   "vol_err_pct": 4.35,
+   "unrelaxed_vol_err_pct": 11.8,
+   "bond_err": 0.0188,
+   "steps": 44,
+   "sec": 39.7
+  },
+  {
+   "case": "TiO2→RuO2",
+   "target_mp": "mp-825",
+   "vol_err_pct": 3.28,
+   "unrelaxed_vol_err_pct": 0.16,
+   "bond_err": 0.0273,
+   "steps": 31,
+   "sec": 26.2
+  },
+  {
+   "case": "MgO→CaO",
+   "target_mp": "mp-2605",
+   "vol_err_pct": 2.25,
+   "unrelaxed_vol_err_pct": -33.59,
+   "bond_err": 0.0177,
+   "steps": 21,
+   "sec": 24.9
+  },
+  {
+   "case": "NaCl→KCl",
+   "target_mp": "mp-23193",
+   "vol_err_pct": 5.35,
+   "unrelaxed_vol_err_pct": -29.67,
+   "bond_err": 0.0548,
+   "steps": 25,
+   "sec": 15.2
+  },
+  {
+   "case": "SrTiO3→BaTiO3",
+   "target_mp": "mp-2998",
+   "vol_err_pct": 2.16,
+   "unrelaxed_vol_err_pct": -6.94,
+   "bond_err": 0.0149,
+   "steps": 14,
+   "sec": 11.2
+  }
+ ],
+ "local": [
+  {
+   "kind": "sub",
+   "case": "Si:Ge",
+   "after": 2.398,
+   "corrected": 2.3927,
+   "ref": 2.38,
+   "tol": 0.02,
+   "err": 0.0127,
+   "ok": true,
+   "steps": 6,
+   "sec": 18.9,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:As",
+   "after": 2.4327,
+   "corrected": 2.4274,
+   "ref": 2.41,
+   "tol": 0.03,
+   "err": 0.0174,
+   "ok": true,
+   "steps": 8,
+   "sec": 22.7,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:P",
+   "after": 2.3513,
+   "corrected": 2.3461,
+   "ref": 2.33,
+   "tol": 0.03,
+   "err": 0.0161,
+   "ok": true,
+   "steps": 6,
+   "sec": 16.7,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:C",
+   "after": 2.0268,
+   "corrected": 2.0223,
+   "ref": 2.01,
+   "tol": 0.04,
+   "err": 0.0123,
+   "ok": true,
+   "steps": 14,
+   "sec": 38.3,
+   "verified": false
+  },
+  {
+   "kind": "sub",
+   "case": "Si:B",
+   "after": 2.08,
+   "corrected": 2.0754,
+   "ref": 2.07,
+   "tol": 0.05,
+   "err": 0.0054,
+   "ok": true,
+   "steps": 13,
+   "sec": 35.5,
+   "verified": false
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Sb",
+   "after": 2.5698,
+   "corrected": 2.5642,
+   "ref": 2.56,
+   "tol": 0.05,
+   "err": 0.0042,
+   "ok": true,
+   "steps": 11,
+   "sec": 31.2,
+   "verified": false
+  },
+  {
+   "kind": "sub",
+   "case": "GaAs:In",
+   "after": 2.6237,
+   "corrected": 2.5795,
+   "ref": 2.59,
+   "tol": 0.02,
+   "err": -0.0105,
+   "ok": true,
+   "steps": 11,
+   "sec": 31.7,
+   "verified": false
+  },
+  {
+   "kind": "sub",
+   "case": "GaAs:Al",
+   "after": 2.4831,
+   "corrected": 2.4413,
+   "ref": 2.45,
+   "tol": 0.02,
+   "err": -0.0087,
+   "ok": true,
+   "steps": 2,
+   "sec": 6.7,
+   "verified": false
+  },
+  {
+   "kind": "vac",
+   "case": "Si:V_Si",
+   "before": 2.3572,
+   "after": 1.9941,
+   "rel_pct": -15.4,
+   "expect_sign": -1,
+   "ok": true,
+   "steps": 10,
+   "sec": 34.4,
+   "verified": true
+  },
+  {
+   "kind": "vac",
+   "case": "ZnO:V_O",
+   "before": 1.9745,
+   "after": 1.7088,
+   "rel_pct": -13.46,
+   "expect_sign": -1,
+   "ok": true,
+   "steps": 17,
+   "sec": 91.1,
+   "verified": true
+  },
+  {
+   "kind": "vac",
+   "case": "TiO2:V_O",
+   "before": 1.9611,
+   "after": 2.2287,
+   "rel_pct": 13.65,
+   "expect_sign": 1,
+   "ok": true,
+   "steps": 21,
+   "sec": 118.5,
+   "verified": true
+  }
+ ],
+ "endmember_summary": {
+  "n": 21,
+  "vol_mae_pct": 3.19,
+  "bond_mae": 0.0259
+ },
+ "local_summary": {
+  "pass_": 11,
+  "n": 11,
+  "verified_pass": 6,
+  "verified_n": 6,
+  "sub_mae": 0.0109,
+  "verified_sub_mae": 0.0154
+ }
+}
