@@ -1,0 +1,22 @@
+﻿TiO2 TiO2 P4_2/mnm 12
+ZnO ZnO P6_3mc 4
+GaAs GaAs F-43m 2
+Si Si Fd-3m 2
+
+## D. 치환 후 국소 구조 (CHGNet 완화, 셀 고정)
+case           모체    완화 전    완화 후    보정 후     문헌      오차 판정  걸음 시간
+CHGNet v0.3.0 initialized with 412,525 parameters
+CHGNet will run on cpu
+Si:C     2.357   2.357   2.021   2.017   2.01  +0.007 OK    13   9.7s  C–Si: DFT 1.98–2.05 Å
+Si:B     2.357   2.357   2.142   2.137   2.07  +0.067 NG    11   2.1s  B–Si: DFT 2.02–2.12 Å
+Si:P     2.357   2.357   2.354   2.349   2.35  -0.001 OK     4   0.7s  P–Si: DFT ≈ Si–Si (2.33–2.37)
+Si:Ge    2.357   2.357   2.399   2.394   2.38  +0.014 OK     7   1.2s  Ge–Si: EXAFS (Aubry 1999) 2.37–2.39
+Si:As    2.357   2.357   2.394   2.389   2.41  -0.021 OK     7   1.2s  As–Si: EXAFS/DFT ~2.40–2.43
+Si:Sb    2.357   2.357   2.579   2.573   2.56  +0.013 OK    12   2.3s  Sb–Si: EXAFS/DFT ~2.52–2.60
+GaAs:In    2.490   2.490   2.642   2.598   2.59  +0.008 OK    12   2.3s  In–As: EXAFS (Mikkelsen&Boyce 1982) ≈2.59 dilute
+GaAs:Al    2.490   2.490   2.480   2.438   2.45  -0.012 OK     4   0.6s  Al–As: EXAFS ≈ 2.44–2.45
+Si:V_Si  이웃 V<sub>Si</sub>–Si n=4 2.357 → 2.366 (+0.4%)  기대 안  NG  5걸음 0.9s  ΔE -0.004 eV  — V_Si 중성: 이웃 안쪽 이완 (DFT)
+ZnO:V_O   이웃 V<sub>O</sub>–Zn n=4 1.975 → 2.159 (+9.3%)  기대 안  NG  17걸음 5.1s  ΔE -0.313 eV  — V_O 중성: Zn 이웃 ~−12% 안쪽 (Janotti&Van de Walle 2005)
+TiO2:V_O   이웃 V<sub>O</sub>–Ti n=3 1.961 → 2.202 (+12.3%)  기대 밖  OK  25걸음 16.9s  ΔE -1.010 eV  — V_O 중성 루타일: Ti 이웃 밖으로 (DFT)
+
+구조 예측 통과: 8/11

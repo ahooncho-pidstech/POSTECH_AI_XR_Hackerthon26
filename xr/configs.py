@@ -5,7 +5,7 @@
    도펀트 사이 거리를 붙인다.
 2) order_disordered(s, k): 부분 점유(무질서) CIF → 질서 배치 후보 k개 (pymatgen OrderDisorderedStructure
    Transformation, 이온 전하로 본 Ewald 에너지 순). 셀이 작아 정수가 안 되면 가장 작은 초격자로 키운다.
-3) rank(structures): CHGNet으로 각 후보를 (셀 고정) 완화해 원자당 에너지 순으로 정렬. 없으면 순위 없이.
+3) rank(structures): 머신러닝 퍼텐셜(relax.MODEL)로 각 후보를 (셀 고정) 완화해 원자당 에너지 순으로 정렬. 없으면 순위 없이.
 조합 수가 MAX_COMBOS를 넘으면 나열하지 않고 오류를 낸다 (그때는 규칙 고르기로 범위를 줄인다)."""
 import itertools
 from math import comb
@@ -150,15 +150,14 @@ def order_disordered(s, k=8, max_cell=8):
     return uniq, dict(supercell=scale, candidates=len(uniq))
 
 
-def rank(structs, relax_steps=30, fmax=0.08):
-    """MLIP 완화(셀 고정, 빠른 기준) 뒤 원자당 에너지. 반환: [(index, e_per_atom, 완화 Structure)] 에너지 순."""
+def rank(structs, relax_steps=120):
+    """MLIP 완화(relax.MODEL, 셀 고정, 느슨한 기준) 뒤 원자당 에너지. 반환: [(index, e_per_atom, 완화 Structure)] 에너지 순."""
     import relax
     if not relax.available():
         return None
     out = []
     for i, st in enumerate(structs):
-        s1, e_list = relax.relax_ase(st.copy(), fmax=fmax, steps=relax_steps, relax_cell=False)
-        e = float(e_list[-1]) / len(s1)
-        out.append((i, e, s1))
+        s1, e = relax.run(st, fmax=0.05, steps=relax_steps)
+        out.append((i, e[-1] / len(st), s1))
     out.sort(key=lambda x: x[1])
     return out

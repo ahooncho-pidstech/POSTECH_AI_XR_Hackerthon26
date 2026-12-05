@@ -314,9 +314,8 @@ const CALC_BODY = {
         + (rk ? `<td>${c.e_meV_cell == null ? '—' : c.e_meV_cell === 0 ? '0' : '+' + c.e_meV_cell}</td><td>${c.boltzmann != null ? Math.round(c.boltzmann * 100) + '%' : '—'}</td>` : '')
         + `<td><button class="btn xs" data-act="copen:${i}" ${busy || A.editing ? 'disabled' : ''}>열기</button></td></tr>`).join('')
       + `</tbody></table>`;
-    const model = esc(A.mlip || 'CHGNet');
     if (rk) h += `<p class="foot">${esc(rk.model)}로 셀을 고정하고 완화한 셀당 에너지 차이입니다 (${rk.seconds}초).</p>`;
-    else if (A.relax && r.distinct <= calc.LIMIT.rank) h += `<button class="btn sm" data-act="cfg-rank" ${busy ? 'disabled' : ''}>${busy && r.ranking ? ic('loader-circle', 13, 'spin') + '순위 매기는 중…' : `에너지 순위 매기기 (${model})`}</button>`;
+    else if (A.relax && r.distinct <= calc.LIMIT.rank) h += `<button class="btn sm" data-act="cfg-rank" ${busy ? 'disabled' : ''}>${busy && r.ranking ? ic('loader-circle', 13, 'spin') + '순위 매기는 중…' : '에너지 순위 매기기'}</button>`;
     else if (A.relax) h += `<p class="foot">배치가 ${calc.LIMIT.rank}개 이하일 때 에너지 순위를 매길 수 있습니다.</p>`;
     h += `<p class="foot">${prev ? '줄을 누르면 3D에 표시됩니다. ' : ''}열기를 누르면 새 구조로 만듭니다.</p>`;
     return h;

@@ -24,7 +24,7 @@ function serverWhy() {
   return '';
 }
 export function tools(d) {
-  const N = d?.species?.length || 0, srv = serverWhy(), model = A.mlip || 'CHGNet';
+  const N = d?.species?.length || 0, srv = serverWhy(), model = A.mlip || '구조 완화 모델';
   const t = (key, title, sub, why = '') => ({ key, title, sub, ok: !why, why });
   return [
     t('anal', '셀 분석', '배위, 결합 길이, g(r)', srv),

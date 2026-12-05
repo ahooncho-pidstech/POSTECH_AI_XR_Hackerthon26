@@ -1,7 +1,6 @@
-# 선택: 구조 완화(xr/relax.py), 배치 에너지 순위(xr/configs.py), 포논(xr/phonon.py)용.
-# 기본 MLIP는 Orb-v3 conservative (orb-models). Linux CPU 환경은 CPU판 torch를 먼저 설치하면 가볍습니다:
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
-#   pip install -r requirements-relax.txt
-ase
-orb-models
-phonopy
+# 선택: 구조 완화(xr/relax.py), 배치 에너지 순위(xr/configs.py), 포논(xr/phonon.py)용. 설치하지 않으면 그 카드만 잠긴다.
+# torch를 함께 받으므로 1~5 GB. Mac은 그대로, Linux 서버는 CPU판 torch를 먼저 깔면 작아진다.
+sevenn==0.13.0    # 기본 모델 SevenNet-MF-ompa (RELAX_MODEL=7net-mf-ompa), 정확도 1위 (docs/validation/substitution_engine.md). 7net-0도 이 패키지
+orb-models==0.5.5 # 예비: ORB v3 (RELAX_MODEL=orb-v3), 정확도 2위·GPU에서 가장 빠름
+chgnet==0.4.2     # 예전 기본값, RELAX_MODEL=chgnet
+phonopy==4.13.0   # 포논 카드 (감마점 진동 모드, 허수 모드, DOS). 없으면 포논 카드만 잠긴다

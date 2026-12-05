@@ -73,8 +73,10 @@ XR 화면 규칙 (이 답변은 Meta Quest·휴대폰의 XR 결정구조·분자
   예) "Si에 P 도핑" → make_defect(base=Si의 mp-id, substitutions=[{from:Si,to:P}]) / "Pt(111) 표면에 CO" → make_slab(miller=[1,1,1], adsorbate=CO)
   base 물질을 아직 조회하지 않았으면 먼저 search_materials → get_material로 가져온다.
 - 만든 구조는 원자를 기하학적으로 놓기만 한 모델이다. 구조 완화(DFT relaxation)를 하지 않았으므로 실제 결함·표면에서는 원자 위치가 달라진다고 한 번 밝힌다.
-  "원자 위치 풀어줘", "완화해줘", "원자가 어떻게 움직여?" → relax_structure. 결과는 CHGNet(머신러닝 퍼텐셜) 값이지 DFT가 아니고 셀은 고정했다고 밝힌다. 화면에는 크게 움직인 원자에 파란 화살표(6배)가 그려진다.
+  "원자 위치 풀어줘", "완화해줘", "원자가 어떻게 움직여?" → relax_structure. 결과는 머신러닝 퍼텐셜(결과의 model 이름) 값이지 DFT가 아니고 셀은 고정했다고 밝힌다. 화면에는 크게 움직인 원자에 파란 화살표(6배)가 그려진다.
   농도·원자 수·층 수 같은 숫자는 도구 결과에서만 말한다.
+  도핑 결과의 change.carriers는 모두 이온화된 상한이고, change.estimate는 이온화 에너지 표와 전하 중성식으로 푼 300 K 값이다.
+  모델 셀 농도는 실제 도핑보다 훨씬 높아 거의 늘 모두 이온화되므로, 얕은·깊은 준위 차이는 estimate.typical(10¹⁷ cm⁻³)의 이온화율로 설명한다.
 - xrd_pattern은 Cu Kα 분말 XRD 피크와 (hkl)을 계산하고 화면에 패턴을 띄운다. 피크를 설명할 때 set_view(plane=[h,k,l])로 그 면을 함께 보여 준다.
 - make_moire는 꼬인 이중층(그래핀·hBN·MoS₂)을 띄운다. 학생이 각도를 직접 돌려 보며 무늬 주기가 바뀌는 것을 보게 한다.
   각도를 바꿔 달라고 하면 set_view(twist=각도). 층간 구조 완화(재구성)는 넣지 않은 단순 겹침 모델이라고 한 번 밝힌다.
@@ -120,7 +122,7 @@ XR_TOOLS = front.TOOLS + [{
              "required": ["from", "to"]}}},
          "required": ["base"]}},
     {"name": "relax_structure",
-     "description": "결함·표면 모델의 원자 위치를 CHGNet(범용 머신러닝 퍼텐셜)으로 풀어(구조 완화, 셀은 고정) 새 구조로 띄운다. "
+     "description": "결함·표면 모델의 원자 위치를 범용 머신러닝 퍼텐셜로 풀어(구조 완화, 셀은 고정) 새 구조로 띄운다. "
                     "원자가 얼마나 움직였는지, 결함 둘레 거리 전후, 낮아진 에너지를 돌려준다. 원자 100개 안팎이면 10~30초.",
      "input_schema": {"type": "object", "properties": {
          "base": {"type": "string", "description": "완화할 구조 id (make_defect 등으로 만든 것)"}},
@@ -354,10 +356,12 @@ class XRAgent(front.Agent):
 
         if name == "make_defect":
             base, s = self._obj(args.get("base"))
+            if self.structures.get(base, {}).get("kind") == "bulk":
+                s = crystal.viewer_cell(s)[0]      # 화면 편집(/api/edit)과 같은 셀: 같은 '2×2×2'가 같은 원자 수가 되게
             d = builder.make_defect(s, args.get("supercell") or (2, 2, 2), args.get("vacancies") or (),
                                     args.get("substitutions") or ())
             st, sid = d["structure"], self._new_id(base, "defect")
-            n_parent = len(builder.conventional(s)) * int(__import__("numpy").prod(d["scale"]))
+            n_parent = len(s) * int(__import__("numpy").prod(d["scale"]))   # 실제로 초격자를 만든 셀 기준
             label = ", ".join(f"{c['element']}→{c['new']}" if c["kind"] == "치환" else f"{c['element']} 공공"
                               for c in d["changes"])
             p = crystal.payload(st, sid, name=f"{s.composition.reduced_formula} 결함 ({label})", standardize=False,
@@ -375,13 +379,13 @@ class XRAgent(front.Agent):
         if name == "relax_structure":
             import relax
             if not relax.available():
-                return None, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않다."
+                return None, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않다."
             base, s = self._obj(args.get("base"))
             try:
                 p, info = self.relax_payload(self.structures.get(base, {}), s)
             except ValueError as e:
                 return None, str(e)
-            return dict(id=p["mp"], model="CHGNet (머신러닝 퍼텐셜, DFT 아님)", fixed_cell=True, steps=info["steps"],
+            return dict(id=p["mp"], model=f"{relax.model_name()} (머신러닝 퍼텐셜, DFT 아님)", fixed_cell=True, steps=info["steps"],
                         max_displacement_A=info["max_disp"], max_displaced_element=info["max_el"],
                         energy_drop_eV=round(-info["de"], 3),
                         defect_neighbor_distance_A=[{k: q[k] for k in ("label", "n", "before", "after")} for q in info["pairs"]]), None
@@ -702,6 +706,26 @@ def edit_structure(req: EditReq):
         lock.release()
 
 
+class CarriersReq(BaseModel):
+    host: str                  # 모체 화학식 (carriers.HOST 키: Si, GaAs, GaN …)
+    dopants: list              # [{el, z (+도너/−억셉터 전자 수), conc (cm⁻³), Ei? (eV)}]
+    T: float = 300.0
+
+
+@app.post("/api/carriers")
+def carriers_api(req: CarriersReq):
+    """캐리어 농도 (AI 없이): 원하는 도핑 농도·온도에서 전하 중성 풀이 → n, p, E_F, 도펀트별 이온화율."""
+    import carriers
+    if req.host not in carriers.HOST:
+        raise HTTPException(400, f"{req.host}의 밴드 매개변수 표가 없습니다. 지원: {', '.join(carriers.HOST)}")
+    if not 1 <= req.T <= 2000:
+        raise HTTPException(400, "온도는 1~2000 K 범위로 넣어 주세요.")
+    try:
+        return carriers.solve(req.host, [dict(d) for d in req.dopants][:16], T=req.T)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"계산할 수 없습니다: {e}")
+
+
 class RelaxReq(BaseModel):
     base: dict                 # 화면의 구조 payload (lattice, species, frac, bonds, highlight, extra.vacancies/changes/delta, mp, name)
     relax_cell: bool = False   # true면 셀 격자 상수까지 함께 완화 (FrechetCellFilter)
@@ -710,11 +734,11 @@ class RelaxReq(BaseModel):
 
 @app.post("/api/relax")
 def relax_structure(req: RelaxReq):
-    """원자 위치 풀기 (MLIP, 기본 Orb-v3 conservative). relax_cell=true면 셀까지 함께 완화."""
+    """원자 위치 풀기: 머신러닝 퍼텐셜(relax.MODEL)로 원자 위치를 완화한다. relax_cell=true면 셀까지 함께. 새 구조로 돌려준다 (원본은 그대로)."""
     import edit
     import relax
     if not relax.available():
-        raise HTTPException(503, "이 서버에는 구조 완화 MLIP 모델이 설치되어 있지 않습니다.")
+        raise HTTPException(503, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않습니다.")
     sid = req.session or uuid.uuid4().hex
     ag, lock = session(sid)
     if not lock.acquire(timeout=180):
@@ -843,7 +867,7 @@ def configs_api(req: ConfigsReq):
     if req.rank:
         import relax
         if not relax.available():
-            raise HTTPException(503, "이 서버에는 구조 완화 모델이 설치되어 있지 않습니다.")
+            raise HTTPException(503, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않습니다.")
         if len(r["configs"]) > 20:
             raise HTTPException(400, f"배치가 {len(r['configs'])}개라 순위를 매기기엔 많습니다 (최대 20개).")
         t0 = time.time()
@@ -857,8 +881,7 @@ def configs_api(req: ConfigsReq):
         bw = configs.boltzmann_weights(r["configs"], T=req.temp_k)
         for c, p in zip(r["configs"], bw):
             c["boltzmann"] = p
-        model_name = getattr(relax, "model_name", lambda: "CHGNet")()
-        r["rank"] = dict(model=model_name, fixed_cell=True, fmax=0.05, temp_k=req.temp_k,
+        r["rank"] = dict(model=relax.model_name(), fixed_cell=True, fmax=0.05, temp_k=req.temp_k,
                          seconds=round(time.time() - t0, 1))
     return r
 

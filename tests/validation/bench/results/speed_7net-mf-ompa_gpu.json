@@ -1,0 +1,17 @@
+{
+ "model": "7net-mf-ompa",
+ "threads": 12,
+ "cpus": 12,
+ "load": 6.9,
+ "force_64": 0.098,
+ "Si:P": {
+  "atoms": 64,
+  "steps": 7,
+  "sec": 0.8
+ },
+ "ZnO:V_O": {
+  "atoms": 71,
+  "steps": 16,
+  "sec": 1.7
+ }
+}

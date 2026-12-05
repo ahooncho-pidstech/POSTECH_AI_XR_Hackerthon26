@@ -54,7 +54,7 @@
 | `xr/edit.py` | 상태 없는 편집 재생: `supercell`(scale 또는 정수 matrix) → `sub`/`vac`/`move`/`strain`/`insert` | `POST /api/edit` |
 | `xr/configs.py` | 대칭으로 서로 다른 치환 및 공공(`op: "sub"|"vac"`) 배치 나열, 와이코프 기호 부착, MLIP 에너지 순위 및 300 K 볼츠만 확률, 무질서 CIF 질서화 | `POST /api/configs`, `/api/upload` |
 | `xr/change.py` | 편집 결과 요약(`extra.delta`) | `/api/edit`, `make_defect` |
-| `xr/relax.py` | 공통 ASE MLIP 완화 (기본 `Orb-v3 conservative inf_omat`, `MLIP_MODEL`로 `mace`/`chgnet` 교체 가능), 고정 셀 + `relax_cell=True` 셀 완화 | `POST /api/relax`, AI 도구 `relax_structure` |
+| `xr/relax.py` | 공통 ASE MLIP 완화 (기본 SevenNet-MF-ompa, `RELAX_MODEL`로 교체, 예비 ORB v3 → SevenNet-0 → CHGNet), 고정 셀 + `relax_cell=True` 셀 완화 | `POST /api/relax`, AI 도구 `relax_structure` |
 | `xr/phonon.py` | `phonopy` + MLIP 유한 변위(`0.03 Å` plusminus) 감마점 포논 모드, 허수 모드 안정성 경고, 3D 진동 벡터, DOS, 300 K 열역학량(`F`, `S`, `Cv`) | `POST /api/phonon` |
 
 ### 확인된 숫자 (회귀 기준으로 쓰기 좋음)
@@ -62,6 +62,7 @@
 - Si:P → n형, 7.8×10²⁰ cm⁻³. B 치환 → p형.
 - `Si 2×2×2` (64원자) `wyckoff: 8a` + P 2개: 2,016개 → 고유 배치 9개.
 - `TiO2 2×2×2` (48원자) `wyckoff: 4f` + 산소 공공 2개: 496개 → 고유 배치 13개.
+- 아래 세 줄은 Orb-v3로 잰 값 (기본 모델을 바꾸기 전).
 - 스피넬 `MgAl2O4` (`Fd-3m`) `wyckoff: 16d` + Cr 2개: 120개 → 고유 배치 3개. Orb-v3 순위: 4.948 Å (0.0 meV, 300 K 87.2%), 5.713 Å (+57.7 meV, 4.7%), 2.857 Å (+61.3 meV, 8.1%).
 - `Si +3%` 셀 완화 (`Orb-v3 conservative inf_omat`, `relax_cell=True`): 3걸음 1.21초, `a: 5.6238 → 5.4594 Å`.
 - `Si 8원자` 포논 (`phonopy` + `Orb-v3 conservative inf_omat`, 2×2×2 셀): `stable=True`, 허수 모드 0개, 광학 모드 14.91 THz (497 cm⁻¹), 4.8~8.7초.
@@ -69,22 +70,43 @@
 
 ## 5. 환경과 테스트
 
-- Python 3.11 `.venv`. 기본 `requirements-front.txt` + 선택 `requirements-relax.txt` (`ase`, `orb-models`, `phonopy`, CPU판 `torch` 약 200 MB).
+- Python 3.11 `.venv`. 기본 `requirements-front.txt` + 선택 `requirements-relax.txt` (SevenNet `sevenn==0.13.0`, 기본 모델 SevenNet-MF-ompa, ORB·CHGNet 예비, 포논용 `phonopy`, torch 포함 약 5–6 GB). 없으면 `/api/health`가 `relax: false`(포논은 `phonon: false`), 버튼이 숨겨짐. 모델은 `RELAX_MODEL`, 장치는 `RELAX_DEVICE` (없으면 GPU가 보이면 cuda).
+- 완화 속도: GPU(A100)에서 64–71원자 1–2초 (첫 호출은 모델 불러오기로 약 12초). CPU에서는 MF-ompa·ORB가 수십 초~100초, 같은 기기에서 headless Chrome 테스트를 같이 돌리면 더 느려짐.
 - `xr/server.py`는 `MP_API_KEY`가 없어도 경고만 띄우고 정상 시작되며, 분석/선택/편집/배치비교/완화/포논 API가 키 없이 모두 동작함.
-- **MP id 형식 변경**: 정규식은 전부 `mp-[0-9a-z]+`.
-- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v21`.
+- **MP id 형식 변경**: MP가 새 형식 id(`mp-aaaaaaft` = mp-149)를 내기 시작. 정규식은 전부 `mp-[0-9a-z]+`로 바꿈 (`measure.py`, `server.py`, `agent.js`, `library.js`, `state.js`, `ui-vr.js`, `ui-web.js`). 새 코드도 이 형식을 따를 것.
+- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v22`.
 - 계산 탭 검사: `cd tests/xr && node calc_check.js http://localhost:8000` (구조 전부 × 입력 약 6만 8천 가지 규칙 검사, 카드 넷 × 화면 폭 셋에서 넘침과 값 확인, 서버 배치 나열로 초격자 번호 규칙 확인, 서버 꺼짐 흉내). 화면을 바꾸면 이것과 `quest3.js`를 같이 돌린다.
-- 서버 실행: `.venv/bin/python xr/server.py` → http://localhost:8000
-- Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000`
+- 서버 실행 (Mac): `.venv/bin/python xr/server.py` → http://localhost:8000
+- Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000` → 마지막 결과 **13/13 통과**. 편집 검사는 서버가 켜져 있어야 함.
 - 빠른 엔진 점검 (키 불필요, 서버 없이):
   ```
   cd xr && ../.venv/bin/python -c "import analysis; from pymatgen.core import Structure, Lattice; s=Structure(Lattice.cubic(5.431),['Si']*8,[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5],[.25,.25,.25],[.75,.75,.25],[.75,.25,.75],[.25,.75,.75]]); a=analysis.analyze(s); print(a['sites'], a['units'])"
   ```
 
+### 정확도 개발 (dev/accuracy, 2026-12-05) 과 GPU 서버로 옮기기
+
+검증 프레임워크 v2는 `tests/validation/bench/`, 보고서는 `docs/validation/substitution_engine.md` (2차 결과가 맨 위).
+- 도핑 규칙 v3.1 (d¹⁰ 닫힌 껍질) 98.8%, 캐리어 모델 `xr/carriers.py` 11/11, 매핑·AI 경로 농도 버그 수정.
+- 구조 완화 모델 비교 (`run_structure.py`, 2차 CPU): CHGNet 8/11, SevenNet-0 9/11, ORB v3·MF-ompa·MACE 두 종 11/11. 공공 이완 방향은 CHGNet만 틀림 (모델 오차, 전하 상태·출발 대칭 탓 아님).
+- 3차 (GPU, 완료): 확장 구조 시험·에너지 순위·GPU 속도를 6개 MLIP로 돌려 기본 모델을 **SevenNet-MF-ompa**로 정함 (출처 확인 16/16, ΔE MAE 3.9 meV, 71원자 1.7 s). GPU TF32 수렴 버그 수정, CdTe:Zn 기준값 정정. 상세 `docs/HANDOFF_accuracy.md` 0절.
+
+GPU 서버 (Linux) 준비:
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124   # 서버 CUDA에 맞는 휠
+.venv/bin/pip install -r requirements-front.txt -r requirements-relax.txt orb-models==0.5.5
+python3.11 -m venv .venv-mace && .venv-mace/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124
+.venv-mace/bin/pip install mace-torch==0.3.17 pymatgen python-dotenv pyyaml mp-api   # MACE는 e3nn 0.4 고정이라 따로
+# .env (ANTHROPIC_API_KEY, MP_API_KEY)는 git에 없음 → 직접 복사
+cd tests/validation/bench
+for m in chgnet 7net-0 7net-mf-ompa orb-v3; do ../../../.venv/bin/python run_structure.py --model $m --only local; ../../../.venv/bin/python run_energy.py --model $m; ../../../.venv/bin/python run_speed.py --model $m; done
+for m in mace-mp0 mace-mpa0; do ../../../.venv-mace/bin/python run_structure.py --model $m --only local; ../../../.venv-mace/bin/python run_energy.py --model $m; ../../../.venv-mace/bin/python run_speed.py --model $m; done
+```
+모델 가중치는 첫 실행 때 받는다 (각 약 100 MB, 사용자 캐시 폴더). 결과는 `results/`, 속도 결과는 `threads`·장치를 같이 본다.
+
 ## 6. 완료된 의사결정 (2026-12-05)
 
 1. `phonopy` 설치 승인 및 `xr/phonon.py` + `/api/phonon` + 웹/폰/VR 3D 진동 애니메이션 구현 완료.
-2. CHGNet 대신 `Orb-v3 conservative` (`orb_v3_conservative_inf_omat`) + 공통 ASE 계산기 인터페이스로 교체 완료.
+2. CHGNet 대신 공통 ASE 계산기 인터페이스로 교체, 기본 모델은 GPU 비교 결과에 따라 SevenNet-MF-ompa (`RELAX_MODEL`로 바꿈, 예비 ORB v3 → SevenNet-0 → CHGNet).
 3. 기존 UI를 보존하면서 웹, 휴대폰, VR 세 화면 모두에 와이코프 일괄 편집/대칭 배치 비교, 셀 정밀 분석(원자 색칠, 결합 표, g(r)), 셀 완화, 포논 진동 연결 완료.
 
 ## 7. 다음 단계 (우선순위 순)
@@ -94,7 +116,7 @@
 ### 남은 연구 확장 항목
 1. **엔진 회귀 테스트** 추가 (pytest, 4번 숫자 기준 — 설치 전 허락 필요).
 2. **상태방정식 / 부피 탄성률**: 부피 ±6% 몇 점 → Birch–Murnaghan 맞춤, MP 탄성 값과 비교.
-3. **짧은 MD 애니메이션** (Orb-v3 MD, 수백 fs): 온도별 진동과 확산 경향, VR 궤적 재생.
+3. **짧은 MD 애니메이션** (기본 MLIP MD, 수백 fs): 온도별 진동과 확산 경향, VR 궤적 재생.
 4. **결함 형성 에너지**: 원소 기준 화학 퍼텐셜 포함, 중성 결함 한계 명시.
 5. **실험 XRD 올리기** (xy/csv) → 계산 패턴 겹쳐 보기, 격자 상수 최소제곱 맞춤.
 6. **`Si2Te3` 실제 CIF로 검증**: 무질서 Si 이량체 질서화 + 동종 Si-Si 결합 분석 + 와이코프 배치 비교.
@@ -103,7 +125,7 @@
 ### 알려진 빈틈
 - 팀원이 준 자료 https://wikidocs.net/364583 은 Cloudflare 때문에 못 읽음. 사용자에게 붙여 넣기나 PDF를 부탁해 둔 상태.
 - Cardboard형 휴대폰 VR 입력(시선 레티클)은 미지원.
-- MLIP(Orb-v3, MACE, CHGNet)은 DFT가 아님. 화면과 AI 답 모두 모델 이름과 조건을 함께 표시.
+- MLIP(SevenNet, ORB, CHGNet)은 DFT가 아님. 화면과 AI 답 모두 모델 이름과 조건을 함께 표시.
 
 ## 8. 조사 자료
 

@@ -1,0 +1,17 @@
+{
+ "model": "orb-v3",
+ "threads": 14,
+ "cpus": 18,
+ "load": 2.7,
+ "force_64": 2.188,
+ "Si:P": {
+  "atoms": 64,
+  "steps": 6,
+  "sec": 30.9
+ },
+ "ZnO:V_O": {
+  "atoms": 71,
+  "steps": 17,
+  "sec": 102.2
+ }
+}

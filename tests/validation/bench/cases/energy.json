@@ -1,0 +1,10 @@
+{
+ "_설명": "에너지 순위 시험: 같은 조성의 여러 구조(다형체, 질서 배치)를 MLIP로 셀까지 완화해 원자당 에너지 차이와 순서를 MP의 GGA(PBE) 값과 비교한다. configs.rank(치환 배치 순위)와 무질서 CIF 질서 배치 고르기가 기대는 능력이다. 기준은 MP thermo GGA_GGA+U의 uncorrected_energy_per_atom (같은 조성이라 보정은 상쇄). +U 원소(Co Cr Fe Mn Mo Ni V W)는 넣지 않는다. MP 구조는 모델 학습 데이터(MPtrj)에 들어 있으므로 '보간' 성능이다.",
+ "_선택": "E_hull ≤ max_ehull, 원자 수 ≤ max_sites인 것 중 에너지 낮은 순으로 최대 max_per 개",
+ "max_ehull": 0.15,
+ "max_sites": 24,
+ "max_per": 6,
+ "dE_min": 0.010,
+ "polymorph": ["TiO2", "SiO2", "ZnO", "ZnS", "CdS", "GaN", "AlN", "SiC", "BN", "Al2O3", "ZrO2", "HfO2", "Ga2O3", "GeO2", "SnO2", "CaCO3", "Si", "C"],
+ "ordering": ["SiGe", "AlGaAs2", "GaInP2", "GaInAs2", "AlGaN2", "ZnCdTe2", "ZnSSe", "MgZnO2", "CuAu", "Cu3Au", "NiAl", "Li2TiO3"]
+}

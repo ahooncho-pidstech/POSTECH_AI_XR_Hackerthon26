@@ -1,0 +1,338 @@
+{
+ "model": "7net-mf-ompa",
+ "note": "SevenNet-MF-ompa, mpa 모달 (MPtrj+sAlex, PBE 맞춤)",
+ "rattle": 0.0,
+ "fmax": 0.02,
+ "endmember": [
+  {
+   "case": "GaAs→AlAs",
+   "target_mp": "mp-2172",
+   "vol_err_pct": 3.15,
+   "unrelaxed_vol_err_pct": 3.98,
+   "bond_err": 0.0255,
+   "steps": 7,
+   "sec": 11.0
+  },
+  {
+   "case": "GaAs→InAs",
+   "target_mp": "mp-20305",
+   "vol_err_pct": 4.21,
+   "unrelaxed_vol_err_pct": -16.53,
+   "bond_err": 0.0366,
+   "steps": 7,
+   "sec": 8.5
+  },
+  {
+   "case": "GaAs→GaP",
+   "target_mp": "mp-2490",
+   "vol_err_pct": 2.91,
+   "unrelaxed_vol_err_pct": 17.35,
+   "bond_err": 0.0227,
+   "steps": 20,
+   "sec": 23.8
+  },
+  {
+   "case": "GaAs→GaSb",
+   "target_mp": "mp-1156",
+   "vol_err_pct": 3.81,
+   "unrelaxed_vol_err_pct": -17.75,
+   "bond_err": 0.0334,
+   "steps": 21,
+   "sec": 20.1
+  },
+  {
+   "case": "GaAs→AlP",
+   "target_mp": "mp-1550",
+   "vol_err_pct": 1.69,
+   "unrelaxed_vol_err_pct": 15.98,
+   "bond_err": 0.0133,
+   "steps": 19,
+   "sec": 23.3
+  },
+  {
+   "case": "GaAs→InP",
+   "target_mp": "mp-20351",
+   "vol_err_pct": 3.18,
+   "unrelaxed_vol_err_pct": -7.61,
+   "bond_err": 0.0268,
+   "steps": 20,
+   "sec": 20.0
+  },
+  {
+   "case": "Si→Ge",
+   "target_mp": "mp-32",
+   "vol_err_pct": 4.15,
+   "unrelaxed_vol_err_pct": -11.73,
+   "bond_err": 0.0335,
+   "steps": 21,
+   "sec": 21.8
+  },
+  {
+   "case": "Si→C",
+   "target_mp": "mp-66",
+   "vol_err_pct": 0.92,
+   "unrelaxed_vol_err_pct": 257.32,
+   "bond_err": 0.0047,
+   "steps": 34,
+   "sec": 76.6
+  },
+  {
+   "case": "GaN→AlN",
+   "target_mp": "mp-661",
+   "vol_err_pct": -0.07,
+   "unrelaxed_vol_err_pct": 7.53,
+   "bond_err": -0.0013,
+   "steps": 27,
+   "sec": 29.9
+  },
+  {
+   "case": "GaN→InN",
+   "target_mp": "mp-22205",
+   "vol_err_pct": 2.53,
+   "unrelaxed_vol_err_pct": -26.94,
+   "bond_err": 0.0184,
+   "steps": 27,
+   "sec": 42.6
+  },
+  {
+   "case": "ZnS→ZnSe",
+   "target_mp": "mp-1190",
+   "vol_err_pct": 3.98,
+   "unrelaxed_vol_err_pct": -13.99,
+   "bond_err": 0.0322,
+   "steps": 21,
+   "sec": 32.5
+  },
+  {
+   "case": "ZnS→ZnTe",
+   "target_mp": "mp-2176",
+   "vol_err_pct": 3.25,
+   "unrelaxed_vol_err_pct": -31.49,
+   "bond_err": 0.0284,
+   "steps": 10,
+   "sec": 13.1
+  },
+  {
+   "case": "ZnS→CdTe",
+   "target_mp": "mp-406",
+   "vol_err_pct": 3.36,
+   "unrelaxed_vol_err_pct": -44.72,
+   "bond_err": 0.0315,
+   "steps": 23,
+   "sec": 27.2
+  },
+  {
+   "case": "CdTe→HgTe",
+   "target_mp": "mp-2730",
+   "vol_err_pct": 4.57,
+   "unrelaxed_vol_err_pct": -0.72,
+   "bond_err": 0.0427,
+   "steps": 20,
+   "sec": 26.8
+  },
+  {
+   "case": "CdTe→CdSe",
+   "target_mp": "mp-2691",
+   "vol_err_pct": 3.84,
+   "unrelaxed_vol_err_pct": 22.16,
+   "bond_err": 0.0336,
+   "steps": 9,
+   "sec": 11.8
+  },
+  {
+   "case": "TiO2→SnO2",
+   "target_mp": "mp-856",
+   "vol_err_pct": 3.98,
+   "unrelaxed_vol_err_pct": -14.02,
+   "bond_err": 0.0285,
+   "steps": 43,
+   "sec": 119.0
+  },
+  {
+   "case": "TiO2→GeO2",
+   "target_mp": "mp-470",
+   "vol_err_pct": 4.7,
+   "unrelaxed_vol_err_pct": 11.8,
+   "bond_err": 0.0172,
+   "steps": 44,
+   "sec": 105.3
+  },
+  {
+   "case": "TiO2→RuO2",
+   "target_mp": "mp-825",
+   "vol_err_pct": 3.4,
+   "unrelaxed_vol_err_pct": 0.16,
+   "bond_err": 0.0307,
+   "steps": 22,
+   "sec": 66.6
+  },
+  {
+   "case": "MgO→CaO",
+   "target_mp": "mp-2605",
+   "vol_err_pct": 1.57,
+   "unrelaxed_vol_err_pct": -33.59,
+   "bond_err": 0.0125,
+   "steps": 31,
+   "sec": 79.0
+  },
+  {
+   "case": "NaCl→KCl",
+   "target_mp": "mp-23193",
+   "vol_err_pct": 5.41,
+   "unrelaxed_vol_err_pct": -29.67,
+   "bond_err": 0.0557,
+   "steps": 25,
+   "sec": 40.4
+  },
+  {
+   "case": "SrTiO3→BaTiO3",
+   "target_mp": "mp-2998",
+   "vol_err_pct": 1.94,
+   "unrelaxed_vol_err_pct": -6.94,
+   "bond_err": 0.014,
+   "steps": 15,
+   "sec": 27.3
+  }
+ ],
+ "local": [
+  {
+   "kind": "sub",
+   "case": "Si:C",
+   "after": 2.0127,
+   "corrected": 2.0083,
+   "ref": 2.01,
+   "tol": 0.04,
+   "err": -0.0017,
+   "ok": true,
+   "steps": 14,
+   "sec": 119.3
+  },
+  {
+   "kind": "sub",
+   "case": "Si:B",
+   "after": 2.0788,
+   "corrected": 2.0743,
+   "ref": 2.07,
+   "tol": 0.05,
+   "err": 0.0043,
+   "ok": true,
+   "steps": 12,
+   "sec": 90.7
+  },
+  {
+   "kind": "sub",
+   "case": "Si:P",
+   "after": 2.3513,
+   "corrected": 2.3462,
+   "ref": 2.35,
+   "tol": 0.03,
+   "err": -0.0038,
+   "ok": true,
+   "steps": 7,
+   "sec": 60.3
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Ge",
+   "after": 2.397,
+   "corrected": 2.3918,
+   "ref": 2.38,
+   "tol": 0.02,
+   "err": 0.0118,
+   "ok": true,
+   "steps": 6,
+   "sec": 46.4
+  },
+  {
+   "kind": "sub",
+   "case": "Si:As",
+   "after": 2.4406,
+   "corrected": 2.4353,
+   "ref": 2.41,
+   "tol": 0.03,
+   "err": 0.0253,
+   "ok": true,
+   "steps": 7,
+   "sec": 50.8
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Sb",
+   "after": 2.5707,
+   "corrected": 2.5651,
+   "ref": 2.56,
+   "tol": 0.05,
+   "err": 0.0051,
+   "ok": true,
+   "steps": 11,
+   "sec": 102.0
+  },
+  {
+   "kind": "sub",
+   "case": "GaAs:In",
+   "after": 2.6222,
+   "corrected": 2.578,
+   "ref": 2.59,
+   "tol": 0.02,
+   "err": -0.012,
+   "ok": true,
+   "steps": 11,
+   "sec": 112.5
+  },
+  {
+   "kind": "sub",
+   "case": "GaAs:Al",
+   "after": 2.4837,
+   "corrected": 2.4419,
+   "ref": 2.45,
+   "tol": 0.02,
+   "err": -0.0081,
+   "ok": true,
+   "steps": 2,
+   "sec": 46.5
+  },
+  {
+   "kind": "vac",
+   "case": "Si:V_Si",
+   "before": 2.3572,
+   "after": 2.0777,
+   "rel_pct": -11.86,
+   "expect_sign": -1,
+   "ok": true,
+   "steps": 14,
+   "sec": 162.3
+  },
+  {
+   "kind": "vac",
+   "case": "ZnO:V_O",
+   "before": 1.9745,
+   "after": 1.6953,
+   "rel_pct": -14.14,
+   "expect_sign": -1,
+   "ok": true,
+   "steps": 16,
+   "sec": 369.3
+  },
+  {
+   "kind": "vac",
+   "case": "TiO2:V_O",
+   "before": 1.9611,
+   "after": 2.22,
+   "rel_pct": 13.2,
+   "expect_sign": 1,
+   "ok": true,
+   "steps": 20,
+   "sec": 294.1
+  }
+ ],
+ "endmember_summary": {
+  "n": 21,
+  "vol_mae_pct": 3.17,
+  "bond_mae": 0.0259
+ },
+ "local_summary": {
+  "pass_": 11,
+  "n": 11,
+  "sub_mae": 0.009
+ }
+}
