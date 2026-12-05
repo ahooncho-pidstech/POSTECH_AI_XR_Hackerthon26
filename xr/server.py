@@ -1,4 +1,4 @@
-"""Crystal XR 서버: XR 웹앱 서빙 + Claude 에이전트 + Materials Project + Whisper STT.
+"""Crystal XR 서버: XR 웹앱 서빙 + Claude 에이전트 + Materials Project + PubChem + Whisper STT.
 
     ..\\.venv\\Scripts\\python server.py            # http://localhost:8000
     ..\\.venv\\Scripts\\python server.py --port 8000 --host 0.0.0.0
@@ -7,7 +7,7 @@ API 키(ANTHROPIC_API_KEY, MP_API_KEY)는 서버에만 있고 APK/웹앱에는 �
 APP_TOKEN 환경변수를 설정하면 모든 /api 요청에 X-App-Token 헤더(또는 ?token=)가 필요하다
 (서버를 터널 등으로 외부에 열 때 남이 키를 쓰지 못하게).
 """
-import argparse, json, os, sys, tempfile, threading, time, uuid
+import argparse, json, os, re, sys, tempfile, threading, time, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +18,8 @@ if __name__ == "__main__":
 import front                                    # noqa: E402  (load_dotenv, MP, Agent, STT)
 import crystal                                  # noqa: E402
 import builder                                  # noqa: E402
+import recipes                                  # noqa: E402
+import measure                                  # noqa: E402
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
@@ -30,10 +32,34 @@ APP_TOKEN = os.environ.get("APP_TOKEN", "")
 # ---------------------------------------------------------------- 에이전트 확장
 XR_SYSTEM = front.SYSTEM + """
 
-XR 화면 규칙 (이 답변은 Meta Quest의 XR 결정구조 뷰어와 함께 나온다):
-- get_material로 조회한 물질은 학생 눈앞에 결정구조(단위격자)로 자동 표시된다. "화면에 띄운 구조를 보면" 처럼 화면을 가리키며 설명해도 된다.
-- 설명에 도움이 되거나 학생이 요청하면 set_view로 화면을 바꾼다: 대칭 회전축, 거울면, 배위 다면체, Miller 면 (hkl), 2×2×2 초격자, 결합 표시.
+XR 화면 규칙 (이 답변은 Meta Quest·휴대폰의 XR 결정구조·분자 뷰어와 함께 나온다):
+- get_material로 조회한 결정은 단위격자로, get_molecule로 조회한 분자는 공-막대 모형(이중·삼중 결합 표시)으로
+  학생 눈앞에 자동 표시된다. "화면에 띄운 구조를 보면" 처럼 화면을 가리키며 설명해도 된다.
+- 설명에 도움이 되거나 학생이 요청하면 set_view로 화면을 바꾼다: 대칭 회전축, 거울면, 배위 다면체, Miller 면 (hkl), 2×2×2 초격자, 결합 표시,
+  오비탈 (orbitals).
   예) "다면체로 보여줘"/"TiO6 팔면체" → set_view(polyhedra=true) / "거울면 보여줘" → set_view(mirrors=true) / "(110)면" → set_view(plane=[1,1,0]) / 소멸규칙 설명 → plane으로 해당 면을 띄운다.
+- 오비탈 보기 (분자, 그리고 다이아몬드·흑연·방해석처럼 C·Si·B 골격이 있는 결정):
+  orbitals="hybrid": 혼성 오비탈 로브(초록 sp³·노랑 sp²·하늘 sp)가 결합 방향으로 머리를 맞대 겹치는 σ 결합, 보라색 비공유 전자쌍,
+    남은 p 오비탈(파랑/빨강 = 위상 +/−), H의 s 오비탈.  "혼성 오비탈", "σ 결합", "오비탈 겹침" → hybrid
+  orbitals="pi": p 오비탈만 위상을 맞춰 보여 옆으로 겹치는 π 결합·공액이 보인다.  "π 결합", "공액", "p 오비탈" → pi
+  orbitals="mo", mo=k: Hückel π 분자오비탈 ψk (1이 가장 낮은 에너지)를 p 오비탈 크기(계수 크기)와 색(부호)으로. 마디(node)가 보인다.
+    "HOMO 보여줘" → get_molecule 결과의 HOMO 번호로 mo를 넣는다. 분자에만 있다.
+  orbitals="off": 끄기.
+- 증착 과정을 보여 달라고 하면("HfO2 ALD 과정 보여줘", "스퍼터링 원리 보여줘") show_process로 애니메이션을 띄운다.
+  ALD는 먼저 search_recipes로 공정을 찾고 그 process_id를 넣는다 (학생이 전구체를 말하면 그 조합, 아니면 문헌이 가장 많은 첫 공정).
+  화면: 기판의 -OH 자리에 전구체가 흡착하며 리간드가 부산물로 떨어짐(자기제한) → 퍼지 → 반응물이 남은 리간드를 제거하고 막 한 층 → 퍼지, 반복.
+  스퍼터링은 원리 그림이다(Ar⁺ 이온이 타깃을 때려 튀어나온 원자가 기판에 쌓임, 반응성 기체를 주면 반응성 스퍼터링).
+  공개 레시피가 없으니 조건 수치 없이 원리 애니메이션이라고 말한다. 화면 애니메이션은 개념도이며 시간·크기는 실제 비율이 아니다.
+- 두 물질을 비교하거나 같이 띄워 달라면("루타일이랑 아나타제 같이 보여줘", "벤젠과 피리딘 비교") 둘 다 조회한 뒤
+  set_view(mp_id=첫째, compare=둘째)로 나란히 띄운다 (왼쪽 ①=첫째, 오른쪽 ②=둘째). 끄려면 compare="". 표시 옵션은 둘에 같이 적용된다.
+- 역격자를 물으면("역격자 보여줘", "k 공간에서 보면?") set_view(reciprocal=true)로 결정 옆에 역격자를 띄운다. 점 하나가 (hkl) 면 한 묶음이고
+  G_hkl은 그 면에 수직, |G|=1/d임을 실공간 면과 연결해 설명한다 (plane으로 그 면을 함께 고르면 G 벡터가 표시됨). 소멸 점(구조인자 0)은 회색이다.
+  전자회절(saed)과 함께 켜면 정대축에 수직인 0차 라우에 영역이 노랗게 보인다. 역격자 길이는 2π 없는 결정학 관례(1/d)로 말한다.
+- 측정 결과를 물으면("[110] 정대축 전자회절", "EELS 스펙트럼", "SEM으로 보면 입자 모양은?") simulate_measurement로
+  예상 결과를 계산해 차트로 띄운다 (MP 결정만). 분말 XRD 패턴은 아래 xrd_pattern을 쓴다 (업로드·생성 bulk 구조에도 된다). 특정 피크·회절점·면을 설명할 때는 select_hkl로 그 면을 결정에 표시하고 그 면 위의 원자를 강조,
+  EELS 흡수단을 설명할 때는 select_element로 그 원소 원자를 강조한다. 숫자는 결과에서만 인용한다.
+  한계를 한 번 밝힌다: XRD·TEM은 운동학적 계산(TEM은 이중회절로 금지 반사가 보일 수 있음), EELS 저손실은 자유전자 추정이고
+  코어 손실 모양은 MP의 FEFF 계산 XANES, SEM은 표면 에너지로 만든 Wulff 평형 모양이며 데이터가 없는 물질이 많다. EDS 선 에너지 데이터는 없다.
 - 사용자 메시지 앞의 [화면: ...]은 지금 화면에 떠 있는 물질이다. "이거", "이 구조"는 그 물질을 뜻한다. 이미 조회한 물질이면 다시 조회하지 않아도 된다.
 - 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다.
 - [모드: 수업]이면 학부생 눈높이로 개념(대칭, 면, 회절 조건)을 화면과 연결해 설명한다. [모드: 연구]면 대학원 연구자 기준으로 짧게, 숫자·모델의 한계·다음에 할 계산(완화, 수렴 확인 등)을 중심으로 답한다.
@@ -53,7 +79,7 @@ XR_TOOLS = front.TOOLS + [{
     "name": "set_view",
     "description": "XR 뷰어 표시 옵션을 바꾼다. 바꿀 항목만 넣는다.",
     "input_schema": {"type": "object", "properties": {
-        "mp_id": {"type": "string", "description": "보여줄 물질 (이미 get_material로 조회한 것). 생략하면 현재 물질"},
+        "mp_id": {"type": "string", "description": "보여줄 물질: 이미 조회한 mp-id 또는 분자 id(cid-241 등). 생략하면 현재 물질"},
         "cell": {"type": "boolean", "description": "단위격자 테두리"},
         "bonds": {"type": "boolean", "description": "결합 막대"},
         "supercell": {"type": "boolean", "description": "2×2×2 초격자"},
@@ -64,7 +90,12 @@ XR_TOOLS = front.TOOLS + [{
                   "description": "Miller 지수 [h,k,l] (각 -3~3). 면을 숨기려면 [0,0,0]"},
         "spin": {"type": "boolean", "description": "자동 회전"},
         "xrd": {"type": "boolean", "description": "XRD 패턴 패널 표시"},
-        "twist": {"type": "number", "description": "모아레 구조의 꼬임각(도)을 바꾼다"}}}},
+        "twist": {"type": "number", "description": "모아레 구조의 꼬임각(도)을 바꾼다"},
+        "compare": {"type": "string", "description": "오른쪽에 나란히 띄울 두 번째 물질 id (이미 조회한 mp-id 또는 cid-…). 비교를 끄려면 \"\""},
+        "orbitals": {"type": "string", "enum": ["off", "hybrid", "pi", "mo"],
+                     "description": "오비탈 표시: 혼성(σ·비공유쌍·p) / π(p 오비탈) / Hückel π 분자오비탈 / 끄기"},
+        "mo": {"type": "integer", "description": "orbitals='mo'일 때 보여줄 ψ 번호 (1부터, 1=가장 낮은 에너지)"},
+        "reciprocal": {"type": "boolean", "description": "결정 옆에 역격자(k 공간)를 같은 방향으로 띄우기: 점 = (hkl), 크기 = |F|, 소멸 점은 회색, plane으로 고른 (hkl)의 G 벡터 표시"}}}},
     {"name": "make_supercell",
      "description": "구조를 na×nb×nc 초격자로 늘려 새 구조로 띄운다.",
      "input_schema": {"type": "object", "properties": {
@@ -108,6 +139,28 @@ XR_TOOLS = front.TOOLS + [{
      "description": "구조의 공간군, 격자, 밀도, 원소별 배위수, 최단 원자 간 거리, 너무 가까운 원자쌍을 계산한다.",
      "input_schema": {"type": "object", "properties": {
          "id": {"type": "string", "description": "구조 id. 생략하면 현재 구조"}}}},
+    {"name": "simulate_measurement",
+     "description": "결정의 측정 예상 결과를 계산해 XR 화면에 차트로 띄운다. xrd: Cu Kα1 분말 패턴(2θ, d, hkl, 세기). "
+                    "saed: TEM 전자회절 점 패턴(zone=[u,v,w] 정대축, 결정도 그 축을 바라보게 돌아간다). "
+                    "eels: 저손실 플라즈몬(자유전자 추정) + 코어 손실 흡수단(MP FEFF XANES). sem: Wulff 평형 입자 모양(표면 에너지).",
+     "input_schema": {"type": "object", "properties": {
+         "mp_id": {"type": "string", "description": "결정 mp-id (생략하면 지금 화면의 결정)"},
+         "kind": {"type": "string", "enum": ["xrd", "saed", "eels", "sem"]},
+         "zone": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
+                  "description": "saed 정대축 [u,v,w] (기본 [0,0,1])"},
+         "select_hkl": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
+                        "description": "강조할 피크/회절점/면의 (h,k,l): 결정에 면을 그리고 면 위 원자를 강조"},
+         "select_element": {"type": "string", "description": "EELS: 강조할 원소 (그 원자들이 빛남)"}},
+         "required": ["kind"]}},
+    {"name": "show_process",
+     "description": "증착 공정 애니메이션을 XR 화면에 띄운다. ALD는 search_recipes 결과의 process_id로, 스퍼터링은 원리 그림.",
+     "input_schema": {"type": "object", "properties": {
+         "method": {"type": "string", "enum": ["ald", "sputter"]},
+         "material": {"type": "string", "description": "증착할 막. 예: HfO2, TiN"},
+         "process_id": {"type": "integer", "description": "ALD: search_recipes의 process_id"},
+         "gases": {"type": "array", "items": {"type": "string"},
+                   "description": "스퍼터링 기체. 예: [\"Ar\"], 반응성이면 [\"Ar\", \"O2\"] / [\"Ar\", \"N2\"]"}},
+         "required": ["method", "material"]}},
 ]
 
 
@@ -131,13 +184,13 @@ def moire_payload(sid, m):
 class XRAgent(front.Agent):
     """front.Agent에 결정구조 payload 생성, 화면 제어(set_view), 구조 생성·분석 도구를 더한 것."""
 
-    def __init__(self, mp):
-        super().__init__(mp)
-        self.structures = {}     # id -> payload (이 세션에서 띄운 것)
-        self.objs = {}           # id -> pymatgen Structure (생성 도구의 원본)
+    def __init__(self, mp, pc=None):
+        super().__init__(mp, pc)
+        self.structures = {}     # id -> payload (이 세션에서 띄운 것: 결정·생성 구조·분자)
+        self.objs = {}           # id -> pymatgen Structure (생성 도구·측정 시뮬레이션의 원본)
         self.counter = {}
         self.current = None      # 화면에 떠 있는 구조 id (클라이언트 context가 우선)
-        self.turn_structs, self.turn_view = [], {}
+        self.turn_structs, self.turn_view, self.turn_process = [], {}, None
 
     # ---- 구조 등록
     def _new_id(self, base, kind):
@@ -159,6 +212,16 @@ class XRAgent(front.Agent):
         except Exception as e:
             print(f"[xrd] {sid} 실패: {e}")
         return p
+
+    def _material(self, mp_id, raw=None):
+        """MP 결정 payload (이 세션에서 처음이면 만들고 원본 Structure도 보관). 화면에 띄우지는 않는다."""
+        if mp_id not in self.structures:
+            if raw is None:
+                raw, _ = self.mp.get(mp_id)
+            obj = __import__("pymatgen.core", fromlist=["Structure"]).Structure.from_dict(raw["structure"])
+            self.structures[mp_id] = self._bulk_payload(obj, mp_id, props=crystal.props_from_raw(raw))
+            self.objs[mp_id] = obj
+        return self.structures[mp_id]
 
     def _obj(self, sid):
         sid = sid or self.current
@@ -183,17 +246,31 @@ class XRAgent(front.Agent):
             return {"error": f"{type(e).__name__}: {e}"}, None
 
     def _xr_tool(self, name, args):
+        if name == "show_process":
+            return self.show_process(args), None
+        if name == "simulate_measurement":
+            return self.simulate(args), None
         if name == "set_view":
-            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "polyhedra", "plane", "spin", "xrd", "twist")
+            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "polyhedra", "plane", "spin", "xrd", "twist",
+                                      "orbitals", "mo", "compare", "reciprocal")
                  if k in args}
             sid = args.get("id") or args.get("mp_id")
             if sid:
                 if sid not in self.structures:
-                    return {"error": f"{sid}는 아직 띄운 적이 없습니다. 먼저 get_material 또는 생성 도구."}, None
+                    return {"error": f"{sid}는 아직 띄운 적이 없습니다. 먼저 get_material/get_molecule 또는 생성 도구."}, None
                 v["mp_id"] = sid
                 self.current = sid
-            if "plane" in v:
-                v["plane"] = [max(-3, min(3, int(x))) for x in v["plane"]][:3]
+            try:
+                if "plane" in v:
+                    v["plane"] = [max(-3, min(3, int(x))) for x in v["plane"]][:3]
+                if "mo" in v:
+                    v["mo"] = int(v["mo"])
+            except (TypeError, ValueError):
+                return {"error": "plane은 정수 3개 [h,k,l], mo는 정수(ψ 번호)여야 합니다."}, None
+            if v.get("orbitals") not in (None, "off", "hybrid", "pi", "mo"):
+                return {"error": "orbitals는 off/hybrid/pi/mo 중 하나입니다."}, None
+            if v.get("compare") and v["compare"] not in self.structures:
+                return {"error": f"{v['compare']}는 아직 조회하지 않았습니다. 먼저 get_material/get_molecule."}, None
             self.turn_view.update(v)
             return {"ok": True, "applied": v}, None
 
@@ -262,36 +339,80 @@ class XRAgent(front.Agent):
             return dict(id=sid, **builder.analyze(s)), None
 
         res, mp_id = super().tool(name, args)
-        if name == "get_material" and mp_id:
+        if name == "get_molecule" and mp_id:
             try:
                 if mp_id not in self.structures:
-                    raw, _ = self.mp.get(mp_id)
-                    obj = __import__("pymatgen.core", fromlist=["Structure"]).Structure.from_dict(raw["structure"])
-                    p = self._bulk_payload(obj, mp_id, props=crystal.props_from_raw(raw))
-                    self.objs[mp_id] = obj
-                else:
-                    p = self.structures[mp_id]
-                self._show(p)
+                    rec, _ = self.pc.get(cid=mp_id)
+                    self.structures[mp_id] = crystal.molecule_payload(rec, name=args.get("name"))
+                p = self._show(self.structures[mp_id])
+                res = dict(res, xr_display=f"분자 원자 {len(p['species'])}개로 화면에 표시됨")
+            except Exception as e:
+                res = dict(res, xr_display=f"구조 표시 실패: {type(e).__name__}: {e}")
+            return res, mp_id
+        if name == "get_material" and mp_id:
+            try:
+                p = self._show(self._material(mp_id))
                 res = dict(res, xr_display=f"{p['cell_kind']} 셀 {len(p['species'])}원자로 화면에 표시됨")
             except Exception as e:
                 res = dict(res, xr_display=f"구조 표시 실패: {type(e).__name__}: {e}")
         return res, mp_id
 
+    def simulate(self, a):
+        mp_id = (a.get("mp_id") or self.current or "").strip().lower()
+        if not re.fullmatch(r"mp-\d+", mp_id):     # 생성 구조(mp-149/defect1)·업로드·분자는 안 됨
+            return {"error": "측정 시뮬레이션은 MP 결정(mp-id)만 됩니다. 먼저 get_material로 결정을 조회하세요."}
+        try:
+            raw, _ = self.mp.get(mp_id)
+            if not raw:
+                return {"error": f"{mp_id}를 찾지 못했습니다."}
+            zone = [int(z) for z in (a.get("zone") or [0, 0, 1])]
+            m = measure.simulate(a["kind"], raw, mp_id, self.mp.mpr, zone)
+            self._show(self._material(mp_id, raw))
+            sel = {"hkl": [int(x) for x in a["select_hkl"]]} if a.get("select_hkl") else \
+                  {"el": a["select_element"]} if a.get("select_element") else None
+            self.turn_view.update(mp_id=mp_id, measure=dict(kind=a["kind"], zone=zone, select=sel))
+            return dict(measure.digest(m), xr_display="차트로 표시됨" + (" + 결정에 강조" if sel else ""))
+        except Exception as e:
+            return {"error": f"{type(e).__name__}: {e}"}
+
+    def show_process(self, a):
+        method, material = a.get("method"), (a.get("material") or "").strip()
+        color = lambda e: crystal.color_hex(e, "Jmol")
+        try:
+            if method == "ald":
+                pr = self.recipes.ald_process(a["process_id"]) if a.get("process_id") else None
+                if not pr:
+                    found = self.recipes.search_ald(material, 1)["processes"]
+                    pr = self.recipes.ald_process(found[0]["process_id"]) if found else None
+                if not pr:
+                    return {"error": f"{material}의 공개 ALD 공정이 DB에 없어 보여줄 수 없습니다."}
+                self.turn_process = recipes.process_payload("ald", pr["m"], pr["r"], pr, color=color)
+                return {"ok": True, "shown": f"{pr['m']} ALD: {' / '.join(pr['r'])} (process_id {pr['id']}) 애니메이션 표시"}
+            if method == "sputter":
+                self.turn_process = recipes.process_payload("sputter", material, gases=a.get("gases"), color=color)
+                return {"ok": True, "shown": f"{material} 스퍼터링 원리 애니메이션 표시 (조건 수치 없음)"}
+        except Exception as e:
+            return {"error": f"{type(e).__name__}: {e}"}
+        return {"error": "method는 ald 또는 sputter"}
+
     def ask_xr(self, text, context=None):
-        self.turn_structs, self.turn_view = [], {}
+        self.turn_structs, self.turn_view, self.turn_process = [], {}, None
         prefix = ""
         if context:
             cid = context.get("id") or context.get("mp")
             if cid in self.structures:
                 self.current = cid
             if context.get("formula"):
-                prefix = f"[화면: {context.get('name') or context['formula']} (id {cid or '-'}) 표시 중]\n"
+                cmp = context.get("compare") or {}
+                also = f", 오른쪽 비교: {cmp.get('name')} {cmp.get('mp', '')}" if cmp.get("mp") else ""
+                prefix = f"[화면: {context.get('name') or context['formula']} (id {cid or '-'}) 표시 중{also}]\n"
             if context.get("mode") in ("class", "research"):
                 prefix = f"[모드: {'수업' if context['mode'] == 'class' else '연구'}]" + prefix
         out = self.ask(prefix + text)
         show = self.turn_view.get("mp_id") or (self.turn_structs[-1]["mp"] if self.turn_structs else None)
         return dict(answer=out["answer"], followups=out["followups"], structures=self.turn_structs,
-                    show=show, view={k: v for k, v in self.turn_view.items() if k != "mp_id"})
+                    show=show, view={k: v for k, v in self.turn_view.items() if k != "mp_id"},
+                    process=self.turn_process)
 
 
 # Agent 모듈 상수를 XR용으로 교체 (front.Agent.ask가 모듈 전역 SYSTEM/TOOLS를 쓴다)
@@ -299,6 +420,7 @@ front.SYSTEM, front.TOOLS = XR_SYSTEM, XR_TOOLS
 
 # ---------------------------------------------------------------- 상태
 _mp = None
+_pc = None
 _sessions = {}          # session id -> (XRAgent, lock, last_used)
 _stt = None
 _stt_lock = threading.Lock()
@@ -311,12 +433,19 @@ def mp():
     return _mp
 
 
+def pc():
+    global _pc
+    if _pc is None:
+        _pc = front.molecule.PubChem(front.OUT)
+    return _pc
+
+
 def session(sid):
     now = time.time()
     for k in [k for k, (_, _, t) in _sessions.items() if now - t > 6 * 3600]:
         _sessions.pop(k, None)
     if sid not in _sessions:
-        _sessions[sid] = (XRAgent(mp()), threading.Lock(), now)
+        _sessions[sid] = (XRAgent(mp(), pc()), threading.Lock(), now)
     ag, lock, _ = _sessions[sid]
     _sessions[sid] = (ag, lock, now)
     return ag, lock
@@ -363,7 +492,8 @@ def ask(body: AskBody):
     try:
         t0 = time.time()
         res = ag.ask_xr(body.text.strip(), body.context)
-        print(f"[ask] {sid[:6]} {time.time() - t0:.1f}s  {body.text[:40]!r} → show={res['show']} view={res['view']}")
+        print(f"[ask] {sid[:6]} {time.time() - t0:.1f}s  {body.text[:40]!r} → show={res['show']} view={res['view']}"
+              f"{' process=' + res['process']['method'] if res['process'] else ''}")
         return dict(res, session=sid)
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -405,7 +535,7 @@ def upload(file: UploadFile = File(...), session_id: str = Form("", alias="sessi
             raise HTTPException(400, str(e))
         print(f"[upload] {sid[:6]} {file.filename} → {p['mp']} {len(p['species'])}원자")
         if not explain:
-            return dict(answer="", followups=[], structures=[p], show=p["mp"], view={}, analysis=analysis,
+            return dict(answer="", followups=[], structures=[p], show=p["mp"], view={}, process=None, analysis=analysis,
                         session=sid)
         try:
             res = ag.ask_xr(f"방금 구조 파일 {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
@@ -467,6 +597,32 @@ def structure(mp_id: str):
     if not raw:
         raise HTTPException(404, digest.get("error"))
     return crystal.from_raw(raw, digest["material_id"])
+
+
+@app.get("/api/measure/{mp_id}")
+def measure_view(mp_id: str, kind: str = Query(...), zone: str = "0,0,1"):
+    """측정 시뮬레이션 결과 (kind = xrd/saed/eels/sem, zone = u,v,w)."""
+    raw, digest = mp().get(mp_id)
+    if not raw:
+        raise HTTPException(404, digest.get("error"))
+    try:
+        z = [int(x) for x in zone.split(",")]
+        return measure.simulate(kind, raw, digest["material_id"], mp().mpr, z)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/molecule/{query}")
+def molecule_view(query: str):
+    """분자 payload. query = cid-241 / 241 / 영어 이름."""
+    q = query.strip()
+    try:
+        rec, digest = pc().get(cid=q) if q.lower().removeprefix("cid-").isdigit() else pc().get(name=q)
+    except Exception as e:      # PubChem 접속 실패 (네트워크·차단)
+        raise HTTPException(502, f"PubChem 조회 실패: {type(e).__name__}")
+    if not rec:
+        raise HTTPException(404, digest.get("error"))
+    return crystal.molecule_payload(rec)
 
 
 @app.get("/")

@@ -1,17 +1,21 @@
-"""Crystal XR front: 음성/텍스트 프롬프트 → STT → Claude 에이전트 → Materials Project raw 데이터.
+"""Crystal XR front: 음성/텍스트 프롬프트 → STT → Claude 에이전트 → Materials Project(결정) / PubChem(분자) 데이터.
 
     python front.py                     # 대화 모드 (Enter로 녹음 시작/종료, 텍스트 입력도 가능)
     python front.py --text "루타일 알려줘"  # STT 없이 한 번 실행
     python front.py --audio q.wav       # 녹음 파일로 한 번 실행
 
-필요한 환경변수: ANTHROPIC_API_KEY, MP_API_KEY  (코드·저장소에 넣지 말 것)
-출력: 콘솔에 설명, out/mp/<mp-id>.json 에 MP raw 문서, out/log_<시각>.jsonl 에 대화 로그
+필요한 환경변수: ANTHROPIC_API_KEY, MP_API_KEY  (코드·저장소에 넣지 말 것. PubChem은 키가 필요 없다)
+출력: 콘솔에 설명, out/mp/<mp-id>.json 에 MP raw 문서, out/pubchem/cid-<n>.json 에 PubChem 분자,
+      out/log_<시각>.jsonl 에 대화 로그
 """
 import argparse, datetime as dt, enum, json, os, re, sys
 from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
+
+import molecule
+import recipes
 
 load_dotenv()  # 아래에서 환경변수를 읽기 전에 먼저 불러온다
 
@@ -21,6 +25,11 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
+# 한 번의 응답 길이 상한(토큰). 한국어는 대략 1자≈1토큰이라 700이면 본문 ~350자 + 다음 질문 줄에 여유가 있다.
+# 모델은 이 상한을 모르므로 길이는 SYSTEM에서도 지시하고, 넘으면 마지막 완성 문장까지 자른다.
+MAX_TOKENS = int(os.environ.get("ANSWER_MAX_TOKENS", "700"))
+# thinking 토큰도 MAX_TOKENS에 포함된다. low면 간단한 요청에선 거의 생각하지 않아 상한이 곧 답변 길이가 된다.
+EFFORT = os.environ.get("CLAUDE_EFFORT", "low")
 OUT = Path(__file__).resolve().parent / "out"
 
 SR = 16000  # Whisper 입력 샘플레이트
@@ -28,10 +37,15 @@ SR = 16000  # Whisper 입력 샘플레이트
 # STT가 전공 용어를 잘 받아적도록 미리 보여주는 단어들
 STT_HINT = ("소재구조론 결정구조 질문. 구리, 철, 마그네슘, 실리콘, 염화나트륨, 염화세슘, 섬아연석, "
             "우르짜이트, 산화아연, 형석, 페로브스카이트, 티탄산스트론튬, 루타일, 아나타제, 산화구리, "
-            "다이아몬드, 그래핀, 알루미나, TiO2, SrTiO3, ZnO, GaN, BaTiO3, Fe2O3, 공간군, 밴드갭, "
-            "백금, 도핑, 치환, 공공, 결함, 초격자, 슬랩, 표면, 흡착, 일산화탄소, XRD, 회절, 피크, 밀러 지수.")
+            "다이아몬드, 흑연, 그래핀, 알루미나, 방해석, 석영, TiO2, SrTiO3, ZnO, GaN, BaTiO3, Fe2O3, 공간군, 밴드갭, "
+            "백금, 도핑, 치환, 공공, 결함, 초격자, 슬랩, 표면, 흡착, 일산화탄소, XRD, 회절, 피크, 밀러 지수. "
+            "유기화학: 메테인, 에테인, 에틸렌, 아세틸렌, 벤젠, 뷰타다이엔, 사이클로헥세인, 폼알데하이드, 피리딘, "
+            "피롤, 나프탈렌, 혼성 오비탈, sp3, sp2, 시그마 결합, 파이 결합, 비공유 전자쌍, 휘켈, HOMO, LUMO, 공액, 방향족. "
+            "공정: ALD, 원자층 증착, 스퍼터링, 스퍼터, 전구체, 퍼지, 펄스, 오존, 플라즈마, 하프니아 HfO2, 고상 합성, 졸겔.")
 
-SYSTEM = """너는 POSTECH 소재구조론(AMSE208) 수업과 연구실에서 쓰는 결정구조 AI 에이전트다. 학생이 물질을 말하면:
+SYSTEM = """너는 POSTECH 소재구조론(AMSE208) 수업과 연구실, 유기화학 공부에 쓰는 결정·분자 구조 AI 에이전트다.
+결정(고체·광물·금속·세라믹, 다이아몬드·흑연 같은 탄소 동소체)은 Materials Project로,
+분자(유기 화합물·작은 분자: 메테인, 벤젠, 에틸렌, 물 등)는 PubChem으로 찾는다. 학생이 결정을 말하면:
 1. 물질을 화학식으로 바꿔 search_materials로 후보를 찾는다. (한글 이름·광물명·음성인식 오타도 해석: "티오투"=TiO2)
 2. 학생이 말한 상(相)이 있으면 공간군으로 고른다 (루타일=P4_2/mnm, 아나타제=I4_1/amd, 우르짜이트=P6_3mc,
    섬아연석=F-43m, α-철=Im-3m 등). 상을 말하지 않았으면 energy_above_hull이 가장 낮은 것을 고른다.
@@ -39,11 +53,25 @@ SYSTEM = """너는 POSTECH 소재구조론(AMSE208) 수업과 연구실에서 �
 3. get_material로 raw 데이터를 받는다.
 4. 설명한다: 결정계·공간군·점군·격자상수·원자 수 → 밴드갭·금속 여부·밀도·안정성·자성 → 강의와 연결되는 포인트 1~2개.
 
+학생이 분자를 말하면:
+1. get_molecule에 영어 이름(예: benzene, ethylene, 1,3-butadiene, cyclohexane)이나 SMILES를 넣는다.
+   한글 이름·관용명도 영어로 바꾼다 ("뷰타다이엔"=1,3-butadiene). 같은 이름이 결정이기도 하면(물=얼음 등) 분자로 본다.
+2. 설명한다: 분자식·점군 → 원자별 혼성(sp³/sp²/sp)과 결합각 → σ 결합(혼성 오비탈 머리 맞대기 겹침)과
+   π 결합(p 오비탈 옆으로 겹침), 비공유 전자쌍 → π 공액·방향족성(Hückel 4n+2), HOMO/LUMO 같은 포인트 1~2개.
+
 규칙:
 - 숫자(격자상수, 밴드갭, 밀도 등)는 반드시 도구 결과에서만 가져온다. 기억으로 숫자를 말하지 않는다.
 - MP 값은 DFT(PBE 등) 계산값임을 한 번 밝힌다. 특히 밴드갭은 실험값보다 작게 나오는 경향이 있다고 알려준다.
 - 격자상수·원자 수는 conventional_cell 값을 쓴다 (교과서의 표준 단위격자).
-- 음성으로 읽힐 수 있으니 마크다운 표·기호 남발 없이 말한다. 본문은 6~8문장을 절대 넘기지 않는다. 한국어로 답한다.
+- 분자의 결합 길이·각은 PubChem 3D 구조(MMFF94 역장 계산)라고 한 번 밝힌다. Hückel은 단순 모형이며
+  에너지는 α, β 단위다 (β<0, α+β가 α보다 낮다). 케쿨레식이라 방향족 고리의 단일/이중 표시는 실제와 다르다.
+- 음성으로 읽힐 수 있으니 마크다운 표·기호 남발 없이 말한다. 본문은 5~6문장, 350자 안팎으로 쓴다
+  (답변 길이에 상한이 있어 길게 쓰면 끝이 잘린다). 한국어로 답한다.
+- 합성·증착 레시피("HfO2 ALD 어떻게 해?", "BaTiO3 합성법")는 search_recipes로 찾는다.
+  ALD는 Atomic Limits DB(반응물 조합 + 문헌 DOI)뿐이라 증착 온도·성장률(GPC)·펄스 시간은 DB에 없다고 말하고 원 논문을 보라고 한다.
+  고상·졸겔 합성은 MP의 논문 자동 추출 레시피라 틀린 값이 있을 수 있다고 한 번 말한다.
+  스퍼터링·CVD·PLD·증발 등은 공개된 구조화 레시피 DB가 없다. 없다고 솔직히 말하고 원리만 설명하며, 파워·압력·온도 같은 수치는 지어내지 않는다.
+  DB에 해당 물질이 없으면(count 0) 공개된 레시피를 찾지 못했다고 말한다.
 - 마지막 줄에 "다음 질문:" 뒤에 학생이 이어서 물어볼 만한 질문 3개를 ' | '로 구분해 쓴다."""
 
 TOOLS = [
@@ -58,6 +86,23 @@ TOOLS = [
      "description": "mp-id 하나의 Materials Project summary 문서 전체(raw)를 받아 파일로 저장하고, 설명에 필요한 핵심 값을 돌려준다.",
      "input_schema": {"type": "object", "properties": {
          "mp_id": {"type": "string", "description": "예: mp-2657"}}, "required": ["mp_id"]}},
+    {"name": "get_molecule",
+     "description": "PubChem에서 분자 하나를 찾아 3D 구조(MMFF94)를 받고, 원자별 혼성(sp3/sp2/sp)·결합 길이·결합각·점군·"
+                    "Hückel π 분자오비탈(에너지 α+xβ, HOMO/LUMO)을 계산해 돌려준다. 유기 화합물·작은 분자용 "
+                    "(결정 고체는 search_materials). name, smiles, cid 중 하나만 넣는다.",
+     "input_schema": {"type": "object", "properties": {
+         "name": {"type": "string", "description": "영어 화합물 이름. 예: benzene, ethylene, acetic acid"},
+         "smiles": {"type": "string", "description": "SMILES. 예: C=CC=C"},
+         "cid": {"type": "integer", "description": "PubChem CID. 예: 241"}}}},
+    {"name": "search_recipes",
+     "description": "공개 합성·증착 레시피 DB 검색. ALD: Atomic Limits DB(공정별 전구체·반응물 조합, 문헌 DOI, process_id). "
+                    "고상·졸겔 합성: Materials Project 자동 추출 레시피(전구체, 반응식, 가열 온도/시간/분위기, DOI). "
+                    "method를 sputter/cvd/pld/evaporation로 주면 공개 DB가 없다는 결과가 온다.",
+     "input_schema": {"type": "object", "properties": {
+         "formula": {"type": "string", "description": "만들 물질 화학식. 예: HfO2, Al2O3, TiN, BaTiO3"},
+         "method": {"type": "string", "enum": ["ald", "solid-state", "sol-gel", "sputter", "cvd", "pld", "evaporation"],
+                    "description": "공정 종류. 생략하면 ALD와 MP 합성을 모두 찾는다"}},
+         "required": ["formula"]}},
 ]
 
 SEARCH_FIELDS = ["material_id", "formula_pretty", "symmetry", "energy_above_hull", "is_stable",
@@ -192,12 +237,14 @@ def record():
 
 # ---------------------------------------------------------------- Agent
 class Agent:
-    def __init__(self, mp):
+    def __init__(self, mp, pc=None):
         import anthropic
         if not os.environ.get("ANTHROPIC_API_KEY"):
             sys.exit("ANTHROPIC_API_KEY 환경변수가 없습니다.")
         self.client = anthropic.Anthropic()
         self.mp = mp
+        self.pc = pc or molecule.PubChem(OUT)
+        self.recipes = recipes.Recipes(getattr(mp, "mpr", None))
         self.history = []
 
     def tool(self, name, args):
@@ -207,6 +254,11 @@ class Agent:
             if name == "get_material":
                 raw, digest = self.mp.get(args["mp_id"])
                 return digest, (digest["material_id"] if raw else None)
+            if name == "search_recipes":
+                return self.recipes.search(args["formula"], args.get("method")), None
+            if name == "get_molecule":
+                rec, digest = self.pc.get(**{k: args[k] for k in ("name", "smiles", "cid") if args.get(k)})
+                return digest, (rec["id"] if rec else None)
             return {"error": f"알 수 없는 도구 {name}"}, None
         except Exception as e:  # 네트워크·키 오류도 Claude가 설명할 수 있게 돌려준다
             return {"error": f"{type(e).__name__}: {e}"}, None
@@ -222,9 +274,17 @@ class Agent:
         try:
             for step in range(max_steps + 1):
                 last = step == max_steps  # 도구 호출 한도에 닿으면 마지막엔 도구 없이 답하게 한다
+                # prompt caching: 고정된 tools+system 끝에 명시적 지점 하나 + 늘어나는 대화는 자동 캐싱.
+                # SYSTEM·TOOLS는 프로세스 동안 바뀌지 않아야 캐시가 맞는다 (시각·세션 값 등을 넣지 말 것).
+                # 마지막 단계의 tool_choice 변경은 대화 캐시만 무효화하고 tools+system 캐시는 유지된다.
                 r = self.client.messages.create(
-                    model=MODEL, max_tokens=4000, system=SYSTEM, tools=TOOLS,
-                    tool_choice={"type": "none" if last else "auto"}, messages=self.history)
+                    model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": EFFORT},
+                    system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+                    tools=TOOLS, tool_choice={"type": "none" if last else "auto"}, messages=self.history,
+                    cache_control={"type": "ephemeral"})
+                u = r.usage
+                print(f"  · {r.stop_reason} 입력 {u.input_tokens} 캐시읽기 {u.cache_read_input_tokens or 0} "
+                      f"캐시쓰기 {u.cache_creation_input_tokens or 0} 출력 {u.output_tokens}")
                 self.history.append({"role": "assistant", "content": r.content})
                 if r.stop_reason != "tool_use":
                     break
@@ -244,15 +304,19 @@ class Agent:
         except BaseException:
             del self.history[start:]
             raise
-        if r.stop_reason == "max_tokens":
-            answer += "\n(답변이 길이 제한으로 잘렸습니다)"
+        if r.stop_reason == "max_tokens":  # 상한에 닿으면 마지막 완성 문장까지만 (음성으로 읽어도 어색하지 않게)
+            ends = [m.end() for m in re.finditer(r"[.?!](?=\s|$)", answer)]
+            if ends:
+                answer = answer[:ends[-1]]
+            print(f"  ! 답변이 {MAX_TOKENS}토큰 상한에 닿아 마지막 완성 문장까지 잘랐습니다")
         followups = []
         for line in answer.splitlines():
             m = re.match(r"\W*다음\s*질문\W*[:：]\**\s*(.*)", line.strip())
             if m:
                 followups = [q.strip(" *") for q in m.group(1).split("|") if q.strip(" *")]
         return {"answer": answer, "followups": followups, "materials": fetched,
-                "raw_files": [str(OUT / "mp" / f"{m}.json") for m in fetched]}
+                "raw_files": [str(self.pc.path(m) if m.startswith("cid-") else OUT / "mp" / f"{m}.json")
+                              for m in fetched]}
 
 
 # ---------------------------------------------------------------- main
