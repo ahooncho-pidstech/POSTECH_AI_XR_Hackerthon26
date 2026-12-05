@@ -220,8 +220,8 @@ export function facts(d = cur()) {
     add('모델', [['재료', m.name], ['격자 상수', `${m.a} Å`], ['층간 거리', `${m.interlayer} Å`], ['표시 범위', `지름 ${2 * m.radius} Å`]]);
     add('모아레', [['꼬임각', `${S.twist.toFixed(2)}°`], ['주기', isFinite(L) ? `${L.toFixed(1)} Å` : '없음'],
       m.magic_angle ? ['매직각', `${m.magic_angle}°`] : null]);
-    notes.push('두 층을 완화 없이 겹친 모델입니다.');
-    if (isFinite(L) && L > 2 * m.radius) notes.push('주기가 표시 범위보다 커서 무늬가 다 보이지 않습니다.');
+    notes.push('완화 없이 겹친 두 층');
+    if (isFinite(L) && L > 2 * m.radius) notes.push('주기가 화면보다 커서 일부만 보임');
     legend.push(['#1c7ed6', '아래층'], ['#e8590c', '위층']);
     return finish(d, sec, notes, legend);
   }
@@ -251,24 +251,24 @@ export function facts(d = cur()) {
           es.typical ? ['10¹⁷ cm⁻³ 도핑이면', `이온화 ${pct(Math.min(...es.typical.ionized))}, ${hole ? '정공' : '전자'} ${sciText(hole ? es.typical.p : es.typical.n)} cm⁻³`,
             `이온화 ${pct(Math.min(...es.typical.ionized))}, ${hole ? '정공' : '전자'} ${sciHTML(hole ? es.typical.p : es.typical.n)} cm⁻³`, '10<sup>17</sup> cm⁻³ 도핑이면'] : null,
         ]);
-        notes.push('모델 셀의 농도는 실제 도핑(10¹⁵~10¹⁹ cm⁻³)보다 훨씬 높아 거의 늘 모두 이온화됩니다. 실제 시료는 고용 한계·보상(예: GaN:Mg의 수소)으로 더 낮을 수 있습니다.');
+        notes.push('실제 도핑(10¹⁵~10¹⁹ cm⁻³)보다 훨씬 진한 모델');
       }
     }
     if (rx) {
       const mName = rx.model || '머신러닝 퍼텐셜';
       const rows = [
-        ['최대 이동', `${rx.max_disp.toFixed(2)} Å, ${rx.max_el}`],
-        ...rx.pairs.map(q => [`${q.label.replace(/V<sub>(\w+)<\/sub>/, '$1 공공')} 거리`, `${q.before.toFixed(2)} → ${q.after.toFixed(2)} Å`,
+        ['최대 이동', `${rx.max_disp.toFixed(3)} Å, ${rx.max_el}`],
+        ...rx.pairs.map(q => [`${q.label.replace(/V<sub>(\w+)<\/sub>/, '$1 공공')} 거리`, `${q.before.toFixed(3)} → ${q.after.toFixed(3)} Å`,
           null, `${q.label} 거리`]),
         rx.cell ? ['격자 변화', `${rx.cell.abc_before[0].toFixed(3)} → ${rx.cell.abc_after[0].toFixed(3)} Å`] : null,
         rx.cell ? ['부피 변화', `${rx.cell.vol_before.toFixed(1)} → ${rx.cell.vol_after.toFixed(1)} Å³ (${rx.cell.dvol_pct >= 0 ? '+' : ''}${rx.cell.dvol_pct}%)`] : null,
-        ['에너지', `${Math.abs(rx.de).toFixed(2)} eV 낮아짐`],
+        ['에너지', `${Math.abs(rx.de).toFixed(3)} eV 낮아짐`],
       ];
       add('원자 위치 풀기', rows);
-      notes.push(`${mName}로 ${rx.fixed_cell ? "셀을 고정하고 원자 위치를 풀었습니다" : "셀과 원자 위치를 함께 풀었습니다"} (DFT 아님).`);
+      notes.push(`${mName}로 ${rx.fixed_cell ? '원자만' : '셀과 원자를'} 풂, DFT 아님`);
       if (rx.max_disp >= 0.03) legend.push(['#1c7ed6', '이동 방향, 6배']);
-    } else notes.push('구조 완화 전 모델입니다.');
-    if (dl?.type) notes.push(dl.estimate?.dopants ? '운반자 농도는 모두 이온화된 상한, 반도체 통계는 이온화 에너지 표와 전하 중성식으로 푼 값입니다.' : '운반자 농도는 결함이 모두 이온화된다고 본 값입니다.');
+    } else notes.push('원자 위치를 풀기 전');
+    if (dl?.type) notes.push(dl.estimate?.dopants ? '운반자 농도는 전부 이온화된 상한' : '운반자 농도는 전부 이온화된 값');
     if (d.highlight?.length) legend.push(['#f59f00', '치환 원자']);
     if (ex.vacancies?.length) legend.push(['#e03131', '공공 자리']);
   } else if (ex.relax) {
@@ -280,14 +280,14 @@ export function facts(d = cur()) {
       ['최대 이동', `${rx.max_disp.toFixed(3)} Å, ${rx.max_el}`],
       ['에너지', `${Math.abs(rx.de).toFixed(3)} eV 낮아짐`],
     ]);
-    notes.push(`${mName}로 ${rx.fixed_cell ? '셀을 고정하고 완화했습니다' : '셀과 원자를 함께 완화했습니다'} (DFT 아님).`);
+    notes.push(`${mName}로 ${rx.fixed_cell ? '원자만' : '셀과 원자를'} 풂, DFT 아님`);
   }
   if (k === 'slab' && ex.slab) {
     const s = ex.slab;
     add('슬랩', [['표면', `(${s.miller.join(' ')})`], ['층 수', `${s.layers}층`], ['진공', `${s.vacuum} Å`],
       s.adsorbate ? ['흡착', `${s.adsorbate}, ${SITE[s.site] || s.site} 자리`, `${formulaHTML(s.adsorbate)}, ${SITE[s.site] || s.site} 자리`] : null,
       ['극성', s.polar ? '있음' : '없음']]);
-    notes.push('구조 완화 전 모델입니다.');
+    notes.push('원자 위치를 풀기 전');
     if (d.highlight?.length) legend.push(['#f59f00', '흡착 분자']);
   }
   const C = composition(d), N = d.species.length;
@@ -317,7 +317,7 @@ export function facts(d = cur()) {
       ORD[P.ordering] ? ['자성', ORD[P.ordering]] : null,
       P.bulk_modulus_vrh ? ['체적탄성률', `${fmt(P.bulk_modulus_vrh, 0)} GPa`] : null,
     ]);
-    notes.push('DFT 계산값입니다. 밴드갭은 실제보다 작게 나옵니다.');
+    notes.push('DFT 값, 밴드갭은 실제보다 작음');
   }
   if (d.analysis) {
     const a = d.analysis;
@@ -344,8 +344,8 @@ function molFacts(d, add, sec, notes, legend) {
   if (d.hyb_text) add('혼성', [['혼성', d.hyb_text]]);
   add('조성', Object.entries(C).map(([e, n]) => [e, `${n}개, ${(100 * n / N).toFixed(1)}%`]));
   if (a.too_close_pairs?.length) notes.unshift(`너무 가까운 원자 쌍이 ${a.too_close_pairs.length}개 있습니다. 파일을 확인하세요.`);
-  if (a.fragments > 1) notes.push(`서로 떨어진 조각이 ${a.fragments}개 있습니다.`);
-  if (a.bonds_guessed) notes.push('결합은 원자 사이 거리로 추정했습니다.');
+  if (a.fragments > 1) notes.push(`떨어진 조각 ${a.fragments}개`);
+  if (a.bonds_guessed) notes.push('결합은 거리로 추정');
   return finish(d, sec, notes, legend);
 }
 function finish(d, sec, notes, legend) {

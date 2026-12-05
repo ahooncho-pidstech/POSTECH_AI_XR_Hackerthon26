@@ -174,7 +174,7 @@ function laySAED(m, sel, w, h, th, o) {
       it.push(T(x0, y, [{ s: '|' }, { s: 'g', it: true, sci: true }, { s: `| = ${(1 / on.s.d).toFixed(3)} Å⁻¹` }], { size: 11.5 * fs, fill: th.t2 }));
     } else if (sel?.hkl) {
       it.push(T(x0, y, [...hklRuns(sel.hkl, hex).map(r => ({ ...r, sci: true })), { s: ' 회절점 없음' }], { size: 11.5 * fs, fill: th.t3 }));
-    } else it.push(T(x0, y, '회절점을 선택하세요', { size: 11.5 * fs, fill: th.t3 }));
+    } else it.push(T(x0, y, '점을 누르면 그 면을 표시합니다', { size: 11.5 * fs, fill: th.t3 }));
   }
   return it;
 }
@@ -191,7 +191,11 @@ function layEELS(m, sel, w, h, th) {
   const tick = (px, py) => P([[px, py], [px, py + 4]], { stroke: th.ink, sw: 1 });
   const axis = (p, lo, hi, nTick) => {
     const X = v => p.x + (v - lo) / (hi - lo) * p.w, st = niceStep(hi - lo, nTick), out = [P([[p.x, top - 6], [p.x, y0], [p.x + p.w, y0]], { stroke: th.ink, sw: 1 })];
-    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-6; v += st) { out.push(tick(X(v), y0)); out.push(T(X(v), y0 + 15 * fs, String(+v.toFixed(1)), { size: 10.5 * fs, fill: th.t3, anchor: 'middle' })); }
+    // 눈금 글자: 그래프 양 끝에 붙은 것은 안쪽으로 정렬 (옆 그래프 글자와 겹치거나 캔버스 밖으로 잘리지 않게)
+    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-6; v += st) {
+      const x = X(v), anchor = x > p.x + p.w - 14 ? 'end' : x < p.x + 14 ? 'start' : 'middle';
+      out.push(tick(x, y0)); out.push(T(x, y0 + 15 * fs, String(+v.toFixed(1)), { size: 10.5 * fs, fill: th.t3, anchor }));
+    }
     return { X, out };
   };
   const Y = v => y0 - Math.min(1.05, v) * (y0 - top);
@@ -214,7 +218,7 @@ function layEELS(m, sel, w, h, th) {
     const col = on ? th.acc : th.ink, items = [...out];
     items.push(P([[X(e.onset_eV), y0], [X(e.onset_eV), top - 4]], { stroke: on ? th.acc : th.t3, sw: 1, dash: '2 3' }));
     items.push(P(e.x.map((v, j) => [X(v), Y(.9 * e.y[j])]), { stroke: col, sw: on ? 2 : 1.4 }));
-    items.push(T(p.x, 13 * fs, [{ s: e.el, sci: true }, { s: ` ${e.edge} 흡수단` }], { size: 12 * fs, fill: on ? th.acc : th.ink, weight: 600 }));
+    items.push(T(p.x, 13 * fs, [{ s: e.el, sci: true }, { s: ` ${e.edge}` }], { size: 12 * fs, fill: on ? th.acc : th.ink, weight: 600 }));
     const ox = X(e.onset_eV), lw = `${r1(e.onset_eV)} eV`.length * 5.8 * fs, side = ox + 4 + lw <= p.x + p.w ? 1 : ox - 4 - lw >= p.x + 3 ? -1 : 0;
     if (side) items.push(T(ox + 4 * side, top + 4 * fs, `${r1(e.onset_eV)} eV`, { size: 10.5 * fs, fill: on ? th.acc : th.t3, anchor: side > 0 ? 'start' : 'end' }));
     it.push({ t: 'g', act: `mpick:el:${e.el}`, title: `${e.el} ${e.edge} 흡수단, 약 ${e.onset_eV} eV`, hit: { x: p.x - 4, y: 0, w: p.w + 8, h: y0 + 4 }, items });
@@ -341,8 +345,9 @@ export function svgSEM(m, sel, { w = 520, h = 300, hex } = {}) {
 }
 
 // VR 패널용: 같은 그림을 다크 캔버스에. w·h는 캔버스 픽셀, hits도 캔버스 픽셀
+// opts.lw: 논리 폭(글자·선 굵기 기준). 표시 폭보다 작게 주면 글자가 그만큼 커진다 (VR 패널)
 export function canvasChart(kind, m, sel, w, h, opts = {}) {
-  const k = w > 600 ? w / 600 : 1, lw = w / k, lh = h / k;
+  const lw0 = opts.lw || Math.min(w, 600), k = w / lw0, lw = lw0, lh = h / k;
   const items = kind === 'saed' ? laySAED(m, sel, lw, lh, DARK, opts) : kind === 'eels' ? layEELS(m, sel, lw, lh, DARK)
     : kind === 'sem' ? laySEM(m, sel, lw, lh, DARK, opts) : null;
   const text = items ? null : (m?.note || '표시할 수 없습니다');
@@ -381,8 +386,8 @@ export function buildWulff(m, sel) {
 export function measCaption(kind, m) {
   if (!m) return '';
   if (kind === 'xrd') return `Cu Kα₁, ${m.wavelength || 1.5406} Å`;
-  if (kind === 'saed') return `${idxPlain(m.zone || [0, 0, 1], '[', ']')} 정대축, ${m.voltage_kV || 200} kV. 점의 크기가 세기입니다.`;
-  if (kind === 'eels') return '흡수단은 Materials Project의 계산값입니다.';
-  if (kind === 'sem') return m.wulff ? '표면 에너지로 계산한 평형 모양입니다. 실제 입자는 합성 조건에 따라 다릅니다.' : (m.note || '');
+  if (kind === 'saed') return `${idxPlain(m.zone || [0, 0, 1], '[', ']')} 정대축, ${m.voltage_kV || 200} kV`;
+  if (kind === 'eels') return 'MP 계산값';
+  if (kind === 'sem') return m.wulff ? '표면 에너지로 계산한 평형 모양' : (m.note || '');
   return m.note || '';
 }

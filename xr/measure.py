@@ -149,7 +149,7 @@ def sem(cell, mp_id, mpr):
         doc = r[0].model_dump() if r else None
     if not doc or not doc.get("surfaces"):
         return dict(kind="sem", wulff=None,
-                    note="MP에 이 물질의 표면 에너지 데이터가 없어 평형 입자 모양을 계산할 수 없다 (주로 원소 결정에만 있다).")
+                    note="MP에 표면 에너지 없음")
     # MP 표면 Miller 지수는 bulk의 conventional standard 셀 기준 = 뷰어 셀 (육방정은 4지수 → 3지수)
     ml, es = [], []
     for s in doc["surfaces"]:

@@ -49,8 +49,8 @@ export function initVR(api) {
   base = { pixelSize: PX, fontFamilies, fontFamily: 'pretendard', color: 'rgba(255,255,255,0.93)', flexDirection: 'column' };
   // 자리 (바닥 기준, 눈 높이 약 1.6 m, 앞 = -z). 모든 창은 눈을 향한다 (좌우는 ry, 위아래는 rx)
   // 양옆: 0.87 m, ±32°, 눈보다 16 cm 아래 (Meta: 혼합현실 창은 약 1 m 이내, 시선보다 조금 아래)
-  panels.left = place('left', new H.Panel({ ...base, width: 460, padding: 20, gap: 14 }), [-0.46, 1.44, -0.74], -0.18, 0.556, 12);
-  panels.right = place('right', new H.Panel({ ...base, width: 420, padding: 20, gap: 12 }), [0.46, 1.44, -0.74], -0.18, -0.556, 12);
+  panels.left = place('left', new H.Panel({ ...base, width: 460, maxHeight: 540, padding: 20, gap: 14 }), [-0.46, 1.74, -0.74], -0.18, 0.556, 12, 'top', false);
+  panels.right = place('right', new H.Panel({ ...base, width: 420, height: 560, padding: 20, gap: 12 }), [0.46, 1.46, -0.74], -0.18, -0.556, 12);
   // 도구 막대: 결정 바로 아래, 위 가장자리 기준. 약 0.83 m, 눈에서 약 35° 아래를 향해 기울임
   panels.strip = place('strip', new H.Panel({ ...base, width: 780, padding: 16, gap: 12 }), [0, 1.19, -0.68], -0.6, 0, 10, 'top');
   // 물질 고르기: 누를 때만 결정 자리보다 조금 앞에 (결정은 그동안 감춘다). 양옆 창보다 앞이라 겹쳐도 이 창이 보인다
@@ -110,21 +110,29 @@ export function initVR(api) {
 // 돌려주는 것은 창 안의 내용 칸이다 (render 함수들이 비우고 다시 채우는 곳). 옮긴 자리는 기기에 기억한다.
 const HOME_POS = {}, frames = {}, POS_KEY = 'cx.questpos';
 const savedPos = (() => { try { return JSON.parse(localStorage.getItem(POS_KEY) || '{}'); } catch { return {}; } })();
-function place(key, panel, pos, rx, ry, gap, anchorY) {
+// fill: 내용이 창 높이에 맞춰 줄어든다 (AI 창처럼 높이가 정해진 창). 아니면 내용은 제 키대로 두고 창이 스크롤한다
+function place(key, panel, pos, rx, ry, gap, anchorY, fill = true) {
   const g = new THREE.Group(); g.position.set(...pos); g.rotation.set(rx, ry, 0, 'YXZ'); root.add(g); groups[key] = g;
   HOME_POS[key] = [pos, rx, ry];
   const sp = savedPos[key]; if (sp) { g.position.set(sp[0], sp[1], sp[2]); g.rotation.set(rx, sp[3], 0, 'YXZ'); }
   if (gap == null) { g.add(panel); frames[key] = panel; return panel; }
   const frame = new UI.Container({ ...base, alignItems: 'center', gap: 10, ...(anchorY ? { anchorY } : {}) });
-  const content = new UI.Container({ flexDirection: 'column', gap, alignSelf: 'stretch' });
+  const content = new UI.Container({ flexDirection: 'column', gap, alignSelf: 'stretch', flexGrow: 1, flexShrink: 1, minHeight: 0 });
   panel.add(content);
+  // 스크롤 창: 바깥 칸(창 높이까지만, 스크롤)이 안쪽 칸(제 키대로, 줄지 않음)을 담는다. 안쪽을 돌려준다
+  let inner = content;
+  if (!fill) {
+    content.setProperties({ overflow: 'scroll', scrollbarWidth: 8, scrollbarColor: 'rgba(255,255,255,0.35)', scrollbarBorderRadius: 4, gap: 0 });
+    inner = new UI.Container({ flexDirection: 'column', gap, flexShrink: 0, marginRight: 14 });
+    content.add(inner); scrollers.add(content); inner.scrollBox = content;
+  }
   // 막대는 가늘게 보이지만 누를 곳은 48 높이 (Meta 최소 누를 곳)
   const bar = new UI.Container({ width: 140, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.35)', pointerEvents: 'none' });
   const hit = new UI.Container({ width: 200, height: 48, alignItems: 'center', justifyContent: 'center', marginTop: -10, cursor: 'grab',
     onPointerDown: e => startDrag(key, hit, e), onPointerEnter: () => bar.setProperties({ backgroundColor: 'rgba(255,255,255,0.8)', width: 180 }),
     onPointerLeave: () => bar.setProperties({ backgroundColor: 'rgba(255,255,255,0.35)', width: 140 }) }).add(bar);
   frame.add(panel, hit); g.add(frame); frames[key] = frame;
-  return content;
+  return inner;
 }
 // ---------- 패널 끌어 옮기기: 손잡이를 트리거로 잡고 움직이면 따라오고, 늘 머리 쪽을 본다 ----------
 let drag = null;
@@ -197,7 +205,7 @@ function line(parts, o = {}) {
   ps.forEach((p, i) => {
     if (p.spacer) { r.add(new UI.Container({ flexGrow: 1, flexShrink: 1 })); return; }
     const t = T({ text: vrText(p.t), fontFamily: p.f || 'pretendard', fontSize: p.fs, lineHeight: lh, ...(p.w ? { fontWeight: p.w } : {}), ...(p.color ? { color: p.color } : {}),
-      ...(p.ml ? { marginLeft: p.ml } : {}), wordBreak: 'keep-all', flexShrink: p.shrink ? 1 : 0 }, B - bl[i] + (p.dy || 0));
+      ...(p.ml ? { marginLeft: p.ml } : {}), ...(p.width ? { width: p.width } : {}), wordBreak: 'keep-all', flexShrink: p.shrink ? 1 : 0 }, B - bl[i] + (p.dy || 0));
     if (!p.bar) { r.add(t); return; }
     // 위에 줄: 숫자 윗면(기준선 - 대문자 높이) 위로 0.08 × 크기 띄워 그린다
     const top = B - (CAP[p.f || 'stix'] + 0.08) * p.fs - Math.max(1.4, p.fs * 0.06);
@@ -215,8 +223,8 @@ const col = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: '
 const bIcon = Icon => new H.ButtonIcon().add(new Icon());
 const BTN_FS = { lg: [14, 20], sm: [12, 16] };   // Horizon 버튼 글자 크기와 줄 높이(px)
 const bLabel = (t, o = {}, size = 'lg') => new H.ButtonLabel().add(T({ text: vrText(t), fontSize: BTN_FS[size][0], lineHeight: BTN_FS[size][1] / BTN_FS[size][0], fontWeight: 'semi-bold', wordBreak: 'keep-all', ...o }));
-function btn(label, onClick, { on = false, Icon = null, size = 'lg', grow = false, width, disabled = false, variant } = {}) {
-  const b = new H.Button({ variant: variant || (on ? 'primary' : 'secondary'), size, disabled, onClick: disabled ? undefined : onClick,
+function btn(label, onClick, { on = false, Icon = null, size = 'lg', grow = false, width, disabled = false, variant, ...rest } = {}) {
+  const b = new H.Button({ ...rest, variant: variant || (on ? 'primary' : 'secondary'), size, disabled, onClick: disabled ? undefined : onClick,
     ...(grow ? { flexGrow: 1, flexBasis: 0 } : {}), ...(width ? { width } : {}) });
   if (Icon) b.add(bIcon(Icon));
   if (label) b.add(bLabel(label, {}, size));
@@ -325,6 +333,7 @@ function syncTab(d) {
 }
 const tabBar = d => row({ gap: 2, backgroundColor: S2, borderRadius: 999, padding: 2, alignSelf: 'stretch' },
   ...tabsFor(d).map(([t, l]) => btn(l, () => setTab(t), { on: tab === t, grow: true, variant: tab === t ? 'primary' : 'tertiary' })));
+let planeDial = false;   // 면 탭의 지수 다이얼을 펼쳤는지
 function renderLeft() {
   const P = panels.left; clear(P); tw = {};
   const d = cur(); if (!d) return;
@@ -339,7 +348,17 @@ function renderLeft() {
   if (tab === 'plane') {
     P.add(row({ justifyContent: 'space-between' }, txt('결정에 보이기', { color: T2 }),
       new H.Toggle({ checked: !!S.plane, onCheckedChange: v => { S.plane = v; seen.plane = v; emitView(); } })));
-    P.add(planeBox(d)); return;
+    // 자주 보는 면(XRD 센 피크 순)을 버튼으로, 고른 면의 값 한 줄. 다이얼은 '직접 고르기'를 눌렀을 때만
+    const tops = hasXRD(d) ? [...d.extra.xrd.peaks].sort((a, b) => b.intensity - a.intensity).slice(0, 6).map(p => p.hkl)
+      : [[1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 0, 0], [2, 2, 0], [3, 1, 1]];
+    const curK = S.hkl.join();
+    P.add(row({ gap: 8, flexWrap: 'wrap' }, ...tops.map(h => { const on = S.plane && h.join() === curK;
+      const b = new H.Button({ variant: on ? 'primary' : 'secondary', size: 'lg', paddingX: 16, onClick: () => { setPlane(h); planeDial = false; } });
+      b.add(T({ text: vrText(hklText(h, d)), fontFamily: 'stix', fontSize: 18, lineHeight: 1.2 })); return b; }),
+      btn('직접 고르기', () => { planeDial = !planeDial; renderLeft(); }, { variant: planeDial ? 'primary' : 'tertiary' })));
+    if (planeDial) P.add(planeBox(d));
+    else P.add(peakInfo(d, planeView(d).info));
+    return;
   }
   if (tab === 'orb') return orbCard(P, d);
   structCard(P, d);
@@ -353,7 +372,7 @@ function structCard(P, d) {
     if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°';
     if (r[0] === '밴드갭') r[0] = '밴드갭 (DFT)'; }
   const grid = row({ gap: 12, flexWrap: 'wrap', alignItems: 'stretch' });
-  for (const [a, b] of keyRows) grid.add(box({ gap: 2, width: 204 },
+  for (const [a, b] of keyRows) grid.add(box({ gap: 2, width: 197 },
     txt(a, { fontSize: 13, color: T3, ...(/^[a-zαβγ, ]+$/.test(a) ? { fontFamily: /^[a-z]/.test(a) ? 'stixi' : 'pretendard' } : {}) }),
     txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 })));
   P.add(grid);
@@ -362,8 +381,7 @@ function structCard(P, d) {
   // 바뀐 점 (결함 모델): 도핑 종류, 운반자 농도, 원자 위치를 풀었으면 이동, 거리, 에너지
   const ch = ['바뀐 점', '원자 위치 풀기'].flatMap(h => F.sections.find(x => x.h === h)?.rows || [])
     .filter(r => /^(종류|운반자 농도|최대 이동|에너지|격자 변화|부피 변화)$|거리$/.test(r[0]));
-  if (ch.length) P.add(col({ gap: 6 }, ...ch.map(r => row({ gap: 12, alignItems: 'flex-end' },
-    txt(r[0], { fontSize: 14, color: T3, width: 150 }), txt(r[1], { fontSize: 16, fontWeight: 'semi-bold', lineHeight: 1.25 })))));
+  if (ch.length) P.add(col({ gap: 6 }, ...ch.map(r => line([{ t: r[0], fs: 14, color: T3, width: 150 }, { t: r[1], fs: 16, w: 'semi-bold', shrink: true }]))));
   if (agent.edited(d)) P.add(row({ gap: 10 }, btn('되돌리기', () => agent.undoEdit(d), { Icon: RotateCcw }),
     txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 14, color: T3 })));
   // 나란히 보기: 무엇이 어느 쪽인지 + 끄기
@@ -371,7 +389,7 @@ function structCard(P, d) {
   if (c2) P.add(box({ gap: 10 }, line([{ t: '왼쪽', fs: 14, color: T3 }, ...chemParts(d.formula, 24).map((p, i) => i ? p : { ...p, ml: 8 }), { t: '오른쪽', fs: 14, color: T3, ml: 20 }, ...chemParts(c2.formula, 24).map((p, i) => i ? p : { ...p, ml: 8 })]),
     btn('비교 끄기', () => { S.cmp = null; emitView(); }, { Icon: X, size: 'sm' })));
   else if (S.recip && Array.isArray(d.lattice)) P.add(box({ gap: 4 }, txt('오른쪽은 역격자', { fontSize: 15 }),
-    txt('점 하나가 (hkl) 면 한 묶음입니다. 클수록 반사가 강하고, 회색은 소멸입니다.', { fontSize: 13, color: T3 })));
+    txt('점 하나가 면 하나, 크기는 세기, 회색은 소멸', { fontSize: 13, color: T3 })));
 }
 
 // ---------- 계산 (웹 계산 탭과 같은 규칙: calc.js) ----------
@@ -391,13 +409,14 @@ function stepper(name, value, opts, cur_, set) {
 }
 const busyRow = t => row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt(t, { fontSize: 16, color: T2 }));
 function calcCard(P, d) {
-  if (!calc.crystal(d)) { P.add(txt('결정 구조에서 계산할 수 있습니다.', { color: T2 })); return; }
+  if (!calc.crystal(d)) { P.add(txt('결정 구조에서만 계산', { color: T2 })); return; }
   const list = calc.tools(d), t = list.find(x => x.key === S.calc && x.ok);
   if (!t) {
     P.add(col({ gap: 8 }, ...list.map(x => rowBtn(x.title, x.ok ? x.sub : x.why, () => calc.setCalc(x.key), x.ok))));
     return;
   }
-  P.add(row({ gap: 4 }, iconBtn(ChevronLeft, () => calc.setCalc(null)), txt(t.title, { fontSize: 16, fontWeight: 'semi-bold' })));
+  // 뒤로: 꺾쇠와 제목을 한 버튼으로 (Horizon tertiary, 왼쪽 정렬)
+  P.add(btn(t.title, () => calc.setCalc(null), { Icon: ChevronLeft, variant: 'tertiary', alignSelf: 'flex-start', marginLeft: -12 }));
   VR_BODY[t.key](P, d);
 }
 const VR_BODY = {
@@ -411,7 +430,7 @@ const VR_BODY = {
     if (an.sites?.length) {
       P.add(sec('자리'));
       P.add(col({ gap: 6 }, ...an.sites.slice(0, 6).map((s, i) => btn([`${s.el} ${s.wyckoff || ''}`.trim(), `배위 ${s.cn ?? '-'}${s.shape ? ' ' + s.shape : ''}`, s.bond != null ? s.bond.toFixed(2) + ' Å' : ''].filter(Boolean).join(', '),
-        () => { S.analRow = S.analRow === i ? -1 : i; emit('calc'); }, { on: S.analRow === i, size: 'sm' }))));
+        () => { S.analRow = S.analRow === i ? -1 : i; emit('calc'); }, { on: S.analRow === i, size: 'sm', justifyContent: 'flex-start' }))));
     }
     if (an.bonds?.length) {
       P.add(sec('결합'));
@@ -437,21 +456,21 @@ const VR_BODY = {
     P.add(col({ gap: 6 }, ...r.configs.slice(0, 6).map((c, i) => {
       const dist = b.n >= 2 && c.distances?.length ? `최단 ${Math.min(...c.distances).toFixed(2)} Å, ` : '';
       const e = r.rank && c.e_meV_cell != null ? `, ${c.e_meV_cell === 0 ? '0' : '+' + c.e_meV_cell} meV` : '';
-      return btn(`${i + 1}. ${dist}같은 배치 ${c.count}개${e}`, () => calc.openConfig(d, i), { size: 'sm', disabled: busy || !!A.editing });
+      return btn(`${i + 1}. ${dist}같은 배치 ${c.count}개${e}`, () => calc.openConfig(d, i), { size: 'sm', disabled: busy || !!A.editing, justifyContent: 'flex-start' });
     })));
     if (!r.rank && A.relax && r.distinct <= calc.LIMIT.rank) P.add(btn(busy && r.ranking ? '순위 매기는 중…' : '에너지 순위 매기기', () => calc.runConfigs(d, true), { size: 'sm', disabled: busy }));
   },
   relax(P, d) {
-    if (d.extra?.relax) { P.add(txt('이미 원자 위치를 푼 구조입니다.', { fontSize: 16, color: T2 })); return; }
+    if (d.extra?.relax) { P.add(txt('이미 푼 구조', { fontSize: 16, color: T2 })); return; }
     const on = A.relaxing === d.mp;
-    P.add(txt('원자를 힘이 0이 되는 자리로 옮겨 새 구조로 저장합니다.', { fontSize: 15, color: T2 }));
+    P.add(txt('힘이 0인 자리로 옮긴 새 구조를 만듭니다', { fontSize: 15, color: T2 }));
     P.add(row({ gap: 6 }, btn('셀 고정', () => { S.relaxCell = false; renderLeft(); }, { on: !S.relaxCell, size: 'sm' }), btn('셀도 함께', () => { S.relaxCell = true; renderLeft(); }, { on: S.relaxCell, size: 'sm' })));
-    P.add(btn(on ? '계산 중…' : '시작', () => agent.relaxStructure(d, S.relaxCell), { Icon: on ? LoaderCircle : Move3d, disabled: !!A.relaxing }));
+    P.add(btn(on ? '계산 중…' : '시작', () => agent.relaxStructure(d, S.relaxCell), { Icon: on ? LoaderCircle : Move3d, disabled: !!A.relaxing, on: true }));
     if (A.relaxErr) P.add(txt(A.relaxErr, { fontSize: 13, color: BAD }));
   },
   phonon(P, d) {
     const ph = PHON[d.mp];
-    if (!ph) { P.add(txt('원자를 조금씩 밀어 Γ점 진동 모드를 계산합니다. 수십 초 걸립니다.', { fontSize: 15, color: T2 })); P.add(btn('계산', () => agent.computePhonon(d), { Icon: Waves })); return; }
+    if (!ph) { P.add(txt('Γ점 진동 모드, 수십 초 걸림', { fontSize: 15, color: T2 })); P.add(btn('계산', () => agent.computePhonon(d), { Icon: Waves, on: true })); return; }
     if (ph === 'loading') { P.add(busyRow('계산 중…')); return; }
     if (ph.error) { P.add(txt(ph.error, { fontSize: 15, color: BAD })); P.add(btn('다시 계산', () => agent.computePhonon(d), { size: 'sm' })); return; }
     P.add(row({ gap: 12 }, txt(ph.stable ? '안정, 허수 모드 없음' : `허수 모드 ${ph.imaginary_count}개`, { fontSize: 16, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
@@ -461,18 +480,31 @@ const VR_BODY = {
     const playing = S.phMode >= 0 && S.phPlay;
     P.add(btn(playing ? '멈춤' : '재생', () => { if (S.phMode < 0) { S.phMode = modes[modes.length - 1].i; S.phPlay = true; S.spin = false; } else S.phPlay = !S.phPlay; emit('phonon'); },
       { Icon: playing ? Pause : Play, size: 'sm', on: playing }));
-    P.add(col({ gap: 6 }, ...modes.slice(0, 8).map(m => btn(`${m.imaginary ? 'i' : ''}${Math.abs(m.freq_thz).toFixed(2)} THz (${Math.abs(m.freq_cm1).toFixed(0)} cm⁻¹)`,
-      () => { S.phMode = m.i; S.phPlay = true; S.spin = false; emit('phonon'); }, { on: S.phMode === m.i, size: 'sm' }))));
-    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값입니다 (DFT 아님).`, { fontSize: 13, color: T3 }));
+    const groups = [];
+    for (const m of modes) { const g = groups.find(g => Math.abs(g[0].freq_thz - m.freq_thz) < 0.01 && g[0].imaginary === m.imaginary); g ? g.push(m) : groups.push([m]); }
+    P.add(col({ gap: 6 }, ...groups.slice(0, 8).map(g => { const m = g[0], on = g.some(x => x.i === S.phMode);
+      const b = btn(null, () => { S.phMode = on ? g[(g.findIndex(x => x.i === S.phMode) + 1) % g.length].i : m.i; S.phPlay = true; S.spin = false; emit('phonon'); }, { on, size: 'sm', justifyContent: 'space-between' });
+      b.add(bLabel(`${m.imaginary ? 'i' : ''}${Math.abs(m.freq_thz).toFixed(2)} THz (${Math.abs(m.freq_cm1).toFixed(0)} cm⁻¹)`, {}, 'sm'), bLabel(g.length > 1 ? `모드 ${g.length}개` : '', { fontWeight: 'normal' }, 'sm'));
+      return b; })));
+    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값`, { fontSize: 13, color: T3 }));
   },
 };
-// 측정: XRD · TEM 회절 · EELS · SEM. XRD는 면 고르기 + 피크 그래프 (피크를 누르면 그 면)
+// 측정: 종류(XRD/TEM/EELS/SEM)는 위 탭보다 가벼운 버튼 줄, 아래는 차트만. 면 지수 다이얼은 면 탭에만 있다
 function measDetail(P, d) {
-  if (isMP(d)) P.add(row({ gap: 6, backgroundColor: S2, borderRadius: 16, padding: 4 },
-    ...MEAS_KINDS.map(([mk, t]) => btn(t.replace(' 회절', ''), () => setMeasTab(d, mk), { on: S.mtab === mk, grow: true }))));
+  if (isMP(d)) P.add(row({ gap: 4 },
+    ...MEAS_KINDS.map(([mk, t]) => btn(t.replace(' 회절', ''), () => setMeasTab(d, mk), { on: S.mtab === mk, variant: S.mtab === mk ? 'primary' : 'tertiary' }))));
   if (S.mtab !== 'xrd' && isMP(d)) { P.add(measCard(d)); return; }
-  if (hasPlanes(d)) P.add(planeBox(d, true));
-  if (hasXRD(d)) P.add(xrdChart(d, planeView(d).info));
+  if (!hasXRD(d)) { if (hasPlanes(d)) P.add(planeBox(d)); return; }
+  const I = S.plane ? planeView(d).info : null;
+  P.add(xrdChart(d, I, 250)); P.add(peakInfo(d, I));
+}
+// 고른 피크 한 줄: (hkl)  d  2θ  허용/소멸. 고르지 않았으면 안내 한 줄
+function peakInfo(d, I) {
+  if (!I) return txt('피크를 누르면 결정에 표시', { fontSize: 14, color: T3, paddingX: 4 });
+  return line([{ t: vrText(hklText(S.hkl, d)), f: 'stix', fs: 20, w: 'semi-bold', color: '#ff8ab4' },
+    { t: 'd', f: 'stixi', fs: 16, color: T3, ml: 16 }, { t: `${I.d.toFixed(3)} Å`, fs: 16, ml: 6 },
+    { t: '2θ', fs: 16, color: T3, ml: 16 }, { t: I.tth ? `${I.tth.toFixed(2)}°` : '없음', fs: 16, ml: 6 }, { spacer: true },
+    { t: I.extinct ? '소멸' : '허용 반사', fs: 14, w: 'semi-bold', color: I.extinct ? BAD : OK }], { paddingX: 4 });
 }
 // Miller 면: 지수 올리고 내리기 + 허용/소멸 · d · 2θ
 function planeBox(d, compact = false) {
@@ -499,7 +531,7 @@ function atomCard(P, d, a) {
   P.add(line([...chemParts(a.el, 36, 'semi-bold'), { t: `${a.j + 1}번 원자`, fs: 15, color: T3, ml: 12 }, { spacer: true },
     { t: `(${a.f.map(x => ((x % 1 + 1) % 1).toFixed(3)).join(', ')})`, f: 'stix', fs: 16, color: T3 }]));
   if (!can) return;
-  if (off) { P.add(txt('서버에 연결되어야 편집할 수 있습니다.', { fontSize: 15, color: T2 })); return; }
+  if (off) { P.add(txt('서버 연결 필요', { fontSize: 15, color: T2 })); return; }
   if (A.editing) { P.add(row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('만드는 중…', { fontSize: 15, color: T2 }))); return; }
   const sc = ed ? 1 : agent.defaultScale(d), go = op => agent.editAtom(d, op, sc);
   P.add(sec('치환'));
@@ -507,7 +539,7 @@ function atomCard(P, d, a) {
     ...suggest(a.el, 7).map(el => { const b = new H.Button({ variant: 'secondary', size: 'lg', onClick: () => go({ op: 'sub', site: a.j, to: el }), paddingX: 0, width: 60 });
       b.add(T({ text: el, fontFamily: 'stix', fontSize: 22, lineHeight: 1.2 })); return b; }),
     btn('삭제', () => go({ op: 'vac', site: a.j }), { Icon: Trash2 })));
-  if (!ed && sc > 1) P.add(box({ padding: 14 }, txt(`${sc}×${sc}×${sc} 초격자 사본에서 편집합니다. 원본은 남습니다.`, { fontSize: 14, color: T2 })));
+  if (!ed && sc > 1) P.add(box({ padding: 14 }, txt(`${sc}×${sc}×${sc} 사본에서 편집, 원본은 그대로`, { fontSize: 14, color: T2 })));
   if (ed) P.add(row({ gap: 10 }, btn('되돌리기', () => agent.undoEdit(d), { Icon: RotateCcw }), txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 14, color: T3 })));
 }
 const kv = (a, b) => line([{ t: a, f: /^[A-Za-z]+$/.test(a) ? 'stixi' : 'pretendard', fs: 16, color: T3 }, { t: b, fs: 22, w: 'semi-bold', ml: a.length > 1 ? 10 : 18 }]);
@@ -518,21 +550,13 @@ const stepBtn = (Icon, onClick) => { const b = new UI.Container({ width: 56, hei
 let tw = {};
 function renderMoire(P) {
   P.add(head('꼬임각'));
-  tw.val = txt('', { fontSize: 36, fontWeight: 'semi-bold' });
-  tw.period = txt('', { fontSize: 16, color: T2 });
-  tw.slider = new H.Slider({ min: 0, max: 30, step: 0.1, value: S.twist, size: 'lg', valueFormat: v => `${(+v).toFixed(1)}°`, onValueChange: v => setTwist(+v) });
-  P.add(row({ gap: 16, alignItems: 'flex-end' }, tw.val, tw.period));
-  P.add(tw.slider);
-  P.add(row({ gap: 8 }, ...[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => btn(t, () => setTwist(v), { size: 'lg', on: Math.abs(S.twist - v) < .01 }))));
-  updateTwist();
-}
-function updateTwist() {
-  if (!tw.val) return;
+  // 값 | − + (0.1°씩, 스틱 ←→로도 바뀐다). 큰 숫자와 주기는 같은 기준선
   const L = moirePeriod(cur().extra?.moire?.a || 2.46, S.twist);
-  tw.val.setProperties({ text: S.twist.toFixed(2) + '°' });
-  tw.period.setProperties({ text: isFinite(L) ? `주기 ${L.toFixed(1)} Å` : '주기 없음' });
-  if (tw.slider && Math.abs(+tw.slider.currentSignal?.peek?.() - S.twist) > 0.05) tw.slider.setProperties({ value: S.twist });
+  P.add(row({ gap: 8 }, line([{ t: S.twist.toFixed(2) + '°', fs: 36, w: 'semi-bold' }, { t: isFinite(L) ? `주기 ${L.toFixed(1)} Å` : '주기 없음', fs: 16, color: T2, ml: 14 }], { flexGrow: 1 }),
+    row({ gap: 4, backgroundColor: S2, borderRadius: 999, padding: 2 }, iconBtn(Minus, () => setTwist(S.twist - 0.1)), iconBtn(Plus, () => setTwist(S.twist + 0.1)))));
+  P.add(row({ gap: 8 }, ...[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => btn(t, () => setTwist(v), { size: 'lg', on: Math.abs(S.twist - v) < .01 }))));
 }
+function updateTwist() { if (built && kindOf(cur() || {}) === 'moire') renderLeft(); }
 // 공정 애니메이션 (ALD·스퍼터링): 제목, 단계, 지금 단계 설명, 재생 조작
 function renderProc(P) {
   const st = scene3d.procState?.() || {}, pv = st.view;
@@ -553,7 +577,7 @@ function orbCard(P, d) {
   P.add(row({ justifyContent: 'space-between' }, txt('결정에 보이기', { color: T2 }),
     new H.Toggle({ checked: S.orb !== 'off', onCheckedChange: v => { S.orb = v ? (d.huckel ? 'mo' : 'hybrid') : 'off'; seen.orb = S.orb; emitView(); } })));
   const modes = [['hybrid', '혼성'], ...(d.orb.some(o => o?.p?.length) ? [['pi', 'π (p)']] : []), ...(d.huckel ? [['mo', 'π MO']] : [])];
-  const card = col({ gap: 12 }, row({ gap: 8 }, ...modes.map(([m, t]) => btn(t, () => { S.orb = m; emitView(); }, { on: S.orb === m, grow: true }))));
+  const card = col({ gap: 12 }, modes.length < 2 ? null : row({ gap: 8 }, ...modes.map(([m, t]) => btn(t, () => { S.orb = m; emitView(); }, { on: S.orb === m, grow: true }))));
   if (S.orb === 'mo' && d.huckel) {
     const n = moLevels(d).length;
     card.add(row({ gap: 10 }, iconBtn(ChevronDown, () => { S.mo = Math.max(0, S.mo - 1); emitView(); }),
@@ -573,11 +597,12 @@ function renderAI() {
   // (패널 전체를 매번 지우고 새로 만들면 uikit 글자 배치가 어긋나는 일이 있다)
   if (!ai.body) {
     clear(P);
-    ai.head = row({ justifyContent: 'space-between' }); P.add(ai.head);
-    ai.mic = new H.Button({ variant: 'primary', size: 'lg', alignSelf: 'stretch', onClick: () => agent.micToggle() });
+    // 창 높이는 고정: 머리 | 본문(남는 자리 전부, 질문과 답이 함께 넘어간다) | 말하기 버튼(맨 아래, 입력칸 자리)
+    ai.head = row({ justifyContent: 'space-between', flexShrink: 0 }); P.add(ai.head);
+    ai.body = col({ gap: 10, flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 }); P.add(ai.body);
+    ai.mic = new H.Button({ variant: 'primary', size: 'lg', alignSelf: 'stretch', flexShrink: 0, onClick: () => agent.micToggle() });
     ai.icon = new H.ButtonIcon(); ai.label = T({ text: '', fontSize: 14, lineHeight: 20 / 14, fontWeight: 'semi-bold' }); ai.key = keycap('A', DARK);
     ai.mic.add(ai.icon, new H.ButtonLabel().add(ai.label), ai.key); P.add(ai.mic);
-    ai.body = col({ gap: 12 }); P.add(ai.body);
   }
   // 머리: 제목 | 답 수준(쉽게/자세히) · 소리 · 새 대화
   const hk = S.level + '|' + A.tts;
@@ -606,36 +631,47 @@ function renderAI() {
   }
   ai.liveTxt = null;
   const B = ai.body; clear(B);
-  if (A.online === false) B.add(txt('AI에 연결되지 않았습니다.', { fontSize: 14, color: '#ffd98a' }));
+  if (A.online === false) B.add(txt('AI 연결 안 됨', { fontSize: 14, color: '#ffd98a' }));
   if (A.err) B.add(row({ gap: 8, alignItems: 'flex-start' }, new TriangleAlert({ width: 16, height: 16, color: '#ff5a5f' }), txt(A.err, { fontSize: 14, color: '#ffb3b6', flexShrink: 1 })));
   const last = A.thread[A.thread.length - 1];
   if (A.busy && A.heard) {
     B.add(bubble(A.heard));
     if (live) {
       ai.liveQ = A.live?.q; ai.follow = true;
-      ai.liveTxt = txt(live, { fontSize: 14, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 });
-      ai.liveSay = txt(A.busy, { fontSize: 14, color: T3 });
-      ai.liveSc = scroller({ maxHeight: 330, onScroll: (x, y, pos, e) => { if (e || y < (pos.peek()?.[1] ?? 0)) ai.follow = false; } }).add(ai.liveTxt);
+      ai.liveTxt = answerText(live);
+      ai.liveSay = txt(A.busy, { fontSize: 14, color: T3, flexShrink: 0 });
+      ai.liveSc = scroller({ ...FILL, onScroll: (x, y, pos, e) => { if (e || y < (pos.peek()?.[1] ?? 0)) ai.follow = false; } }).add(ai.liveTxt);
       B.add(ai.liveSc); B.add(ai.liveSay);
     }
     return;
   }
   if (!last) {
     B.add(sec('추천 질문'));
-    for (const f of EXAMPLES.slice(0, 3)) B.add(chip(f));
+    for (const f of EXAMPLES) B.add(chip(f));
     return;
   }
-  B.add(bubble(last.q));
-  B.add(scroller({ maxHeight: 330 }).add(txt(last.a, { fontSize: 14, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 })));
-  if (last.a.length > 160) B.add(txt('스틱 ↑↓로 넘기기', { fontSize: 13, color: T3 }));
-  if (last.changes?.length) B.add(box({ gap: 6, padding: 14 }, ...last.changes.slice(0, 4).map(c => row({ gap: 10 }, new Check({ width: 16, height: 16, color: OK }), txt(c, { fontSize: 15, color: 'rgba(255,255,255,0.8)' })))));
-  for (const f of A.followups) B.add(chip(f));
+  // 질문, 답, 화면에서 바뀐 것을 한 스크롤 칸에 (답이 본문 자리를 거의 다 쓴다)
+  const sc = scroller({ ...FILL, gap: 12 });
+  sc.add(bubble(last.q), answerText(last.a));
+  if (last.changes?.length) sc.add(row({ gap: 14, flexWrap: 'wrap', flexShrink: 0 }, ...last.changes.slice(0, 4).map(c =>
+    row({ gap: 6 }, new Check({ width: 14, height: 14, color: OK }), txt(c, { fontSize: 13, color: T3, lineHeight: 1.3 })))));
+  B.add(sc);
+  // 이어 물을 것: 짧은 알약 버튼을 줄바꿈으로
+  // 짧은 것은 알약으로 한 줄에 여럿, 긴 것(창 폭의 절반을 넘을 만한 것)은 창 폭 목록 줄로 (글이 그 안에서 줄을 바꿔 창을 넘지 않는다)
+  const fs = A.followups || [], short = fs.filter(f => f.length <= 16), long = fs.filter(f => f.length > 16);
+  if (short.length) B.add(row({ gap: 8, flexWrap: 'wrap', flexShrink: 0 }, ...short.map(pill)));
+  for (const f of long) B.add(chip(f));
 }
+const FILL = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, paddingRight: 10 };
+const answerText = t => txt(t, { fontSize: 15, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 });
+// 알약: 짧은 이어 물을 것 (16자 이하라 창 폭을 넘지 않는다)
+const pill = f => new H.Button({ variant: 'secondary', size: 'lg', borderRadius: 22, onClick: () => agent.ask(f) })
+  .add(new H.ButtonLabel().add(T({ text: vrText(f), fontSize: 14 })));
 // 이어 물을 것: Horizon secondary 버튼을 목록 줄처럼 (글은 왼쪽, 꺾쇠는 오른쪽, 길면 두 줄)
-const chip = f => new H.Button({ variant: 'secondary', size: 'lg', alignSelf: 'stretch', justifyContent: 'space-between', borderRadius: 16,
+const chip = f => new H.Button({ variant: 'secondary', size: 'lg', alignSelf: 'stretch', justifyContent: 'space-between', borderRadius: 16, flexShrink: 0,
   height: 'auto', minHeight: 44, paddingY: 10, onClick: () => agent.ask(f) })
-  .add(new H.ButtonLabel({ flexShrink: 1 }).add(T({ text: vrText(f), fontSize: 14, lineHeight: 1.4 })), bIcon(ChevronRight));
-const bubble = q => row({ justifyContent: 'flex-end' }, new UI.Container({ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingX: 14, paddingY: 8, maxWidth: 340 }).add(txt(q, { fontSize: 14, color: T2 })));
+  .add(new H.ButtonLabel({ flexShrink: 1 }).add(T({ text: vrText(f), fontSize: 14, lineHeight: 1.4, textAlign: 'left' })), bIcon(ChevronRight));
+const bubble = q => row({ justifyContent: 'flex-end', flexShrink: 0 }, new UI.Container({ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingX: 14, paddingY: 8, maxWidth: 340 }).add(txt(q, { fontSize: 14, color: T2 })));
 
 // ---------- 물질 고르기 (다른 물질) ----------
 // 물질 창이 떠 있는 동안 결정은 감춘다 (가까이 있는 원자가 창을 뚫고 보이지 않게)
@@ -649,7 +685,7 @@ function renderPicker() {
     ['예제', idx.filter(([x]) => x.preset && !['bulk', 'moire'].includes(kindOf(x)))], ['내 모델', idx.filter(([x]) => !x.preset)]].filter(t => t[1].length);
   if (!pickTab || !tabs.some(t => t[0] === pickTab)) pickTab = (tabs.find(t => t[1].some(([, i]) => i === S.i)) || tabs[0])[0];
   P.add(row({ justifyContent: 'space-between' }, txt('물질', { fontSize: 22, fontWeight: 'semi-bold' }),
-    row({ gap: 8 }, btn('말하기', () => { openPicker(false); agent.micToggle(); }, { Icon: Mic }), iconBtn(X, () => openPicker(false)))));
+    iconBtn(X, () => openPicker(false))));
   P.add(row({ gap: 4, backgroundColor: S2, borderRadius: 16, padding: 4, alignSelf: 'flex-start' },
     ...tabs.map(([t]) => btn(t, () => { pickTab = t; renderPicker(); }, { on: t === pickTab, variant: t === pickTab ? 'primary' : 'tertiary', width: 110 }))));
   const list = scroller({ maxHeight: 460, flexDirection: 'row', flexWrap: 'wrap', gap: 10 });
@@ -674,7 +710,7 @@ const shortName = x => { const k = kindOf(x), s = x.extra?.slab;
 function renderHint() {
   const P = panels.hint; clear(P);
   const moire = kindOf(cur() || {}) === 'moire';
-  for (const [k, v] of [['그립', '잡기'], ['스틱 ←→', moire ? '꼬임각' : '돌리기'], ['스틱 ↑↓', '확대'], ['A', '말하기']])
+  for (const [k, v] of [['그립', '잡기'], ['스틱 ←→', moire ? '꼬임각' : '돌리기'], ['스틱 ↑↓', '확대, 글 넘기기'], ['A', '말하기']])
     P.add(row({ gap: 12 }, txt(k, { fontSize: 14, fontWeight: 'semi-bold', width: 80 }), txt(v, { fontSize: 14, color: T2 })));
 }
 
@@ -705,9 +741,9 @@ function hover(at, dt) {
 }
 
 // ---------- 측정 차트 ----------
-function xrdChart(d, I) {
-  const W = 420, H = 210, base = 28, X = t => (t - 10) / 80 * (W - 40) + 20;
-  const chart = new UI.Container({ width: W, height: H, positionType: 'relative', backgroundColor: S2, borderRadius: 16 });
+function xrdChart(d, I, H = 210) {
+  const W = CW, base = 28, X = t => (t - 10) / 80 * (W - 40) + 20;
+  const chart = new UI.Container({ width: W, height: H, flexShrink: 0, positionType: 'relative', backgroundColor: S2, borderRadius: 16 });
   chart.add(T({ text: 'Cu Kα', fontSize: 13, color: T3, positionType: 'absolute', positionLeft: 16, positionTop: 12 }));
   chart.add(T({ text: '2θ (°)', fontSize: 13, color: T3, positionType: 'absolute', positionRight: 14, positionTop: 12 }));
   for (let t = 10; t <= 90; t += 20) chart.add(T({ text: `${t}`, fontSize: 14, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
@@ -717,7 +753,7 @@ function xrdChart(d, I) {
     const on = S.plane && I && Math.abs(p.d - I.d) < 2e-3, h = Math.max(6, p.intensity / 100 * (H - base - 74));
     const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 14, positionBottom: base, width: 28, height: H - base - 6,
       flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
-      onClick: () => setPlane(p.hkl), cursor: 'pointer' });
+      onClick: () => (on ? setPlane(S.hkl, false) : setPlane(p.hkl)), cursor: 'pointer' });
     if (top.includes(p.two_theta) || on) hit.add(T({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
     hit.add(new UI.Container({ width: on ? 9 : 6, height: h, borderRadius: 3, backgroundColor: on ? ACC : 'rgba(255,255,255,0.85)' }));
     chart.add(hit);
@@ -731,30 +767,36 @@ function setMeasTab(d, mk) {
   if (mk !== 'xrd') agent.measure(d.mp, mk, S.zone); emitView();
 }
 // 측정 차트: measure.js가 다크 캔버스로 그린 그림 + 누를 곳(hits)마다 투명 버튼
-const CW = 420, CH = 260, CS = 2;
+// 그림 폭: 왼쪽 창 안쪽 폭(460 - 여백 40 - 스크롤 막대 자리 14 = 406)보다 작게 (넘치면 가로 스크롤 막대가 생긴다)
+const CW = 400, CH = 250, CS = 2;
 function measCard(d) {
-  const kind = S.mtab, m = MEAS[agent.measKey(d.mp, kind, S.zone)], card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 0 });
+  const kind = S.mtab, m = MEAS[agent.measKey(d.mp, kind, S.zone)], card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 0, flexShrink: 0, width: CW, overflow: 'hidden' });
   if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
   if (kind === 'saed') {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = (S.zone || [0, 0, 1]).join();
-    card.add(row({ gap: 8, padding: 12, paddingBottom: 0 }, txt('빔 방향', { fontSize: 14, color: T3 }),
+    card.add(txt('빔 방향', { fontSize: 13, color: T3, fontWeight: 'semi-bold', paddingX: 16, paddingTop: 12 }));
+    card.add(row({ gap: 6, flexWrap: 'wrap', paddingX: 12, flexShrink: 0 },
       ...Z.map(v => { const b = btn(null, () => { S.zone = v; S.msel = null; agent.measure(d.mp, 'saed', v); emitView(); }, { on: v.join() === z, size: 'sm' });
         b.add(T({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 16, lineHeight: 1.2 })); return b; })));
   }
-  if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('서버에 연결되어야 계산할 수 있습니다.', { fontSize: 16, color: T2, padding: 20 })); return card; }
+  if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('서버 연결 필요', { fontSize: 16, color: T2, padding: 20 })); return card; }
   if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('계산하는 중…', { fontSize: 16, color: T2 }))); return card; }
   if (m.error) { card.add(txt(m.error, { fontSize: 15, color: '#ff8ab4', padding: 20 })); return card; }
-  const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, CH * CS, { hex: isHex(d) });
+  // 데이터가 없으면(SEM 표면 에너지 없음 등) 그림 없이 안내 한 줄만
+  if (kind === 'sem' && !m.wulff) { card.add(txt(m.note || '', { fontSize: 15, color: T2, padding: 20 })); return card; }
+  // 논리 폭 320 = 표시 폭 420의 0.76배 → 그림 속 글자가 1.3배 커진다. EELS는 그래프가 셋이라 더 높게
+  const ch = kind === 'eels' ? 300 : CH;
+  const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, ch * CS, { hex: isHex(d), lw: 305 });
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
-  const box = new UI.Container({ width: CW, height: CH, positionType: 'relative', borderRadius: 16, overflow: 'hidden' });
-  box.add(new UI.Image({ src: tex, width: CW, height: CH, positionType: 'absolute', positionLeft: 0, positionTop: 0 }));
+  const box = new UI.Container({ width: CW, height: ch, flexShrink: 0, positionType: 'relative', borderRadius: 16, overflow: 'hidden' });
+  box.add(new UI.Image({ src: tex, width: CW, height: ch, positionType: 'absolute', positionLeft: 0, positionTop: 0 }));
   for (const h of hits || []) {
     const [, a, v] = h.act.split(':');
     box.add(new UI.Container({ positionType: 'absolute', positionLeft: h.x / CS, positionTop: h.y / CS, width: Math.max(28, h.w / CS), height: Math.max(28, h.h / CS), borderRadius: 8,
       hover: { backgroundColor: 'rgba(255,255,255,0.12)' }, cursor: 'pointer', onClick: () => pickMeas(a, v) }));
   }
   card.add(box);
-  card.add(txt(S.msel?.hkl ? `결정에 (${S.msel.hkl.join(' ')}) 면을 표시했습니다.` : S.msel?.el ? `결정에 ${S.msel.el} 원자를 표시했습니다.` : measCaption(kind, m), { fontSize: 13, color: T3, paddingX: 16, paddingBottom: 12 }));
+  card.add(txt(S.msel?.hkl ? `(${S.msel.hkl.join(' ')}) 면 표시 중` : S.msel?.el ? `${S.msel.el} 원자 표시 중` : measCaption(kind, m), { fontSize: 13, color: T3, paddingX: 16, paddingBottom: 12 }));
   return card;
 }
 function pickMeas(a, v) {
@@ -762,4 +804,4 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ root, panels, groups, pointers, ai, openPicker, setTab, tab: () => tab, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
+export const vrDebug = () => ({ root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });

@@ -4,7 +4,7 @@
 // 웹 VR 화면(ui-vr.js)의 기능을 모두 갖추고, 생김새와 자리는 Meta Horizon 부품과 Meta 배치 규칙을 따른다.
 import { World, createSystem, VisibilityState } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
-import { DATA, S, A, select, emit } from '../../web/js/state.js';
+import { DATA, S, A, ANAL, MEAS, PHON, select, emit } from '../../web/js/state.js';
 import * as scene from '../../web/js/scene.js';
 import * as agent from '../../web/js/agent.js';
 import { restore, initLibrary, save } from '../../web/js/library.js';
@@ -69,6 +69,6 @@ setInterval(() => { if (!A.busy) agent.health(); }, 30000);
 
 // 시험·디버그용: 웹(main.js)과 같은 이름 (tests/xr/quest3.js를 이 앱에도 그대로 쓴다)
 Object.assign(window, {
-  __S: S, __A: A, __DATA: DATA, __R: world.renderer, __root: scene.root, __xrSession: () => scene.session,
+  __S: S, __A: A, __DATA: DATA, __ANAL: ANAL, __MEAS: MEAS, __PHON: PHON, __R: world.renderer, __root: scene.root, __xrSession: () => scene.session,
   __select: i => select(i), __ask: agent.ask, __scene: scene, __emit: emit, __vr: vr.vrDebug, __world: world, __enter: enter,
 });
