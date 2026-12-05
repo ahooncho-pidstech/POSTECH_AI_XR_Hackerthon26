@@ -1,0 +1,17 @@
+{
+ "model": "chgnet",
+ "threads": 14,
+ "cpus": 18,
+ "load": 1.9,
+ "force_64": 0.488,
+ "Si:P": {
+  "atoms": 64,
+  "steps": 2,
+  "sec": 1.9
+ },
+ "ZnO:V_O": {
+  "atoms": 71,
+  "steps": 15,
+  "sec": 15.1
+ }
+}

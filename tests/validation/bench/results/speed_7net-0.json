@@ -1,0 +1,17 @@
+{
+ "model": "7net-0",
+ "threads": 14,
+ "cpus": 18,
+ "load": 9.2,
+ "force_64": 0.899,
+ "Si:P": {
+  "atoms": 64,
+  "steps": 4,
+  "sec": 4.5
+ },
+ "ZnO:V_O": {
+  "atoms": 71,
+  "steps": 18,
+  "sec": 30.6
+ }
+}

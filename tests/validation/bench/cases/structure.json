@@ -1,30 +1,350 @@
 {
  "_설명": "구조 예측 시험. endmember: 모체 원형 셀의 원소를 모두 바꿔 셀까지 완화 → MP DFT(PBE) 이완 구조와 비교 (기준이 DFT라 신뢰도 높음. 단 모델들이 이 화합물로 학습했을 수 있어 '보간' 성능). local: 묽은 치환·공공(2×2×2, 셀 고정 = 엔진 방식)의 첫 이웃 거리를 문헌 대표값과 비교 (학습 데이터 밖이지만 문헌값은 원 논문 미확인).",
  "endmember": [
-  ["GaAs", {"Ga": "Al"}, "AlAs"], ["GaAs", {"Ga": "In"}, "InAs"], ["GaAs", {"As": "P"}, "GaP"], ["GaAs", {"As": "Sb"}, "GaSb"],
-  ["GaAs", {"Ga": "Al", "As": "P"}, "AlP"], ["GaAs", {"Ga": "In", "As": "P"}, "InP"],
-  ["Si", {"Si": "Ge"}, "Ge"], ["Si", {"Si": "C"}, "C"],
-  ["GaN", {"Ga": "Al"}, "AlN"], ["GaN", {"Ga": "In"}, "InN"],
-  ["ZnS", {"S": "Se"}, "ZnSe"], ["ZnS", {"S": "Te"}, "ZnTe"], ["ZnS", {"Zn": "Cd", "S": "Te"}, "CdTe"],
-  ["CdTe", {"Cd": "Hg"}, "HgTe"], ["CdTe", {"Te": "Se"}, "CdSe"],
-  ["TiO2", {"Ti": "Sn"}, "SnO2"], ["TiO2", {"Ti": "Ge"}, "GeO2"], ["TiO2", {"Ti": "Ru"}, "RuO2"],
-  ["MgO", {"Mg": "Ca"}, "CaO"], ["NaCl", {"Na": "K"}, "KCl"], ["SrTiO3", {"Sr": "Ba"}, "BaTiO3"]
+  [
+   "GaAs",
+   {
+    "Ga": "Al"
+   },
+   "AlAs"
+  ],
+  [
+   "GaAs",
+   {
+    "Ga": "In"
+   },
+   "InAs"
+  ],
+  [
+   "GaAs",
+   {
+    "As": "P"
+   },
+   "GaP"
+  ],
+  [
+   "GaAs",
+   {
+    "As": "Sb"
+   },
+   "GaSb"
+  ],
+  [
+   "GaAs",
+   {
+    "Ga": "Al",
+    "As": "P"
+   },
+   "AlP"
+  ],
+  [
+   "GaAs",
+   {
+    "Ga": "In",
+    "As": "P"
+   },
+   "InP"
+  ],
+  [
+   "Si",
+   {
+    "Si": "Ge"
+   },
+   "Ge"
+  ],
+  [
+   "Si",
+   {
+    "Si": "C"
+   },
+   "C"
+  ],
+  [
+   "GaN",
+   {
+    "Ga": "Al"
+   },
+   "AlN"
+  ],
+  [
+   "GaN",
+   {
+    "Ga": "In"
+   },
+   "InN"
+  ],
+  [
+   "ZnS",
+   {
+    "S": "Se"
+   },
+   "ZnSe"
+  ],
+  [
+   "ZnS",
+   {
+    "S": "Te"
+   },
+   "ZnTe"
+  ],
+  [
+   "ZnS",
+   {
+    "Zn": "Cd",
+    "S": "Te"
+   },
+   "CdTe"
+  ],
+  [
+   "CdTe",
+   {
+    "Cd": "Hg"
+   },
+   "HgTe"
+  ],
+  [
+   "CdTe",
+   {
+    "Te": "Se"
+   },
+   "CdSe"
+  ],
+  [
+   "TiO2",
+   {
+    "Ti": "Sn"
+   },
+   "SnO2"
+  ],
+  [
+   "TiO2",
+   {
+    "Ti": "Ge"
+   },
+   "GeO2"
+  ],
+  [
+   "TiO2",
+   {
+    "Ti": "Ru"
+   },
+   "RuO2"
+  ],
+  [
+   "MgO",
+   {
+    "Mg": "Ca"
+   },
+   "CaO"
+  ],
+  [
+   "NaCl",
+   {
+    "Na": "K"
+   },
+   "KCl"
+  ],
+  [
+   "SrTiO3",
+   {
+    "Sr": "Ba"
+   },
+   "BaTiO3"
+  ]
  ],
- "_출처확인": "2026-12-05 리서치: verified=true는 출처 페이지에서 숫자를 직접 확인한 것. false는 기억에 따른 대표값(원 논문 미확인)으로 따로 점수를 낸다.",
+ "_출처확인": "2026-12-05 리서치 2회: verified=true는 출처 페이지(원문·표)에서 숫자를 직접 확인한 것. false는 대표값(원 논문 미확인)으로 따로 점수를 낸다.",
  "local_sub": [
-  ["Si", "Si", "Ge", 2.38, 0.02, "Ge–Si 2.38±0.01 Å EXAFS, Wei et al. JAP 82, 4810 (1997) doi:10.1063/1.366340", true],
-  ["Si", "Si", "As", 2.41, 0.03, "As–Si 2.41±0.02 Å EXAFS, Erbil et al. PRB 34, 1392 (1986); 더 묽으면 2.44 (Wei 1997)", true],
-  ["Si", "Si", "P", 2.33, 0.03, "P–Si ≈ Si–Si보다 약 1% 짧음, SCC-DFTB 512원자, Huebl et al. arXiv cond-mat/0607737", true],
-  ["Si", "Si", "C", 2.01, 0.04, "C–Si DFT 대표값 (미확인)", false],
-  ["Si", "Si", "B", 2.07, 0.05, "B–Si 2.08 DFT (Santos et al. PRB 81 033203, 검색 요약만, 미확인)", false],
-  ["Si", "Si", "Sb", 2.56, 0.05, "Sb–Si 대표값 (미확인)", false],
-  ["GaAs", "Ga", "In", 2.59, 0.02, "In–As 묽은 극한 (Mikkelsen & Boyce 1982: 절대값은 초록에 없음, 미확인)", false],
-  ["GaAs", "Ga", "Al", 2.45, 0.02, "Al–As (AlAs 격자상수에서 나온 값, 미확인)", false]
+  [
+   "Si",
+   "Si",
+   "Ge",
+   2.38,
+   0.02,
+   "Ge–Si 2.38±0.01 Å EXAFS, Wei et al. JAP 82, 4810 (1997) doi:10.1063/1.366340; LDA 2.379 (Tanner 2021)와 일치",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "Ga",
+   2.38,
+   0.02,
+   "Ga–Si 2.38±0.01 Å EXAFS 6.2e18 cm⁻³, Wei et al. JAP 82, 4810 (1997) Table I",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "As",
+   2.425,
+   0.03,
+   "As–Si EXAFS: Wei 1997 2.44±0.01 (더 묽음), Erbil PRB 34, 1392 (1986) 2.41 → 가운데값, 두 값 모두 허용 안",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "P",
+   2.33,
+   0.03,
+   "P–Si ≈ Si–Si보다 약 1% 짧음, SCC-DFTB 512원자, Huebl et al. arXiv cond-mat/0607737",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "C",
+   1.995,
+   0.03,
+   "C–Si −15.17% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "Sn",
+   2.533,
+   0.03,
+   "Sn–Si +7.68% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "Pb",
+   2.585,
+   0.03,
+   "Pb–Si +9.90% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "Ge",
+   "Ge",
+   "Si",
+   2.407,
+   0.02,
+   "Si–Ge −1.75% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "Ge",
+   "Ge",
+   "Sn",
+   2.581,
+   0.03,
+   "Sn–Ge +5.35% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "Ge",
+   "Ge",
+   "C",
+   2.087,
+   0.03,
+   "C–Ge −14.83% (Tanner et al. arXiv:2110.11888 Table III, DFT-LDA 64원자 (1.56%))",
+   true
+  ],
+  [
+   "GaAs",
+   "As",
+   "Bi",
+   2.632,
+   0.03,
+   "Ga–Bi = Ga–As +7.5%, DFT 128원자, Bannow et al. arXiv:1602.02112",
+   true
+  ],
+  [
+   "ZnTe",
+   "Zn",
+   "Cd",
+   2.75,
+   0.03,
+   "Cd–Te 2.75±0.02 Å EXAFS (Kisiel), Martins & Zunger PRB 30, 6217 (1984) 인용",
+   true
+  ],
+  [
+   "CdTe",
+   "Cd",
+   "Zn",
+   2.685,
+   0.03,
+   "Zn–Te 2.68–2.69 Å EXAFS 묽은 극한 외삽, Martins & Zunger PRB 30, 6217 (1984) 인용",
+   true
+  ],
+  [
+   "ZnO",
+   "Zn",
+   "Co",
+   1.965,
+   0.03,
+   "Co–O 1.96–1.97±0.01 Å Co K EXAFS, Zn0.96Co0.04O, de Godoy et al. arXiv:2007.14140 Table 3",
+   true
+  ],
+  [
+   "Si",
+   "Si",
+   "B",
+   2.07,
+   0.05,
+   "B–Si 약 2.08 (DFT, 검색 요약만, 미확인)",
+   false
+  ],
+  [
+   "Si",
+   "Si",
+   "Sb",
+   2.56,
+   0.05,
+   "Sb–Si 대표값 (미확인)",
+   false
+  ],
+  [
+   "GaAs",
+   "Ga",
+   "In",
+   2.59,
+   0.02,
+   "In–As 묽은 극한 2.588 (Mikkelsen & Boyce, 인용 논문 요약만, 미확인)",
+   false
+  ],
+  [
+   "GaAs",
+   "Ga",
+   "Al",
+   2.45,
+   0.02,
+   "Al–As (AlAs 격자상수에서 나온 값, 미확인)",
+   false
+  ]
  ],
- "exp_host_bond": {"Si": 2.352, "GaAs": 2.448},
+ "exp_host_bond": {
+  "Si": 2.352,
+  "GaAs": 2.448,
+  "Ge": 2.45,
+  "ZnTe": 2.643,
+  "CdTe": 2.806,
+  "ZnO": 1.978
+ },
  "local_vac": [
-  ["Si", "Si", -1, "V_Si⁰ 안쪽 (D2d, 이웃끼리 거리 −25/−25/−12%, LDA 1000원자, Corsetti & Mostofi arXiv 1010.3921). 작은 셀은 Td로 남기 쉬움"],
-  ["ZnO", "O", -1, "V_O⁰ Zn 이웃 −10% 안쪽 (HSE, Frodason et al. PRB 99, 174106 (2019)); V_O⁺ +6%, V_O²⁺ +24% 바깥"],
-  ["TiO2", "O", 1, "V_O⁰ 루타일 Ti 이웃 바깥 (sX 혼성, Lee, Clark & Robertson PRB 86, 075209 (2012)), 크기는 범함수 의존"]
- ]
+  [
+   "Si",
+   "Si",
+   -1,
+   "V_Si⁰ 안쪽 (D2d, 이웃끼리 거리 −25/−25/−12%, LDA 1000원자, Corsetti & Mostofi arXiv 1010.3921). 작은 셀은 Td로 남기 쉬움"
+  ],
+  [
+   "ZnO",
+   "O",
+   -1,
+   "V_O⁰ Zn 이웃 −10% 안쪽 (HSE, Frodason et al. PRB 99, 174106 (2019)); V_O⁺ +6%, V_O²⁺ +24% 바깥"
+  ],
+  [
+   "TiO2",
+   "O",
+   1,
+   "V_O⁰ 루타일 Ti 이웃 바깥 (sX 혼성, Lee, Clark & Robertson PRB 86, 075209 (2012)), 크기는 범함수 의존"
+  ]
+ ],
+ "_exp_host_bond": "실험 격자상수에서 계산한 모체 첫 이웃 거리 (Si 5.431, GaAs 5.653, Ge 5.658, ZnTe 6.104, CdTe 6.481 Å; ZnO a 3.250, c 5.207, u 0.382 → 4개 평균)",
+ "_상대값": "DFT 값은 그 계산 자신의 모체 결합 대비 변화율(%)을 실험 모체 결합에 곱해 쓴다 (LDA·PBE 격자 치우침 제거)."
 }

@@ -36,22 +36,34 @@ def model_name():
     return MODELS[MODEL][1]
 
 
+def device():
+    """RELAX_DEVICE (cpu/cuda)가 있으면 그것, 없으면 GPU가 보이면 cuda."""
+    d = os.environ.get("RELAX_DEVICE")
+    if d:
+        return d
+    import torch
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 def calculator():
     global _calc
     if _calc is None:
+        dev = device()
         if MODEL == "chgnet":
             from chgnet.model.dynamics import CHGNetCalculator
-            _calc = CHGNetCalculator(use_device="cpu")
+            _calc = CHGNetCalculator(use_device=dev)
         elif MODEL.startswith("7net"):
             from sevenn.calculator import SevenNetCalculator
-            kw = dict(model=MODEL, device="cpu")
+            kw = dict(model=MODEL, device=dev)
             if MODEL == "7net-mf-ompa":
                 kw["modal"] = "mpa"           # MP(PBE)에 맞춘 출력 머리
             _calc = SevenNetCalculator(**kw)
         elif MODEL == "orb-v3":
             from orb_models.forcefield import pretrained
             from orb_models.forcefield.calculator import ORBCalculator
-            _calc = ORBCalculator(pretrained.orb_v3_conservative_inf_mpa(device="cpu", precision="float32-highest", compile=False), device="cpu")
+            # torch.compile은 Windows에서 MSVC가 없으면 실패 → Windows만 끈다 (끄면 CPU에서 2배 넘게 느림)
+            orbff = pretrained.orb_v3_conservative_inf_mpa(device=dev, precision="float32-highest", compile=os.name != "nt")
+            _calc = ORBCalculator(orbff, device=dev)
     return _calc
 
 

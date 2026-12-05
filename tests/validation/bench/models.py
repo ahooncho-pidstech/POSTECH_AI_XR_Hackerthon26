@@ -1,17 +1,27 @@
 """머신러닝 퍼텐셜(MLIP)을 같은 ASE 계산기로 부른다. 이름 → (만드는 함수, 학습 데이터 메모).
 
-MACE는 e3nn 버전 충돌로 .venv-mace에서만 돈다 (서버 .venv에는 CHGNet, SevenNet, ORB)."""
+MACE는 e3nn 버전 충돌로 .venv-mace에서만 돈다 (서버 .venv에는 CHGNet, SevenNet, ORB).
+장치는 relax.device()와 같은 규칙: RELAX_DEVICE가 있으면 그것, 없으면 GPU가 보이면 cuda."""
+import os
+
+
+def _dev():
+    d = os.environ.get("RELAX_DEVICE")
+    if d:
+        return d
+    import torch
+    return "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def _chgnet():
     from chgnet.model.dynamics import CHGNetCalculator
-    return CHGNetCalculator(use_device="cpu")
+    return CHGNetCalculator(use_device=_dev())
 
 
 def _sevennet(name, modal=None):
     def f():
         from sevenn.calculator import SevenNetCalculator
-        kw = dict(model=name, device="cpu")
+        kw = dict(model=name, device=_dev())
         if modal:
             kw["modal"] = modal
         return SevenNetCalculator(**kw)
@@ -22,15 +32,16 @@ def _orb(fn):
     def f():
         from orb_models.forcefield import pretrained
         from orb_models.forcefield.calculator import ORBCalculator
-        orbff = getattr(pretrained, fn)(device="cpu", precision="float32-highest", compile=False)   # Windows엔 torch.compile용 MSVC가 없음
-        return ORBCalculator(orbff, device="cpu")
+        # torch.compile은 Windows에서 MSVC가 없으면 실패 → Windows만 끈다
+        orbff = getattr(pretrained, fn)(device=_dev(), precision="float32-highest", compile=os.name != "nt")
+        return ORBCalculator(orbff, device=_dev())
     return f
 
 
 def _mace(model):
     def f():
         from mace.calculators import mace_mp
-        return mace_mp(model=model, device="cpu", default_dtype="float64")
+        return mace_mp(model=model, device=_dev(), default_dtype="float64")
     return f
 
 
