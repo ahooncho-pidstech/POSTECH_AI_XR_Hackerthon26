@@ -95,6 +95,8 @@ export async function editAtom(d, op, scale = 1) {
   if (edited(d)) { base = d._base; ops = [...d.extra.edit.ops, op]; id = d.mp; }
   else {
     base = baseOf(d);
+    // 새 편집본 id는 화면이 정한다 (새로고침 뒤 되살린 구조나 다른 서버 세션의 id와 겹치지 않게)
+    for (let n = 1; ; n++) { const c = `${d.mp}/edit${n}`; if (!DATA.some(x => x.mp === c)) { id = c; break; } }
     ops = scale > 1 ? [{ op: 'supercell', scale: [scale, scale, scale] }, { ...op, root: true }] : [op];
   }
   return runEdit(base, ops, id, d);
@@ -102,7 +104,7 @@ export async function editAtom(d, op, scale = 1) {
 export async function undoEdit(d) {
   if (!edited(d) || A.editing) return;
   const prev = editHist.get(d.mp)?.pop();
-  if (prev) { addStructures([prev]); selectId(prev.mp); return persist(); }
+  if (prev) { addStructures([prev], { replace: true }); selectId(prev.mp); return persist(); }
   const ops = d.extra.edit.ops.slice(0, -1);
   if (!ops.some(o => o.op !== 'supercell')) {     // 첫 편집을 되돌리면 편집본을 없애고 원래 구조로
     const j = DATA.indexOf(d); if (j >= 0) DATA.splice(j, 1);
@@ -121,7 +123,7 @@ async function runEdit(base, ops, id, prev) {
     if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
     const p = r.structure; p._base = base;
     if (id && prev) { const h = editHist.get(id) || []; h.push(prev); editHist.set(id, h.slice(-30)); }
-    addStructures([p]); selectId(p.mp);
+    addStructures([p], { replace: true }); selectId(p.mp);
     persist();
   } catch (e) {
     A.editErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없어 편집하지 못했습니다.' : e.message;

@@ -62,10 +62,14 @@ export function select(i, { quiet = false } = {}) {
 }
 export const selectId = (id, o) => select(DATA.findIndex(d => d.mp === id), o);
 
-export function addStructures(list) {
+export function addStructures(list, { replace = false } = {}) {   // replace: 같은 id를 고쳐 만든 것 (편집·되돌리기)
   for (const s of list || []) {
     const j = DATA.findIndex(x => x.mp === s.mp);
-    if (j >= 0) DATA[j] = s; else DATA.push(s);
+    // 새로고침 뒤 되살린 구조와 서버가 새로 준 구조의 id가 우연히 같으면, 되살린 쪽 id를 바꿔 둘 다 남긴다
+    if (j >= 0 && DATA[j]._saved && !replace) {
+      let n = 2; while (DATA.some(x => x.mp === `${s.mp}~${n}`)) n++;
+      DATA[j].mp = DATA[j].id = `${s.mp}~${n}`; DATA[j]._saved = false; DATA.push(s);
+    } else if (j >= 0) DATA[j] = s; else DATA.push(s);
   }
   emit('data');
 }

@@ -31,7 +31,8 @@ export function initVR(api) {
   panels.right = place(new H.Panel({ ...base, width: 560, padding: 24, gap: 14 }), [0.7, 1.42, -0.5], 0, -0.64);
   panels.bottom = place(new H.Panel({ ...base, width: 920, padding: 24, gap: 16 }), [0, 0.93, -0.5], -0.55, 0);
   for (const c of api.ctrls) {
-    const p = createRayPointer(() => api.camera, { current: c }, {}, { minDistance: 0 });
+    // clickThresholdMs: 기본 300 ms면 트리거를 조금만 천천히 눌러도 '누르기'로 안 쳐진다 → 넉넉히
+    const p = createRayPointer(() => api.camera, { current: c }, {}, { minDistance: 0, clickThresholdMs: 1200 });
     pointers.push({ p, c });
     c.addEventListener('selectstart', () => p.down({ button: 0, timeStamp: performance.now() }));
     c.addEventListener('selectend', () => p.up({ button: 0, timeStamp: performance.now() }));

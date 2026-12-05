@@ -7,6 +7,7 @@ import { LESSONS, EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
 import { suggest, isElement, normSym } from './elements.js';
+import * as lib from './library.js';
 
 export const ic = (n, s = 18, cls = '') => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +15,7 @@ const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
 const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/-(\d)/g, '<span class="ob">$1</span>')}</span>`;
-let scene3d, ui = { right: 'ai', lesson: null, menu: false, edit: null };   // edit: 편집 창 {scale}
+let scene3d, ui = { right: 'ai', lesson: null, menu: false, exp: false, edit: null, rm: null };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
 export function initWeb(sceneApi) {
@@ -24,7 +25,7 @@ export function initWeb(sceneApi) {
   $('bar').querySelector('.ic').innerHTML = ic('scan-eye', 15);
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && ui.menu) { ui.menu = false; renderTools(); }
+    if (e.key === 'Escape' && (ui.menu || ui.exp)) { ui.menu = ui.exp = false; renderTools(); }
     if (e.key === 'Escape' && ui.edit) { closeEdit(); }
     if (e.target.closest?.('input, textarea')) return;
     // 연구자용 단축키: Delete = 고른 원자 지우기(공공), Ctrl/Cmd+Z = 편집 되돌리기
@@ -99,7 +100,8 @@ function renderLib() {
   const bulk = idx.filter(([d]) => d.preset && kindOf(d) === 'bulk').map(([d, i]) => item(d, i)).join('');
   const demos = idx.filter(([d]) => d.preset && !['bulk', 'moire'].includes(kindOf(d))).map(([d, i]) => item(d, i)).join('');
   const moire = idx.filter(([d]) => kindOf(d) === 'moire').map(([d, i]) => item(d, i)).join('');
-  const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i)).join('');
+  const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 누르면 목록에서 지웁니다' : '목록에서 지우기'}</button>`;
+  const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i && !ui.lesson ? rmRow(d) : '')).join('');
   $('libHead').innerHTML = `<h2>${S.mode === 'class' ? '수업' : '구조'}</h2>` + (S.mode === 'research' ? `<button class="btn sm" data-act="upload" title="CIF · POSCAR · XYZ (3D 화면에 끌어다 놓아도 됨)">${ic('file-up', 14)}파일 열기</button>` : '');
   let h = '';
   if (S.mode === 'class') {
@@ -108,10 +110,10 @@ function renderLib() {
       return `<button class="li lesson ${on ? 'on' : ''}" data-act="lesson:${L.id}"><b><span class="n">${j + 1}</span>${esc(L.title)}</b>${on ? `<small>${esc(L.line)}</small>` : ''}</button>`
         + (on ? `<button class="ask-link" data-act="lesson-ask:${L.id}">${ic('message-square', 13)}${esc(L.ask)}</button>` : '');
     }).join(''));
-    h += group('작업', mine);
+    h += group('작업', mine, mine ? '<span>이 기기에 저장</span>' : '');
     h += group('결정', bulk) + group('2차원', moire);
   } else {
-    h += group('작업', mine || `<p class="empty">파일을 열거나 AI에게 모델을 만들어 달라고 하면 여기에 쌓입니다.</p>`);
+    h += group('작업', mine || `<p class="empty">파일을 열거나, 원자를 눌러 편집하거나, AI에게 모델을 만들어 달라고 하면 여기에 쌓입니다. 이 기기에 저장되어 새로 고쳐도 남습니다.</p>`, mine ? '<span>이 기기에 저장</span>' : '');
     h += group('예시 모델', demos + moire, '<span>서버 없이 열림</span>');
     h += group('결정', bulk);
   }
@@ -199,6 +201,15 @@ function renderTools() {
     if (hasPlanes(d)) h += tg('t:plane', 'layers', 'Miller 면', S.plane);
     if (hasXRD(d)) h += tg('t:xrd', 'chart-column', 'XRD', S.xrd);
   } else h += tg('t:spin', 'rotate-3d', '자동 회전', S.spin);
+  if (lib.exportable(d)) {
+    const ed = agent.edited(d) || d.extra?.changes?.length;
+    h += `<div class="menu-wrap"><button class="ib ${ui.exp ? 'on' : ''}" data-act="exp" title="파일로 내보내기 (CIF · POSCAR)" aria-label="파일로 내보내기" aria-haspopup="true" aria-expanded="${ui.exp}">${ic('download', 15)}</button>`;
+    if (ui.exp) h += `<div class="menu exp" role="menu"><div class="mh">파일로 내보내기 <span class="dim">원자 ${d.species.length}개</span></div>`
+      + `<button class="mi" role="menuitem" data-act="save:cif">${ic('file-down', 14)}<span><b>CIF</b> <span class="dim">.cif</span><small>VESTA · Materials Studio · pymatgen</small></span></button>`
+      + `<button class="mi" role="menuitem" data-act="save:poscar">${ic('file-down', 14)}<span><b>POSCAR</b> <span class="dim">.vasp</span><small>VASP 계산 입력</small></span></button>`
+      + `<p class="mf">${ed ? '만든 과정(원래 구조·편집 목록)이 파일 첫머리 주석에 들어갑니다.' : '보이는 셀 그대로, 모든 원자를 P1로 적습니다.'}</p></div>`;
+    h += `</div>`;
+  }
   h += `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
   $('tools').innerHTML = h;
 }
@@ -233,8 +244,9 @@ function renderStatus() {
   if (r) h += `<span class="r">${r}</span>`;
   $('status').innerHTML = h;
   if (p.length !== 1 && ui.edit) closeEdit(); else renderEdit();
-  if (A.editErr) { const t = $('toast'); t.textContent = A.editErr; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); A.editErr = ''; }
+  if (A.editErr) { toast(A.editErr); A.editErr = ''; }
 }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); }
 // 편집 창: 원자 하나 → 다른 원소로(치환) 또는 지우기(공공). 처음 편집이면 만들 셀(초격자) 크기도 고른다
 function renderEdit() {
   const pop = $('editPop'), p = scene3d.picked?.() || [], d = cur();
@@ -400,7 +412,8 @@ function setupUpload() {
 
 // ---------- 누르기 ----------
 function onClick(e) {
-  if (ui.menu && !e.target.closest('.menu-wrap')) { ui.menu = false; renderTools(); }
+  if ((ui.menu || ui.exp) && !e.target.closest('.menu-wrap')) { ui.menu = ui.exp = false; renderTools(); }
+  if (ui.rm && !e.target.closest('[data-act^="rm"]')) { ui.rm = null; renderLib(); }
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
   const [a, b] = el.dataset.act.split(':');
   switch (a) {
@@ -408,7 +421,10 @@ function onClick(e) {
     case 'sel': ui.lesson = null; select(+b); break;
     case 'right': ui.right = b; renderPanes(); break;
     case 'sheet': document.body.dataset.sheet = b; renderPanes(); renderDrawer(); break;
-    case 'menu': ui.menu = !ui.menu; renderTools(); break;
+    case 'menu': ui.menu = !ui.menu; ui.exp = false; renderTools(); break;
+    case 'exp': ui.exp = !ui.exp; ui.menu = false; renderTools(); break;
+    case 'save': { ui.exp = false; renderTools(); const n = lib.download(cur(), b); toast(`${n} 저장`); break; }
+    case 'rm': if (ui.rm === b) { ui.rm = null; lib.remove(DATA.find(d => d.mp === b)); } else { ui.rm = b; renderLib(); } break;
     case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(b); break;
     case 'twist': setTwist(+b); break;
     case 'reset-view': scene3d.resetView(); break;

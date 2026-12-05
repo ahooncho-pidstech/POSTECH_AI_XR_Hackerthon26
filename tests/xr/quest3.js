@@ -110,8 +110,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         const w = 1 + (-d[2]); const q = [cx[0], cx[1], cx[2], w]; const qn = Math.hypot(...q);
         c.position.set(...p); c.quaternion.set(...q.map(v => v / qn));
       }, target);
-      await sleep(400);
-      await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 1)); await sleep(250);
+      await sleep(900);   // 헤드리스는 14 fps 안팎: 광선이 목표에 머무는 프레임을 충분히
+      await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 1)); await sleep(500);   // 천천히 누르기 (0.5 s)도 눌린 것으로
       await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 0)); await sleep(500);
       return true;
     };
