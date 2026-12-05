@@ -33,8 +33,9 @@ export function initVR(api) {
   api.renderer.setTransparentSort(UI.reversePainterSortStable);
   root = new THREE.Group(); root.name = 'vr-ui'; root.visible = false; api.scene.add(root);
   // 한글·UI = Pretendard, 화학식·공간군 = STIX Two (웹과 같은 짝)
-  const fontFamilies = { pretendard: { normal: 'fonts/pretendard-regular.json', 'semi-bold': 'fonts/pretendard-semibold.json' },
-    stix: { normal: 'fonts/stix-regular.json', 'semi-bold': 'fonts/stix-semibold.json' }, stixi: { normal: 'fonts/stix-italic.json' } };
+  const F = (api.fontBase || '') + 'fonts/';     // Quest 앱(/quest/)은 '../'
+  const fontFamilies = { pretendard: { normal: F + 'pretendard-regular.json', 'semi-bold': F + 'pretendard-semibold.json' },
+    stix: { normal: F + 'stix-regular.json', 'semi-bold': F + 'stix-semibold.json' }, stixi: { normal: F + 'stix-italic.json' } };
   base = { pixelSize: PX, fontFamilies, fontFamily: 'pretendard', color: 'rgba(255,255,255,0.93)', flexDirection: 'column' };
   // 양옆 패널은 눈(약 1.6 m)을 향해 돌려 둔다: 비스듬히 읽지 않게. 결정(가운데, 0.78 m 앞)을 가리지 않는 만큼만 바깥으로.
   panels.left = place('left', new H.Panel({ ...base, width: 600, padding: 24, gap: 16 }), [-0.62, 1.44, -0.64], 0, 0.77, 16);
@@ -302,7 +303,7 @@ function structCard(P, d) {
 function rowBtn(title, sub, onClick, ok) {
   const b = new H.Button({ variant: 'secondary', size: 'lg', disabled: !ok, onClick: ok ? onClick : undefined, height: 84, paddingX: 22, justifyContent: 'space-between', flexDirection: 'row', alignItems: 'center' });
   b.add(col({ gap: 2, flexShrink: 1 }, txt(title, { fontSize: 21, fontWeight: 'semi-bold', lineHeight: 1.2, color: ok ? '#ffffff' : T3 }), txt(sub, { fontSize: 16, color: T3, lineHeight: 1.3 })));
-  if (ok) b.add(new ChevronRight({ width: 22, height: 22 }));
+  if (ok) b.add(new ChevronRight({ width: 13, height: 23 }));
   return b;
 }
 function stepper(name, value, opts, cur_, set) {
@@ -546,7 +547,7 @@ function renderAI() {
 }
 const chip = f => new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingX: 18, paddingY: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)',
   hover: { backgroundColor: 'rgba(255,255,255,0.16)' }, onClick: () => agent.ask(f), cursor: 'pointer' })
-  .add(txt(f, { fontSize: 19, flexGrow: 1, flexShrink: 1 }), new ChevronRight({ width: 20, height: 20, color: T2 }));
+  .add(txt(f, { fontSize: 19, flexGrow: 1, flexShrink: 1 }), new ChevronRight({ width: 12, height: 21, color: T2 }));
 const bubble = q => row({ justifyContent: 'flex-end' }, new UI.Container({ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingX: 14, paddingY: 8, maxWidth: 440 }).add(txt(q, { fontSize: 18, color: T2 })));
 
 // ---------- 물질 고르기 (다른 물질) ----------

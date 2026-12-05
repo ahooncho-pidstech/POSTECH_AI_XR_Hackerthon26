@@ -86,7 +86,7 @@ export function init(el, host3d = null) {
     if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks();
     if (kind === 'twist' || kind === 'twist-live') setTwistVisual();
   });
-  if (ext) { isAR = true; return; }
+  if (ext) { isAR = true; setupControllers(); return; }
   setupTriad(); setupPick(el);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.18; controls.maxDistance = 3;
@@ -107,7 +107,7 @@ export function tick(dt, elapsed, frame) {
   if (procView && S.proc) { const r = procView.update(procPaused ? procPausedAt : procClock()); if (r && r.phase !== procPhase) { procPhase = r.phase; emit('proc'); } }
   if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(elapsed * 4); for (const m of pulses) m.opacity = o; }
   updatePhonon(elapsed);
-  if (!ext) { if (session) xrInput(dt); else controls.update(); }
+  if (session) xrInput(dt); else if (!ext) controls.update();
   for (const f of hooks.frame) f(dt, frame);
 }
 
@@ -497,22 +497,34 @@ export async function startXR(mode) {
   });
 }
 let floor, isAR = false;
+const home = () => ext?.parent || scene;
+// IWSDK가 세션을 열고 닫을 때 부른다 (ext 모드). 자체 startXR과 같은 알림을 보낸다
+export function xrStarted(s) {
+  session = s; isAR = true; build();
+  root.position.copy(ext?.home || HOME); root.scale.setScalar(1);
+  hooks.xrstart.forEach(f => f('immersive-ar'));
+}
+export function xrEnded() {
+  session = null; if (root.parent !== home()) home().attach(root);
+  for (const c of ctrls) c.userData.grab = false;
+  hooks.xrend.forEach(f => f()); build();
+}
 function setupControllers() {
   // VR 바닥: 은은한 원형 격자 (방향 감각용)
-  floor = new THREE.PolarGridHelper(1.2, 8, 6, 48, 0x2a3242, 0x1c222d); floor.visible = false; scene.add(floor);
-  const cmf = new XRControllerModelFactory();
+  floor = new THREE.PolarGridHelper(1.2, 8, 6, 48, 0x2a3242, 0x1c222d); floor.visible = false; if (!ext) scene.add(floor);
+  const cmf = ext ? null : new XRControllerModelFactory();     // IWSDK는 컨트롤러 모양과 광선을 스스로 그린다
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i); scene.add(c); ctrls.push(c);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
       new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6 }));
-    line.scale.z = 2; c.add(line); c.userData.line = line;
+    line.scale.z = 2; if (!ext) { c.add(line); c.userData.line = line; }
     c.addEventListener('connected', e => { c.userData.gp = e.data.gamepad; c.userData.hand = e.data.handedness; });
     c.addEventListener('disconnected', () => { c.userData.gp = null; });
     c.addEventListener('squeezestart', () => { c.attach(root); c.userData.grab = true; });
     // 트리거: 광선이 패널 위가 아니면 결정의 원자를 고른다 (VR은 하나만, 다시 누르면 해제)
     c.addEventListener('selectend', () => { if (!c.userData.uiHit && session) xrPick(c); });
-    c.addEventListener('squeezeend', () => { if (c.userData.grab) { scene.attach(root); c.userData.grab = false; } });
-    const g = renderer.xr.getControllerGrip(i); g.add(cmf.createControllerModel(g)); scene.add(g);
+    c.addEventListener('squeezeend', () => { if (c.userData.grab) { home().attach(root); c.userData.grab = false; } });
+    if (cmf) { const g = renderer.xr.getControllerGrip(i); g.add(cmf.createControllerModel(g)); scene.add(g); }
   }
 }
 function xrInput(dt) {
@@ -545,7 +557,7 @@ function xrPick(c) {
 export const picked = () => picks;
 // VR "제자리": 잡거나 돌리거나 키운 결정을 처음 자리·크기·방향으로
 export function recenter() {
-  if (!ext && root.parent !== scene) scene.attach(root);
+  if (root.parent !== home()) home().attach(root);
   for (const c of ctrls) c.userData.grab = false;
   root.position.copy(ext?.home || HOME); root.scale.setScalar(1); root.rotation.set(0, kindOf(cur() || {}) === 'moire' ? root.rotation.y : 0.5, 0);
   pivA?.rotation.set(0, 0, 0); pivB?.rotation.set(0, 0, 0);

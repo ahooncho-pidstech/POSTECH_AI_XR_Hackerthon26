@@ -37,14 +37,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.__dev = new IWER.XRDevice(IWER.metaQuest3);
     window.__dev.installRuntime({ forceInstall: true });`);
   // 옛 VR/AR 화면을 시험한다 (AR 버튼은 평소엔 Quest 앱 /quest/ 로 간다: quest_iwsdk.js)
-  const u = new globalThis.URL(URL); u.searchParams.set('oldxr', '1');
-  await page.goto(u.href); await sleep(2500);
+  // URL이 /quest/ 이면 Meta IWSDK Quest 앱을 같은 항목으로 시험한다
+  const QUEST = /\/quest\/?/.test(new globalThis.URL(URL).pathname);
+  const u = new globalThis.URL(URL); if (!QUEST) u.searchParams.set('oldxr', '1');
+  await page.goto(u.href); await sleep(QUEST ? 5000 : 2500);
 
   // Quest 3는 AR(패스스루)이 기본 버튼, VR 버튼은 AR이 안 되는 기기에서만 보인다
-  const btn = await page.evaluate(() => !document.querySelector('#bar').disabled ? '#bar' : '#bvr');
+  const btn = QUEST ? '#start-btn' : await page.evaluate(() => !document.querySelector('#bar').disabled ? '#bar' : '#bvr');
   const vrEnabled = await page.$eval(btn, b => !b.disabled && !b.hidden);
-  check('XR 버튼 활성화 (Quest 3 WebXR 감지, ' + (btn === '#bar' ? 'AR' : 'VR') + ')', vrEnabled);
-  await page.click(btn); await sleep(1500);
+  check('XR 버튼 활성화 (Quest 3 WebXR 감지, ' + (QUEST ? 'Quest 앱' : btn === '#bar' ? 'AR' : 'VR') + ')', vrEnabled);
+  await page.click(btn); await sleep(QUEST ? 4000 : 1500);
   const inSession = await page.evaluate(() => !!window.__xrSession() && window.__R.xr.isPresenting);
   check('XR 세션 시작', inSession);
   if (!inSession) return finish();

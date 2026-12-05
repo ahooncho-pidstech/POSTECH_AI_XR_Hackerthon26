@@ -13,6 +13,8 @@ export default defineConfig({
   resolve: {
     // xr/web/js 파일들의 'three'도 이 앱과 같은 three(IWSDK의 super-three)로
     alias: [
+      // ui-vr.js의 vendor 묶음 → IWSDK와 같은 uikit (두 벌이 되지 않게)
+      { find: /^\.\.\/vendor\/uikit\.js$/, replacement: here('./src/uikit-bridge.js') },
       { find: /^three$/, replacement: here('./node_modules/three/build/three.module.js') },
       { find: /^three\/addons\/(.*)$/, replacement: here('./node_modules/three/examples/jsm') + '/$1' },
     ],
