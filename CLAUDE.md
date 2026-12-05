@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Crystal XR: a hackathon project for POSTECH AMSE208 (소재구조론). A student names a material (voice or text) → a Claude agent looks it up in Materials Project and explains it in Korean → the crystal structure appears in a WebXR viewer, and follow-up questions ("거울면 보여줘", "(110)면은?") change the view. It also covers organic molecules from PubChem with hybrid/π orbital and Hückel MO views, synthesis/deposition recipes (ALD DB, MP text-mined synthesis) with ALD/sputter process animations, a two-material side-by-side compare mode, and measurement simulations (XRD, TEM SAED, EELS, SEM/Wulff) whose chart items highlight the matching (hkl) plane or element atoms in the crystal. Target devices are **HMD (Meta Quest, VR/AR immersive mode with controllers) and smartphones** (mobile browser, non-immersive 3D view with the responsive layout; a phone inside a Cardboard-style VR box would use WebXR `immersive-vr` with a single screen-tap `select` along the gaze ray, which is not yet adapted: PTT/grip/stick input is Quest-only, there is no gaze reticle, and iPhone Safari has no WebXR). The same `xr/web/index.html` serves all of them, so UI changes must work for controller+3D panels and for touch+HTML panels. User-facing text, prompts, comments and docs are in Korean; keep them that way.
 
-Not a git repo. No test suite or linter is configured.
+Git repo (GitHub `bj0322/postech_ai_xr_hackerthon26`, work branch `claude/clever-hypatia-v4bipn`). No unit test suite or linter; the checks are the Quest emulation test (`tests/xr/quest3.js`) and smoke runs of the engines. Session handoff, open decisions and roadmap: `docs/HANDOFF.md`.
 
-## Commands (Windows, PowerShell, from repo root)
+## Commands (Windows, PowerShell, from repo root; on macOS/Linux use `.venv/bin/python` and `/`)
 
 The venv lives at `.venv` (Python 3.11). Dependencies: `requirements-front.txt`.
 
