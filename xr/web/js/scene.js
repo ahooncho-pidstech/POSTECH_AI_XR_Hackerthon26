@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { S, cur, kindOf, hasPlanes, hasSymmetry, on, emit } from './state.js';
+import { S, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state.js';
 
 const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
 export const ACCENT = 0xd6336c;
@@ -159,10 +159,16 @@ export function build() {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
     s.position.copy(f2c(L, v.frac)); model.add(s);
   }
+  // 배위 다면체: 양이온 둘레 음이온(결합 거리 안)을 꼭짓점으로 한 볼록 다면체. 주기 구조는 셀 밖 이웃까지 찾는다
+  const poly = coordPolyhedra(d, L, atoms, periodic);
+  d._poly = poly.centers.size > 0;
+  if (S.poly && d._poly) drawPolyhedra(d, poly);
   if (S.bonds) {
     const bl = [];
     for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
       const cut = d.bonds[[atoms[i].el, atoms[j].el].sort().join('-')]; if (!cut) continue;
+      // 다면체를 그렸으면 양이온–음이온 결합은 다면체 안에 있으므로 뺀다 (VESTA 다면체 보기와 같음)
+      if (S.poly && d._poly && ANION.has(atoms[i].el) !== ANION.has(atoms[j].el)) continue;
       if (atoms[i].p.distanceTo(atoms[j].p) < cut) bl.push([atoms[i], atoms[j]]);
     }
     // 결합은 가운데서 나눠 양쪽 원자 색으로 칠한다 (VESTA 기본과 같음)
@@ -340,4 +346,64 @@ function drawTriad() {
   renderer.setScissorTest(true); renderer.setScissor(6, 6, S0, S0); renderer.setViewport(6, 6, S0, S0);
   renderer.render(triScene, triCam);
   renderer.setScissorTest(false); const sz = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, sz.x, sz.y); renderer.autoClear = true;
+}
+
+// ---------- 배위 다면체 ----------
+// 중심 = 음이온이 아닌 원자 중 결합 거리 안의 음이온 이웃이 4~8개인 것 (사면체·팔면체·입방체 등)
+function coordPolyhedra(d, L, atoms, periodic) {
+  const out = { list: [], centers: new Set() };
+  if (!d.species.some(e => ANION.has(e)) || !d.bonds) return out;
+  const R = periodic ? [-1, 0, 1] : [0];
+  const anions = []; d.frac.forEach((f, j) => { if (ANION.has(d.species[j])) anions.push([f, d.species[j]]); });
+  const seen = new Set();
+  for (const a of atoms) {
+    if (ANION.has(a.el)) continue;
+    const nb = [];
+    for (const [f, el] of anions) {
+      const cut = d.bonds[[a.el, el].sort().join('-')]; if (!cut) continue;
+      for (const x of R) for (const y of R) for (const z of R) {
+        // a.f 근처의 이미지만: 분수좌표 차이를 가장 가까운 이미지로 맞춘 뒤 ±1
+        const g = f.map((v, i) => v + Math.round(a.f[i] - v) + [x, y, z][i]);
+        const p = f2c(L, g); if (p.distanceTo(a.p) < cut && p.distanceTo(a.p) > 0.3) nb.push(p);
+      }
+    }
+    const uniq = nb.filter((p, i) => nb.findIndex(q => q.distanceTo(p) < 1e-3) === i);
+    if (uniq.length < 4 || uniq.length > 8) continue;
+    const key = a.p.toArray().map(v => v.toFixed(3)).join(); if (seen.has(key)) continue; seen.add(key);
+    out.list.push({ el: a.el, c: a.p, v: uniq }); out.centers.add(a.el);
+  }
+  return out;
+}
+// 볼록 껍질 (점 8개 이하라 모든 세 점 조합으로 면을 찾는다). 같은 평면의 점은 한 다각형으로 묶어 겹쳐 그리지 않는다
+function hullFaces(P) {
+  const faces = [], planes = [];
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) for (let k = j + 1; k < P.length; k++) {
+    const n = new THREE.Vector3().subVectors(P[j], P[i]).cross(new THREE.Vector3().subVectors(P[k], P[i]));
+    if (n.lengthSq() < 1e-8) continue; n.normalize();
+    let pos = 0, neg = 0; for (const q of P) { const s = n.dot(q.clone().sub(P[i])); if (s > 1e-3) pos++; else if (s < -1e-3) neg++; }
+    if (pos && neg) continue;
+    if (pos) n.negate();                                   // 바깥을 향하게
+    const dd = n.dot(P[i]); if (planes.some(([m, e]) => m.dot(n) > 0.9999 && Math.abs(e - dd) < 1e-3)) continue;
+    planes.push([n, dd]);
+    const on = P.filter(q => Math.abs(n.dot(q) - dd) < 1e-3), c = on.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(on.length);
+    const u = on[0].clone().sub(c).normalize(), w = n.clone().cross(u);
+    on.sort((A, B) => Math.atan2(A.clone().sub(c).dot(w), A.clone().sub(c).dot(u)) - Math.atan2(B.clone().sub(c).dot(w), B.clone().sub(c).dot(u)));
+    faces.push(on);
+  }
+  return faces;
+}
+function drawPolyhedra(d, poly) {
+  const byEl = {};
+  for (const ph of poly.list) (byEl[ph.el] ??= []).push(ph);
+  for (const [el, list] of Object.entries(byEl)) {
+    const pos = [], edges = [];
+    for (const ph of list) for (const f of hullFaces(ph.v)) {
+      for (let i = 1; i < f.length - 1; i++) pos.push(...f[0].toArray(), ...f[i].toArray(), ...f[i + 1].toArray());
+      for (let i = 0; i < f.length; i++) edges.push(f[i], f[(i + 1) % f.length]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const col = new THREE.Color(d.colors?.[el] ?? '#888888');
+    model.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .6, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, flatShading: true })));
+    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edges), new THREE.LineBasicMaterial({ color: col.clone().multiplyScalar(.55) })));
+  }
 }

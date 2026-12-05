@@ -1,7 +1,7 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI 조교 / 속성.
 import ICONS from '../vendor/icons.js';
-import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry,
+import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML } from './state.js';
 import { LESSONS, EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
@@ -140,7 +140,7 @@ function renderTools() {
   let h = '';
   if (k !== 'moire') {
     h += `<div class="menu-wrap"><button class="tb ${ui.menu ? 'on' : ''}" data-act="menu" aria-haspopup="true" aria-expanded="${ui.menu}">${ic('sliders-horizontal', 15)}<span>표시</span>${ic('chevron-down', 13)}</button>`;
-    if (ui.menu) h += `<div class="menu" role="menu">${chk('cell', '단위격자', k === 'slab')}${chk('bonds', '결합')}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
+    if (ui.menu) h += `<div class="menu" role="menu">${chk('cell', '단위격자', k === 'slab')}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '배위 다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
       + (sym ? `<hr>${chk('axes', '회전축')}${chk('mirrors', '거울면')}` : '') + `<hr>${chk('spin', '자동 회전')}</div>`;
     h += `</div>`;
     if (hasPlanes(d)) h += tg('t:plane', 'layers', 'Miller 면', S.plane);
@@ -331,7 +331,7 @@ export function openLesson(id) {
   select(i, { quiet: true });
   Object.assign(S, { axes: false, mirrors: false, sup: false });
   const v = L.open.view;
-  for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['spin', 'spin'], ['xrd', 'xrd']]) if (k in v) S[s] = v[k];
+  for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['polyhedra', 'poly'], ['spin', 'spin'], ['xrd', 'xrd']]) if (k in v) S[s] = v[k];
   if (v.plane) { S.hkl = v.plane; S.plane = v.plane.some(x => x); }
   if (typeof v.twist === 'number') S.twist = v.twist;
   emit('struct');

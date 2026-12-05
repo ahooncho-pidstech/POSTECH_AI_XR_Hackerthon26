@@ -32,8 +32,8 @@ XR_SYSTEM = front.SYSTEM + """
 
 XR 화면 규칙 (이 답변은 Meta Quest의 XR 결정구조 뷰어와 함께 나온다):
 - get_material로 조회한 물질은 학생 눈앞에 결정구조(단위격자)로 자동 표시된다. "화면에 띄운 구조를 보면" 처럼 화면을 가리키며 설명해도 된다.
-- 설명에 도움이 되거나 학생이 요청하면 set_view로 화면을 바꾼다: 대칭 회전축, 거울면, Miller 면 (hkl), 2×2×2 초격자, 결합 표시.
-  예) "거울면 보여줘" → set_view(mirrors=true) / "(110)면" → set_view(plane=[1,1,0]) / 소멸규칙 설명 → plane으로 해당 면을 띄운다.
+- 설명에 도움이 되거나 학생이 요청하면 set_view로 화면을 바꾼다: 대칭 회전축, 거울면, 배위 다면체, Miller 면 (hkl), 2×2×2 초격자, 결합 표시.
+  예) "다면체로 보여줘"/"TiO6 팔면체" → set_view(polyhedra=true) / "거울면 보여줘" → set_view(mirrors=true) / "(110)면" → set_view(plane=[1,1,0]) / 소멸규칙 설명 → plane으로 해당 면을 띄운다.
 - 사용자 메시지 앞의 [화면: ...]은 지금 화면에 떠 있는 물질이다. "이거", "이 구조"는 그 물질을 뜻한다. 이미 조회한 물질이면 다시 조회하지 않아도 된다.
 - 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다.
 - [모드: 수업]이면 학부생 눈높이로 개념(대칭, 면, 회절 조건)을 화면과 연결해 설명한다. [모드: 연구]면 대학원 연구자 기준으로 짧게, 숫자·모델의 한계·다음에 할 계산(완화, 수렴 확인 등)을 중심으로 답한다.
@@ -59,6 +59,7 @@ XR_TOOLS = front.TOOLS + [{
         "supercell": {"type": "boolean", "description": "2×2×2 초격자"},
         "axes": {"type": "boolean", "description": "점군 회전축 표시"},
         "mirrors": {"type": "boolean", "description": "점군 거울면 표시"},
+        "polyhedra": {"type": "boolean", "description": "배위 다면체 (양이온 둘레 음이온이 이루는 팔면체·사면체 등). 산화물·이온결정 설명에 좋다"},
         "plane": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
                   "description": "Miller 지수 [h,k,l] (각 -3~3). 면을 숨기려면 [0,0,0]"},
         "spin": {"type": "boolean", "description": "자동 회전"},
@@ -183,7 +184,7 @@ class XRAgent(front.Agent):
 
     def _xr_tool(self, name, args):
         if name == "set_view":
-            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin", "xrd", "twist")
+            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "polyhedra", "plane", "spin", "xrd", "twist")
                  if k in args}
             sid = args.get("id") or args.get("mp_id")
             if sid:

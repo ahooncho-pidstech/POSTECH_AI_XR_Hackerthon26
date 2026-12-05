@@ -14,7 +14,7 @@ export function emit(kind) { for (const f of subs) { try { f(kind); } catch (e) 
 export const DATA = [];
 export const S = {
   i: 0, mode: store.get('cx.mode') === 'research' ? 'research' : 'class',
-  cell: true, bonds: true, sup: false, axes: false, mirrors: false, spin: true,
+  cell: true, bonds: true, sup: false, axes: false, mirrors: false, poly: false, spin: true,
   plane: false, hkl: [1, 1, 1], twist: 5, xrd: true,
 };
 export const A = {
@@ -35,6 +35,9 @@ export const KIND = {
 export const kindOf = d => d.kind || 'bulk';
 export const hasXRD = d => !!d.extra?.xrd?.peaks?.length && ['bulk', 'upload'].includes(kindOf(d));
 export const hasPlanes = d => ['bulk', 'upload', 'supercell'].includes(kindOf(d));
+// 배위 다면체: 음이온(O·F·Cl·S…)이 있고 다른 원소가 있는 구조. 실제로 그릴 다면체가 있는지는 scene.js가 계산해 d._poly에 적는다
+export const ANION = new Set(['O', 'F', 'Cl', 'Br', 'I', 'S', 'Se', 'Te', 'N']);
+export const hasPoly = d => kindOf(d) !== 'moire' && (d._poly ?? (d.species.some(e => ANION.has(e)) && d.species.some(e => !ANION.has(e))));
 export const hasSymmetry = d => (d.axes?.length || d.mirrors?.length) && kindOf(d) === 'bulk';
 
 // 모드에 맞는 첫 구조로: 연구 → 예시 모델, 수업 → 실리콘 (직접 고른 구조·AI가 만든 구조는 그대로 둔다)
@@ -52,6 +55,7 @@ export function select(i, { quiet = false } = {}) {
   if (k === 'moire') { S.spin = false; S.twist = d.extra.moire.angle; }
   if (!hasPlanes(d)) S.plane = false;
   if (!hasSymmetry(d)) S.axes = S.mirrors = false;
+  if (!hasPoly(d)) S.poly = false;
   if (k !== 'bulk' && k !== 'upload') S.sup = false;
   if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
   if (!quiet) emit('struct');
@@ -74,7 +78,7 @@ export function toggle(k) { S[k] = !S[k]; emit('view'); }
 
 // 서버가 돌려준 view (docs/api.md) 적용
 export function applyView(v = {}) {
-  for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['spin', 'spin'], ['xrd', 'xrd']])
+  for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['polyhedra', 'poly'], ['spin', 'spin'], ['xrd', 'xrd']])
     if (typeof v[k] === 'boolean') S[s] = v[k];
   if (typeof v.twist === 'number') S.twist = Math.max(0, Math.min(30, v.twist));
   if (Array.isArray(v.plane)) { const p = v.plane.map(Number); if (p.some(x => x)) { S.hkl = p; S.plane = true; } else S.plane = false; }

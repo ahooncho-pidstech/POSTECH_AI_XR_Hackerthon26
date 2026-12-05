@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
   ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw } from '../vendor/uikit.js';
-import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, facts, planeView, displayName, label, sgText } from './state.js';
+import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, displayName, label, sgText } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
 import * as agent from './agent.js';
@@ -201,6 +201,7 @@ function renderBottom() {
   const tg = (label, Icon, key, dis) => tools.add(btn(label, () => { if (key === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(key); }, { on: S[key], size: 'sm', disabled: dis }));
   if (k !== 'moire') {
     tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
+    if (hasPoly(d)) tg('다면체', null, 'poly');
     if (hasSymmetry(d)) { tg('회전축', Axis3d, 'axes'); tg('거울면', FlipHorizontal2, 'mirrors'); }
     if (hasPlanes(d)) tg('면', Layers, 'plane');
     if (hasXRD(d)) tg('XRD', ChartColumn, 'xrd');
