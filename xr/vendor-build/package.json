@@ -1,0 +1,16 @@
+{
+  "name": "crystal-xr-vendor-build",
+  "private": true,
+  "description": "xr/web/vendor/ 와 xr/web/fonts/ 를 다시 만드는 도구. 결과물은 커밋돼 있으므로 평소에는 실행할 필요 없음.",
+  "scripts": { "build": "node build.mjs", "font": "node make_font.js" },
+  "devDependencies": {
+    "@pmndrs/pointer-events": "6.6.32",
+    "@pmndrs/uikit": "1.0.78",
+    "@pmndrs/uikit-horizon": "1.0.78",
+    "@pmndrs/uikit-lucide": "1.0.78",
+    "esbuild": "0.28.2",
+    "lucide-static": "1.87.0",
+    "pretendard": "1.3.9",
+    "three": "0.187.0"
+  }
+}
