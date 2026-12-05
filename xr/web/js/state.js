@@ -136,10 +136,17 @@ export function label(d) {
     const sub = ['분자', nm].filter(Boolean).join(' · ');
     return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
   }
+  if (d.found && !d.preset) {   // 검색으로 연 MP 결정: 결정계 · mp-id
+    const sub = [d.system, d.mp].filter(Boolean).join(' · ');
+    return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
+  }
   if (k === 'upload') return { f: fT, fHTML: fH, sub: (d.source || '').replace(/^업로드:\s*/, '') || '올린 파일', subHTML: esc((d.source || '').replace(/^업로드:\s*/, '') || '올린 파일') };
   if (k === 'supercell') return { f: fT, fHTML: fH, sub: `초격자 · 원자 ${d.species.length}개`, subHTML: `초격자 · 원자 ${d.species.length}개` };
   const [ko, type] = nameParts(d.name);
-  const sub = [ko.replace(/\s*[A-Z][A-Za-z0-9₀-₉]*$/, ''), type].filter(Boolean).join(' · ');
+  // 이름 끝에 붙은 화학식(…석 ZnS, 육방정 질화붕소 h-BN)은 앞에 따로 보이므로 뺀다
+  const tail = /\s+(\S+)$/.exec(ko), norm = t => t.replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
+  const ko2 = tail && norm(tail[1]).replace(/^[a-z]-/, '') === d.formula ? ko.slice(0, tail.index) : ko;
+  const sub = [ko2, type].filter(Boolean).join(' · ');
   return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
 }
 export const displayName = d => label(d).f;

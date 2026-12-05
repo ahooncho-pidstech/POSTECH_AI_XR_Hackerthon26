@@ -56,7 +56,11 @@ ops:
 ### `POST /api/stt` — 음성 → 텍스트
 multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/ask`를 다시 부른다.
 
-### `GET /api/structure/{mp_id}` — MP 구조 하나 (payload)
+### `GET /api/search?q=` — 물질 찾기 (AI 없이, Materials Project)
+`q`: 화학식(`GaN`, 소문자 `gan`·`tio2`, 아래첨자 `SiO₂`도 됨), 원소계(`Ga-N`), mp-id(`mp-804`), 자주 쓰는 한국어 이름(`질화갈륨`, `루타일` — 서버 `KO_NAMES`, 다형체 이름은 그 상을 맨 위로 `KO_PIN`).
+응답 `{"query": {"kind": "formula|chemsys|mp", "value": "GaN", "via": "질화갈륨"?}, "total": 44, "candidates": [{"mp_id", "formula", "spacegroup", "sg_number", "system", "e_hull"(eV/atom), "stable", "theoretical", "nsites", "band_gap", "named"}]}` — E_hull 순 최대 12개, 서버 메모리에 캐시. 해석할 수 없는 검색어는 `400`(예시를 담은 한국어 안내), MP 연결 실패는 `502`.
+
+### `GET /api/structure/{mp_id}` — MP 구조 하나 (payload, `extra.xrd` 포함)
 ### ⏳ `GET /api/measure/{mp_id}?kind=xrd|saed|eels|sem&zone=u,v,w` — 측정 시뮬레이션 (MP 결정만)
 - `xrd`: `{kind, wavelength:1.5406, range:[10,90], peaks:[{tt, I, d, hkl, fam, mult}], note}` (Cu Kα1. payload `extra.xrd`와 필드 이름이 다르다: `tt`/`I`/`mult` ↔ `two_theta`/`intensity`/`multiplicity`)
 - `saed`: `{kind, zone, zone_cart, zones:[[u,v,w],...], voltage_kV, gmax, spots:[{hkl, g:[x,y] Å⁻¹, I, d}], note}`

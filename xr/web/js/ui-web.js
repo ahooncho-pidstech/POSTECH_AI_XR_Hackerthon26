@@ -2,7 +2,7 @@
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
 import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
-  facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML } from './state.js';
+  facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
 import { LESSONS, EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
@@ -15,12 +15,20 @@ const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
 const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/-(\d)/g, '<span class="ob">$1</span>')}</span>`;
-let scene3d, ui = { right: 'ai', lesson: null, menu: false, exp: false, edit: null, rm: null };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
+let scene3d, ui = { right: 'ai', lesson: null, menu: false, exp: false, edit: null, rm: null, fq: '' };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
 export function initWeb(sceneApi) {
   scene3d = sceneApi;
   $('send').innerHTML = ic('arrow-up', 16);
+  // 물질 찾기: 치는 대로 기본 결정에서 바로 찾고, 잠깐 멈추거나 Enter면 Materials Project에서 찾는다
+  document.querySelector('#sForm .ic').innerHTML = ic('search', 15);
+  let ft = 0;
+  $('sq').addEventListener('input', e => { const q = e.target.value.trim(); ui.fq = q; clearTimeout(ft);
+    if (!q) { agent.clearFind(); return; } renderLib(); if (A.online !== false && q.length >= 2) ft = setTimeout(() => agent.findMP(q), 550); });
+  $('sForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(ft); const q = $('sq').value.trim(); ui.fq = q; if (q) agent.findMP(q); });
+  document.querySelector('#sForm .clr').innerHTML = ic('x', 14);
+  $('sq').addEventListener('keydown', e => { if (e.key === 'Escape') { $('sq').value = ''; ui.fq = ''; agent.clearFind(); $('sq').blur(); } });
   $('bvr').querySelector('.ic').innerHTML = ic('glasses', 15);
   $('bar').querySelector('.ic').innerHTML = ic('scan-eye', 15);
   document.addEventListener('click', onClick);
@@ -28,6 +36,7 @@ export function initWeb(sceneApi) {
     if (e.key === 'Escape' && (ui.menu || ui.exp)) { ui.menu = ui.exp = false; renderTools(); }
     if (e.key === 'Escape' && ui.edit) { closeEdit(); }
     if (e.target.closest?.('input, textarea')) return;
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (phone.matches || narrow.matches) { document.body.dataset.sheet = 'lib'; renderPanes(); } $('sq').focus(); return; }
     // 연구자용 단축키: Delete = 고른 원자 지우기(공공), Ctrl/Cmd+Z = 편집 되돌리기
     const p = scene3d.picked?.() || [], d = cur();
     if ((e.key === 'Delete' || e.key === 'Backspace') && p.length === 1 && agent.editable(d) && A.online) { e.preventDefault(); doEdit({ op: 'vac', site: p[0].j }); }
@@ -103,7 +112,7 @@ function renderLib() {
   const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 누르면 목록에서 지웁니다' : '목록에서 지우기'}</button>`;
   const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i && !ui.lesson ? rmRow(d) : '')).join('');
   $('libHead').innerHTML = `<h2>${S.mode === 'class' ? '수업' : '구조'}</h2>` + (S.mode === 'research' ? `<button class="btn sm" data-act="upload" title="CIF · POSCAR · XYZ (3D 화면에 끌어다 놓아도 됨)">${ic('file-up', 14)}파일 열기</button>` : '');
-  let h = '';
+  let h = findGroup();
   if (S.mode === 'class') {
     h += group('시나리오', LESSONS.map((L, j) => {
       const on = ui.lesson === L.id;
@@ -118,6 +127,34 @@ function renderLib() {
     h += group('결정', bulk);
   }
   $('pg-lib').innerHTML = h;
+}
+
+// 찾기 결과: 기본 결정에서 맞는 것(바로) + Materials Project 후보(E_hull 순: 안정한 상이 위)
+function findGroup() {
+  const q = ui.fq; if (!q) return '';
+  const low = q.toLowerCase().replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
+  const local = DATA.map((d, i) => [d, i]).filter(([d]) => d.preset && kindOf(d) !== 'moire' &&
+    [d.key, d.name, d.formula, d.mp].some(t => String(t || '').toLowerCase().replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]).includes(low)));
+  const Fd = A.find?.q === q ? A.find : null, R = Fd?.res;
+  let rows = local.map(([d, i]) => item(d, i)).join('');
+  const shown = new Set(local.map(([d]) => d.mp));
+  if (R) rows += R.candidates.filter(c => !shown.has(c.mp_id)).map(c => {
+    const j = DATA.findIndex(d => d.mp === c.mp_id), on = j >= 0 && S.i === j, busy = A.opening === c.mp_id;
+    const eh = c.e_hull == null ? '' : Math.round(c.e_hull * 1000) === 0 ? '<span class="st">안정</span>' : `+${Math.round(c.e_hull * 1000)} meV`;
+    const gap = c.band_gap == null ? '' : c.band_gap < 0.01 ? '금속' : `갭 ${fmt(c.band_gap, 2)} eV`;
+    const meta = [eh, gap].filter(Boolean).join(' · ');   // 결정계는 오른쪽 공간군이 말해 준다
+    return `<button class="li fr ${on ? 'on' : ''} ${busy ? 'busy' : ''}" data-act="open:${esc(c.mp_id)}" title="${esc(c.mp_id)} · ${esc(c.system || '')} · 원자 ${c.nsites}개${c.theoretical ? ' · 실험 보고 없음(계산 구조)' : ''}"><b>${F(formulaHTML(c.formula))}</b><span class="nm">${meta}</span><span class="r">${busy ? ic('loader-circle', 13, 'spin') : SG(c.spacegroup)}</span></button>`;
+  }).join('');
+  let foot = '';
+  if (Fd?.busy) foot = `<div class="find-wait">${ic('loader-circle', 13, 'spin')}Materials Project에서 찾는 중…</div>`;
+  else if (Fd?.err) foot = `<p class="find-note ${local.length ? '' : 'err'}">${esc(Fd.err)}</p>`;
+  else if (R) foot = `<p class="find-note">${R.total > R.candidates.length ? `${R.total}개 중 안정한 순서로 ${R.candidates.length}개. ` : ''}<i class="f">E</i><sub>hull</sub>: 가장 안정한 상보다 높은 에너지 (DFT). 누르면 3D로 열립니다.</p>`;
+  else if (A.online === false) foot = `<p class="find-note">서버가 꺼져 있어 기본 결정에서만 찾습니다.</p>`;
+  else if (q.length < 2) foot = '';
+  else foot = `<p class="find-note">Enter를 누르면 Materials Project에서 찾습니다.</p>`;
+  if (!rows && !foot) foot = `<p class="find-note">기본 결정에 없습니다. Enter를 누르면 Materials Project에서 찾습니다.</p>`;
+  const tag = R ? ({ formula: '화학식', chemsys: '원소계', mp: 'mp-id' }[R.query.kind] || '') + (R.query.via ? ` · ${esc(R.query.via)} → ${esc(R.query.value)}` : '') : '';
+  return `<div class="grp find"><div class="sec"><span>찾기 <b>${esc(q)}</b></span><span>${tag}</span></div>${rows}${foot}</div>`;
 }
 
 // ---------- 속성 ----------
@@ -447,6 +484,8 @@ function onClick(e) {
     case 'menu': ui.menu = !ui.menu; ui.exp = false; renderTools(); break;
     case 'exp': ui.exp = !ui.exp; ui.menu = false; renderTools(); break;
     case 'save': { ui.exp = false; renderTools(); const n = lib.download(cur(), b); toast(`${n} 내려받음`, true); break; }
+    case 'open': agent.openMP(b); break;
+    case 'sclear': $('sq').value = ''; ui.fq = ''; agent.clearFind(); $('sq').focus(); break;
     case 'rm': if (ui.rm === b) { ui.rm = null; lib.remove(DATA.find(d => d.mp === b)); } else { ui.rm = b; renderLib(); } break;
     case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(b); break;
     case 'twist': setTwist(+b); break;

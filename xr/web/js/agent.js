@@ -129,6 +129,40 @@ async function runEdit(base, ops, id, prev) {
     A.editErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없어 편집하지 못했습니다.' : e.message;
   } finally { A.editing = false; emit('pick'); }
 }
+// ---------- 물질 찾기 (AI 없이): /api/search → /api/structure ----------
+// A.find = { q, busy, res, err } (왼쪽 목록이 그린다). 같은 검색어는 다시 묻지 않는다.
+let findSeq = 0;
+export async function findMP(q) {
+  q = (q || '').trim();
+  if (!q) { A.find = null; return emit('data'); }
+  if (A.find?.q === q && (A.find.busy || A.find.res)) return;
+  const seq = ++findSeq;
+  A.find = { q, busy: true, res: null, err: '' }; emit('data');
+  try {
+    const r = await api('/api/search?q=' + encodeURIComponent(q));
+    if (seq !== findSeq) return;
+    A.find = { q, busy: false, res: r, err: '' };
+  } catch (e) {
+    if (seq !== findSeq) return;
+    A.find = { q, busy: false, res: null, err: /fetch|NetworkError/i.test(e.message) ? '서버에 연결되지 않아 기본 결정에서만 찾았습니다.' : e.message };
+  }
+  emit('data');
+}
+export function clearFind() { findSeq++; A.find = null; emit('data'); }
+export async function openMP(id) {
+  const have = DATA.findIndex(d => d.mp === id);
+  if (have >= 0) return select(have);
+  if (A.opening) return;
+  A.opening = id; emit('data');
+  try {
+    const p = await api('/api/structure/' + encodeURIComponent(id));
+    p.found = true;                                     // 검색으로 연 것 (목록 '작업'에 들어감)
+    addStructures([p]); selectId(p.mp);
+  } catch (e) {
+    A.err = `${id}를 열지 못했습니다: ${e.message}`; emit('agent');
+  } finally { A.opening = ''; emit('data'); }
+}
+
 export let persist = () => { };
 export const setPersist = f => { persist = f; };
 

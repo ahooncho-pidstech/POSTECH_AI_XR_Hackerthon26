@@ -79,6 +79,26 @@ sub { font-size: .7em; line-height: 0; vertical-align: -.28em; }
 .phead { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); flex: none; }
 .phead h2 { font-size: 12.5px; font-weight: 700; }
 .grp { padding-bottom: 6px; }
+/* 물질 찾기 */
+.sbox { position: relative; flex: none; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.sbox .ic { position: absolute; left: 19px; top: 50%; transform: translateY(-50%); color: var(--t3); display: inline-flex; pointer-events: none; }
+.sbox input { width: 100%; height: 30px; padding: 0 30px 0 29px; border: 1px solid var(--line2); border-radius: 6px; background: var(--s1, #fff); font: inherit; font-size: 12.5px; color: var(--t1); }
+.sbox input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(21,24,29,.08); }
+.sbox input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.sbox .clr { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 4px; display: none; align-items: center; justify-content: center; color: var(--t3); }
+.sbox .clr:hover { background: var(--s2); color: var(--t1); }
+.sbox input:not(:placeholder-shown) ~ .clr { display: inline-flex; }
+.sbox kbd { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font: 11px/1 inherit; color: var(--t3); border: 1px solid var(--line2); border-radius: 4px; padding: 2px 5px; pointer-events: none; }
+.sbox input:focus ~ kbd, .sbox input:not(:placeholder-shown) ~ kbd { display: none; }
+.grp.find .sec b { color: var(--t1); font-weight: 600; }
+.li.fr .nm { color: var(--t2); }
+.li.fr .st { color: #2b8a3e; }
+.li.fr .meta { color: var(--t3); }
+.li.fr.busy { opacity: .6; }
+.find-note { padding: 6px 14px 10px; color: var(--t3); font-size: 11.5px; line-height: 1.5; }
+.find-note.err { color: var(--bad); }
+.find-wait { display: flex; align-items: center; gap: 6px; padding: 6px 14px; color: var(--t3); font-size: 12px; }
+@media (pointer: coarse) { .sbox kbd { display: none; } .sbox input { height: 36px; font-size: 15px; } }
 .sec { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 4px; color: var(--t3); font-size: 11.5px; font-weight: 600; list-style: none; }
 .sec span { font-weight: 400; }
 summary.sec { cursor: pointer; } summary.sec::-webkit-details-marker { display: none; }

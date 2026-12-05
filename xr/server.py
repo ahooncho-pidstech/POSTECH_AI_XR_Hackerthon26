@@ -612,7 +612,111 @@ def structure(mp_id: str):
     raw, digest = mp().get(mp_id)
     if not raw:
         raise HTTPException(404, digest.get("error"))
-    return crystal.from_raw(raw, digest["material_id"])
+    p = crystal.from_raw(raw, digest["material_id"])
+    try:                                   # 검색으로 연 결정도 XRD 판이 바로 보이게
+        from pymatgen.core import Structure
+        p["extra"]["xrd"] = builder.xrd_pattern(Structure.from_dict(raw["structure"]))
+    except Exception as e:
+        print(f"[xrd] {mp_id} 실패: {e}")
+    return p
+
+
+# ---------------------------------------------------------------- 물질 검색 (AI 없이)
+# 화학식(GaN, tio2), 원소계(Ga-N), mp-id(mp-804), 자주 쓰는 한국어 이름(질화갈륨) → MP 후보
+KO_NAMES = {
+    "실리콘": "Si", "규소": "Si", "게르마늄": "Ge", "갈륨비소": "GaAs", "비화갈륨": "GaAs", "질화갈륨": "GaN", "인화인듐": "InP",
+    "산화아연": "ZnO", "황화아연": "ZnS", "섬아연석": "ZnS", "이산화티타늄": "TiO2", "산화티타늄": "TiO2", "루타일": "TiO2", "아나타제": "TiO2",
+    "석영": "SiO2", "이산화규소": "SiO2", "알루미나": "Al2O3", "산화알루미늄": "Al2O3", "사파이어": "Al2O3", "다이아몬드": "C", "흑연": "C",
+    "그래파이트": "C", "그래핀": "C", "구리": "Cu", "철": "Fe", "금": "Au", "은": "Ag", "알루미늄": "Al", "니켈": "Ni", "티타늄": "Ti",
+    "마그네슘": "Mg", "텅스텐": "W", "백금": "Pt", "팔라듐": "Pd", "코발트": "Co", "아연": "Zn", "주석": "Sn", "납": "Pb", "리튬": "Li",
+    "염화나트륨": "NaCl", "소금": "NaCl", "암염": "NaCl", "염화세슘": "CsCl", "형석": "CaF2", "플루오린화칼슘": "CaF2", "방해석": "CaCO3",
+    "탄산칼슘": "CaCO3", "페로브스카이트": "CaTiO3", "티탄산바륨": "BaTiO3", "티탄산스트론튬": "SrTiO3", "산화하프늄": "HfO2",
+    "산화지르코늄": "ZrO2", "지르코니아": "ZrO2", "산화세륨": "CeO2", "질화규소": "Si3N4", "탄화규소": "SiC", "질화붕소": "BN",
+    "이황화몰리브덴": "MoS2", "산화철": "Fe2O3", "적철석": "Fe2O3", "자철석": "Fe3O4", "산화마그네슘": "MgO", "산화구리": "Cu2O",
+    "산화니켈": "NiO", "리튬코발트산화물": "LiCoO2", "코발트산리튬": "LiCoO2", "인산철리튬": "LiFePO4", "질화티타늄": "TiN",
+}
+# 다형체 이름은 그 상을 맨 위에 (나머지 같은 화학식 후보는 그 아래)
+KO_PIN = {"루타일": "mp-2657", "아나타제": "mp-390", "다이아몬드": "mp-66", "흑연": "mp-48", "그래파이트": "mp-48",
+          "섬아연석": "mp-10695", "석영": "mp-7000", "형석": "mp-2741", "방해석": "mp-3953", "암염": "mp-22862",
+          "소금": "mp-22862", "염화나트륨": "mp-22862", "질화붕소": "mp-984"}
+_search_cache = {}
+
+
+def _smart_formula(t):
+    """대소문자 없이 쓴 화학식(gan, sio2, nacl)을 원소 기호로: 두 글자 원소를 먼저 맞춘다 (co → Co)."""
+    from pymatgen.core import Element
+    ok = lambda e: Element.is_valid_symbol(e) and e not in ("D", "T")
+    if any(c.isupper() for c in t):
+        return t
+    out, i = "", 0
+    while i < len(t):
+        if t[i].isdigit() or t[i] in "().":
+            out += t[i]; i += 1; continue
+        two = t[i:i + 2].capitalize()
+        if len(two) == 2 and two[1].isalpha() and ok(two):
+            out += two; i += 2
+        elif ok(t[i].upper()):
+            out += t[i].upper(); i += 1
+        else:
+            return None
+    return out
+
+
+def parse_query(q):
+    q = (q or "").strip()
+    if not q:
+        return None
+    if re.fullmatch(r"(?i)mp-\d+", q):
+        return dict(kind="mp", value=q.lower())
+    if q in KO_NAMES:
+        return dict(kind="formula", value=KO_NAMES[q], via=q)
+    t = q.replace(" ", "")
+    if "-" in t:
+        els = [_smart_formula(e) for e in t.split("-")]
+        if all(els) and all(re.fullmatch(r"[A-Z][a-z]?", e) for e in els):
+            return dict(kind="chemsys", value="-".join(sorted(set(els))))
+        return None
+    t = t.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    f = _smart_formula(t)
+    if f and re.fullmatch(r"([A-Z][a-z]?\d*(\.\d+)?|\(|\)\d*)+", f):
+        try:
+            from pymatgen.core import Composition
+            Composition(f)
+            return dict(kind="formula", value=f)
+        except Exception:
+            return None
+    return None
+
+
+@app.get("/api/search")
+def search(q: str = Query("", max_length=60)):
+    """MP 물질 검색 (AI 없이). 후보는 E_hull(안정한 것) 순, 최대 12개."""
+    pq = parse_query(q)
+    if not pq:
+        raise HTTPException(400, "화학식(GaN, TiO2), 원소계(Ga-N), mp-id(mp-804), 또는 자주 쓰는 물질 이름(질화갈륨)으로 찾아 주세요.")
+    key = (pq["kind"], pq["value"], pq.get("via"))
+    if key not in _search_cache:
+        try:
+            if pq["kind"] == "mp":
+                docs = mp().mpr.materials.summary.search(material_ids=[pq["value"]], fields=front.SEARCH_FIELDS)
+            else:
+                docs = mp().mpr.materials.summary.search(**{pq["kind"]: pq["value"]}, fields=front.SEARCH_FIELDS)
+        except Exception as e:
+            print(f"[search] {q!r} 실패: {type(e).__name__}: {e}")
+            raise HTTPException(502, "Materials Project에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.")
+        pin = KO_PIN.get(pq.get("via"))
+        docs = sorted(docs, key=lambda d: (str(d.material_id) != pin,
+                                           d.energy_above_hull if d.energy_above_hull is not None else 9e9))
+        rows = []
+        for d in docs[:12]:
+            sym = d.symmetry
+            rows.append(dict(mp_id=str(d.material_id), formula=d.formula_pretty,
+                             spacegroup=sym.symbol if sym else None, sg_number=sym.number if sym else None,
+                             system=crystal.crystal_system_ko(sym.number) if sym else None,
+                             e_hull=d.energy_above_hull, stable=d.is_stable, theoretical=d.theoretical,
+                             nsites=d.nsites, band_gap=d.band_gap, named=str(d.material_id) == pin))
+        _search_cache[key] = dict(query=pq, total=len(docs), candidates=rows)
+    return _search_cache[key]
 
 
 @app.get("/api/measure/{mp_id}")
