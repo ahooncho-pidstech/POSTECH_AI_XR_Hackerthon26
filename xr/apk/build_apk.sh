@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crystal XR → Meta Quest 앱(APK). Meta가 지금 안내하는 방식(Bubblewrap, 몰입형 PWA)으로 만든다. Mac/Linux.
 #
-#   xr/apk/build_apk.sh <도메인> [APP_TOKEN] [버전번호]
+#   xr/apk/build_apk.sh <도메인> [APP_TOKEN] [버전번호]   (APP_TOKEN을 빼면 .env에서 읽는다. 버전만 줄 때는 토큰 자리에 "")
 #   예) xr/apk/build_apk.sh rundown-step-subsystem.ngrok-free.dev "$APP_TOKEN" 1
 #
 # 처음 한 번:
@@ -22,6 +22,12 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 domain="${1:?도메인을 주세요 (예: name.ngrok-free.dev)}"
 token="${2:-}"
+# 토큰을 안 주면 저장소의 .env에서 APP_TOKEN을 읽는다 (긴 토큰을 명령줄에 붙여 넣지 않아도 되게)
+envf="$here/../../.env"
+if [ -z "$token" ] && [ -f "$envf" ]; then
+  token="$(grep -E '^[[:space:]]*APP_TOKEN[[:space:]]*=' "$envf" | tail -1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//; s/^["'\'']//; s/["'\'']$//')"
+  [ -n "$token" ] && echo ".env의 APP_TOKEN을 씁니다 (${#token}자)."
+fi
 version="${3:-1}"
 package="${PACKAGE:-com.crystalxr.amse208}"
 pass="${KEYSTORE_PASSWORD:-crystalxr-key}"     # 팀 안에서만 쓰는 시연용 키. 바꾸려면 KEYSTORE_PASSWORD=...
