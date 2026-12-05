@@ -123,7 +123,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `spacegroup`, `sg_number`, `system` | | 공간군·결정계 |
 | `props` | `{"band_gap": 0.6, ...}` | MP 물성 (MP 구조만) |
 | **`highlight`** | `[22]` | 강조할 원자 인덱스 (`species`/`frac` 기준): 치환 도펀트, 흡착 분자 |
-| **`extra.xrd`** | `{"wavelength":"CuKa","peaks":[{"two_theta":28.47,"intensity":100,"d":3.1356,"hkl":[1,1,1],"multiplicity":8}, ...]}` | bulk·upload 구조의 분말 XRD 상위 12개 피크 (2θ 10–90°, 2θ 순) |
+| **`extra.xrd`** | `{"wavelength":"CuKa1","peaks":[{"two_theta":28.37,"intensity":100,"d":3.1356,"hkl":[1,1,1],"multiplicity":8}, ...]}` | bulk·upload 구조의 분말 XRD 상위 12개 피크 (2θ 10–90°, 2θ 순) |
 | **`extra.vacancies`** | `[{"element":"Si","frac":[0.375,0.375,0.375]}]` | 공공 자리 (원자는 없고 위치만) |
 | **`extra.changes`** | `[{"kind":"치환","element":"Si","new":"P"}, {"kind":"공공","element":"Si"}]` | 결함 목록 |
 | **`extra.edit`** | `{"root":"mp-149","ops":[{"op":"supercell","scale":[2,2,2]},{"op":"sub","site":3,"to":"P","root":true}],"scale":[2,2,2]}` | 직접 편집으로 만든 구조: 뿌리 구조 id와 편집 목록 (`/api/edit`) |

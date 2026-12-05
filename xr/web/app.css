@@ -111,8 +111,6 @@ summary.sec::after { content: '＋'; font-weight: 400; } details[open] > summary
 .li .nm { color: var(--t3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .li .r { color: var(--t3); font-size: 12px; white-space: nowrap; }
 .li small { grid-column: 1 / -1; color: var(--t2); font-size: 12px; line-height: 1.45; padding: 1px 0 3px; }
-.li.lesson { grid-template-columns: minmax(0, 1fr); }
-.li.lesson b { white-space: normal; font-weight: 500; }
 .li.on b { font-weight: 600; }
 .li .n { display: inline-block; width: 16px; color: var(--t3); font-weight: 400; }
 .ask-link { display: flex; gap: 6px; align-items: center; width: 100%; padding: 0 14px 8px 32px; color: var(--t2); font-size: 12px; background: var(--s3); border-left: 2px solid var(--ink); }
@@ -195,7 +193,7 @@ summary.sec::after { content: '＋'; font-weight: 400; } details[open] > summary
 .ask-link.rm.sure { color: #c92a2a; font-weight: 600; }
 .mi .box { width: 15px; height: 15px; border: 1px solid var(--line2); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; }
 .mi[aria-checked=true] .box { background: var(--ink); border-color: var(--ink); color: #fff; }
-#legend { position: absolute; right: 14px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; max-width: 60%; pointer-events: none; font-size: 12px; color: var(--t2); }
+#legend { position: absolute; left: 14px; top: 10px; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; max-width: 60%; pointer-events: none; font-size: 12px; color: var(--t2); }
 #legend span { display: inline-flex; align-items: center; gap: 5px; }
 #legend i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
 #status { flex: none; display: flex; gap: 14px; align-items: center; height: 26px; padding: 0 16px; border-top: 1px solid var(--line); color: var(--t2); font-size: 12px; white-space: nowrap; overflow: hidden; }
@@ -241,7 +239,7 @@ body.dragging[data-mode=research] #dropHint { display: flex; }
 .dh h3 { font-size: 12.5px; font-weight: 700; }
 .dh .sub { color: var(--t3); font-size: 12px; margin-left: -10px; }
 #drawer .close { position: absolute; right: 8px; top: 9px; }
-.hklf { display: inline-flex; align-items: baseline; gap: 1px; color: var(--t3); }
+.hklf { display: inline-flex; align-items: baseline; gap: 0; color: var(--t3); }
 .hklf input { width: 58px; height: 26px; border: 1px solid var(--line2); border-radius: 5px; text-align: center; color: var(--t1); background: #fff; outline: none; font-size: 15px; }
 .hklf input:focus { border-color: var(--t2); } .hklf input.bad { border-color: var(--bad); }
 .readout { display: flex; gap: 16px; font-size: 12.5px; color: var(--t2); flex-wrap: wrap; align-items: baseline; }
@@ -352,3 +350,22 @@ svg.mo .lv:hover line { stroke-width: 3.5; }
   #sidecap .dim { display: none; }
 }
 #sidecap .nb { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10.5px; font-weight: 700; margin-right: 6px; vertical-align: 1px; }
+
+/* ---------- 도구 막대: VR과 같은 묶음 | 대칭 | 면, 측정 | 더 보기 ---------- */
+.vsep { width: 1px; height: 16px; background: var(--line2); margin: 0 2px; flex: none; }
+.tb.pl { box-shadow: 0 0 0 2px var(--acc); }   /* AI가 방금 바꾼 도구 */
+.phead[hidden], #status[hidden] { display: none; }
+/* AI 답 아래: 화면에서 바뀐 것 */
+.rcpt { list-style: none; margin: 8px 0 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--s1, #fafbfc); display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--t2); }
+.rcpt li { display: flex; align-items: center; gap: 6px; }
+.rcpt .i { color: var(--ok); flex: none; }
+/* 3D 화면 오른쪽 아래 안내 한 줄 (상태줄 대신) */
+#vhint { position: absolute; right: 14px; bottom: 10px; font-size: 12px; color: var(--t3); pointer-events: none; }
+#vhint[hidden] { display: none; }
+/* 서랍의 면 지수: 글처럼 보이고, 눌러야 입력칸 */
+.hklf input { width: 40px; padding: 0; border-color: transparent; background: transparent; font-weight: 600; }
+.hklf:hover input { border-color: var(--line2); }
+.hklf input:focus { background: #fff; }
+.readout { font-size: 13px; }
+#xrd .ghost:hover line { stroke: var(--acc); }
+#legend .lp { color: var(--acc); font-weight: 600; } #legend .lp i { background: var(--acc); box-shadow: none; }

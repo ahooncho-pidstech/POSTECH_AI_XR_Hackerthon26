@@ -3,8 +3,8 @@
 import ICONS from '../vendor/icons.js';
 import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
-import { LESSONS, EXAMPLES, WELCOME } from './content.js';
-import { hklText, moirePeriod, isHex, fmt } from './science.js';
+import { EXAMPLES, WELCOME } from './content.js';
+import { hklText, moirePeriod, isHex, fmt, ghostReflections } from './science.js';
 import * as agent from './agent.js';
 import { suggest, isElement, normSym } from './elements.js';
 import * as lib from './library.js';
@@ -23,7 +23,7 @@ const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
 const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/[-−](\d)/g, '<span class="ob">$1</span>')}</span>`;
-let scene3d, ui = { right: 'ai', lesson: null, menu: false, exp: false, edit: null, rm: null, fq: '' };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
+let scene3d, ui = { right: 'ai', menu: false, more: false, exp: false, edit: null, rm: null, fq: '' };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
 export function initWeb(sceneApi) {
@@ -41,7 +41,7 @@ export function initWeb(sceneApi) {
   $('bar').querySelector('.ic').innerHTML = ic('scan-eye', 15);
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && (ui.menu || ui.exp)) { ui.menu = ui.exp = false; renderTools(); }
+    if (e.key === 'Escape' && (ui.menu || ui.more || ui.exp)) { ui.menu = ui.more = ui.exp = false; renderTools(); }
     if (e.key === 'Escape' && ui.edit) { closeEdit(); }
     if (e.target.closest?.('input, textarea')) return;
     if (e.key === '/' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (phone.matches || narrow.matches) { document.body.dataset.sheet = 'lib'; renderPanes(); } $('sq').focus(); return; }
@@ -97,7 +97,7 @@ function renderPanes() {
   if (!pages.some(p => p[0] === sheet)) sheet = document.body.dataset.sheet = 'ai';
   $('sheetTabs').innerHTML = pages.map(([k, t]) => `<button class="${sheet === k ? 'on' : ''}" data-act="sheet:${k}">${t}</button>`).join('');
   const pane = narrow.matches ? (sheet === 'lib' ? 'ai' : sheet) : ui.right;
-  const tools = pane === 'ai' ? `<span class="spacer"></span><button class="ib sm ${A.tts ? 'on' : ''}" data-act="tts" title="답변 소리로 읽기" aria-pressed="${A.tts}">${ic(A.tts ? 'volume-2' : 'volume-x', 15)}</button><button class="ib sm" data-act="reset-chat" title="새 대화">${ic('rotate-ccw', 15)}</button>` : '';
+  const tools = pane === 'ai' ? `<span class="spacer"></span><button class="ib sm" data-act="reset-chat" title="새 대화" aria-label="새 대화">${ic('rotate-ccw', 15)}</button>` : '';
   $('rightTabs').innerHTML = [['ai', 'AI'], ['info', '속성']].map(([k, t]) => `<button class="${ui.right === k ? 'on' : ''}" data-act="right:${k}">${t}</button>`).join('') + tools;
   $('pane-ai').hidden = pane !== 'ai'; $('pane-info').hidden = pane !== 'info'; $('pane-xrd').hidden = pane !== 'xrd';
   const dr = $('drawer');
@@ -108,9 +108,9 @@ function renderPanes() {
 // ---------- 왼쪽: 구조 목록 ----------
 // 한 줄 = 화학식 · 이름(회색) · 공간군. 고른 줄만 설명이 펼쳐진다.
 const item = (d, i) => {
-  const L = label(d), k = kindOf(d), on = S.i === i && !ui.lesson;
+  const L = label(d), k = kindOf(d), on = S.i === i;
   const r = k === 'moire' ? `<span class="f">θ</span> ${d.extra.moire.angle}°` : k === 'molecule' ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '') : SG(d.spacegroup);
-  const name = k === 'bulk' ? esc(L.sub) : k === 'moire' ? '' : '';
+  const name = k === 'bulk' ? esc(L.sub.split(' · ')[0]) : '';
   const cmp = !on && k !== 'moire' && cur() && kindOf(cur()) !== 'moire' && !S.proc
     ? `<button class="cmpb ${S.cmp === d.mp ? 'on' : ''}" data-act="cmp:${esc(d.mp)}" title="${S.cmp === d.mp ? '비교 끄기' : '지금 구조 오른쪽에 나란히 띄워 비교'}">${S.cmp === d.mp ? '비교 중' : '비교'}</button>` : '';
   return `<div class="lr">${cmp}<button class="li ${on ? 'on' : ''}" data-act="sel:${i}"><b>${F(L.fHTML)}</b><span class="nm">${name}</span><span class="r">${r}</span>${on && k !== 'bulk' ? `<small>${L.subHTML}</small>` : ''}</button></div>`;
@@ -122,15 +122,11 @@ function renderLib() {
   const demos = idx.filter(([d]) => d.preset && !['bulk', 'moire'].includes(kindOf(d))).map(([d, i]) => item(d, i)).join('');
   const moire = idx.filter(([d]) => kindOf(d) === 'moire').map(([d, i]) => item(d, i)).join('');
   const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 누르면 목록에서 지웁니다' : '목록에서 지우기'}</button>`;
-  const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i && !ui.lesson ? rmRow(d) : '')).join('');
-  $('libHead').innerHTML = `<h2>${S.mode === 'class' ? '수업' : '구조'}</h2>` + (S.mode === 'research' ? `<button class="btn sm" data-act="upload" title="CIF · POSCAR · XYZ (3D 화면에 끌어다 놓아도 됨)">${ic('file-up', 14)}파일 열기</button>` : '');
+  const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i ? rmRow(d) : '')).join('');
+  $('libHead').hidden = S.mode !== 'research';
+  $('libHead').innerHTML = S.mode === 'research' ? `<h2>구조</h2><button class="btn sm" data-act="upload" title="CIF, POSCAR, XYZ 파일. 3D 화면에 끌어다 놓아도 됩니다">${ic('file-up', 14)}파일 열기</button>` : '';
   let h = findGroup();
   if (S.mode === 'class') {
-    h += group('시나리오', LESSONS.map((L, j) => {
-      const on = ui.lesson === L.id;
-      return `<button class="li lesson ${on ? 'on' : ''}" data-act="lesson:${L.id}"><b><span class="n">${j + 1}</span>${esc(L.title)}</b>${on ? `<small>${esc(L.line)}</small>` : ''}</button>`
-        + (on ? `<button class="ask-link" data-act="lesson-ask:${L.id}">${ic('message-square', 13)}${esc(L.ask)}</button>` : '');
-    }).join(''));
     h += group('작업', mine, mine ? '<span>이 기기에 저장</span>' : '');
     h += group('결정', bulk) + group('2차원', moire);
   } else {
@@ -258,7 +254,7 @@ function renderTitle() {
     $('title').innerHTML = `<h1><span class="ko">${esc(t)}</span></h1><span class="meta">${esc(pv?.sub || '')}</span><button class="btn sm ghost" data-act="proc-close">${ic('x', 13)}구조로 돌아가기</button>`;
     document.title = `${t} — Crystal XR`; return;
   }
-  const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join(' · ') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' || k === 'upload' ? `<span class="f"><i>a</i></span> = ${d.abc[0].toFixed(3)} Å${d.system && d.system !== '입방정' ? `, <span class="f"><i>c</i></span> = ${d.abc[2].toFixed(3)} Å` : ''}` : L.subHTML;
+  const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join(' · ') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' ? esc(L.sub.split(' · ')[0]) : L.subHTML;
   $('title').innerHTML = `<h1>${F(L.fHTML)}</h1>${k === 'molecule' ? '' : SG(d.spacegroup)}<span class="meta">${meta}</span>`;
   document.title = `${L.f} — Crystal XR`;
 }
@@ -273,17 +269,24 @@ function renderTools() {
       + `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
     return;
   }
+  // 도구 순서와 이름은 VR 도구 막대와 같다: 표시 | 대칭 | 면, 측정 | 더 보기. AI가 바꾼 버튼은 테두리로 잠깐 알려 준다
+  const pl = new Set(A.changed?.keys || []), P = (...ks) => ks.some(x => pl.has(x)) ? ' pl' : '';
+  const sep = '<i class="vsep"></i>';
   if (k !== 'moire') {
-    h += `<div class="menu-wrap"><button class="tb ${ui.menu ? 'on' : ''}" data-act="menu" aria-haspopup="true" aria-expanded="${ui.menu}">${ic('sliders-horizontal', 15)}<span>표시</span>${ic('chevron-down', 13)}</button>`;
-    if (ui.menu) h += `<div class="menu" role="menu">${(k === 'molecule' ? '' : chk('cell', '단위격자', k === 'slab'))}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '배위 다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
-      + (sym ? `<hr>${chk('axes', '회전축')}${chk('mirrors', '거울면')}` : '')
-      + (hasOrb(d) ? `<hr><div class="mrow"><span>오비탈</span><span class="seg">${ORB_MODES(d).map(([m, t]) => `<button class="${S.orb === m ? 'on' : ''}" data-act="orb:${m}">${t}</button>`).join('')}</span></div>` : '')
-      + (canRecip(d) ? `<hr>${chk('recip', '역격자 (k 공간) 나란히')}` : '')
-      + `<hr>${chk('spin', '자동 회전')}</div>`;
+    h += `<div class="menu-wrap"><button class="tb${ui.menu ? ' on' : ''}${P('cell', 'bonds', 'poly')}" data-act="menu" aria-haspopup="true" aria-expanded="${ui.menu}">${ic('box', 15)}<span>표시</span>${ic('chevron-down', 13)}</button>`;
+    if (ui.menu) h += `<div class="menu" role="menu">${(k === 'molecule' ? '' : chk('cell', '단위 셀', k === 'slab'))}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}</div>`;
     h += `</div>`;
-    if (hasPlanes(d)) h += tg('t:plane', 'layers', 'Miller 면', S.plane);
-    if (hasMeas(d)) h += tg('t:xrd', 'chart-column', isMP(d) ? '측정' : 'XRD', S.xrd);
-    if (hasOrb(d) && !ui.menu) h += tg(`orb:${S.orb === 'off' ? (d.huckel ? 'mo' : 'hybrid') : 'off'}`, 'atom', '오비탈', S.orb !== 'off');
+    if (sym) h += sep + `<button class="tb${S.axes || S.mirrors ? ' on' : ''}${P('sym')}" data-act="sym" aria-pressed="${!!(S.axes || S.mirrors)}">${ic('sparkles', 15)}<span>대칭</span></button>`;
+    if (hasPlanes(d) || hasMeas(d)) h += sep;
+    if (hasPlanes(d)) h += tg('t:plane', 'layers', '면', S.plane).replace('class="tb ', `class="tb${P('plane')} `);
+    if (hasMeas(d)) h += tg('t:xrd', 'chart-column', '측정', S.xrd).replace('class="tb ', `class="tb${P('meas')} `);
+    h += sep + `<div class="menu-wrap"><button class="tb${ui.more ? ' on' : ''}${P('orb', 'recip')}" data-act="more" aria-haspopup="true" aria-expanded="${ui.more}">${ic('ellipsis', 15)}<span>더 보기</span></button>`;
+    if (ui.more) h += `<div class="menu" role="menu">`
+      + (hasOrb(d) ? `<div class="mrow"><span>오비탈</span><span class="seg">${ORB_MODES(d).map(([m, t]) => `<button class="${S.orb === m ? 'on' : ''}" data-act="orb:${m}">${t}</button>`).join('')}</span></div><hr>` : '')
+      + (canRecip(d) ? chk('recip', '역격자') : '')
+      + chk('spin', '자동 회전')
+      + `<button class="mi" role="menuitemcheckbox" aria-checked="${!!A.tts}" data-act="tts"><span class="box">${A.tts ? ic('check', 13) : ''}</span>답 소리로 읽기</button></div>`;
+    h += `</div>` + sep;
   } else h += tg('t:spin', 'rotate-3d', '자동 회전', S.spin);
   if (lib.exportable(d)) {
     const ed = agent.edited(d) || d.extra?.changes?.length;
@@ -305,7 +308,8 @@ function renderLegend() {
   const els = kindOf(d) === 'moire' ? [] : [...new Set(d.species)].map(e => `<span><i style="background:${d.colors?.[e] || '#ccc'}"></i>${esc(e)}</span>`);
   if (S.proc) { const pv = sc3.procState().view; $('legend').innerHTML = (pv?.legend || []).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); $('sidecap').hidden = true; return; }
   const orb = S.orb !== 'off' && hasOrb(d) ? orbLegend(d, S.orb).map(([c, t]) => `<span class="ob"><i style="background:${c}"></i>${esc(t)}</span>`).join('') : '';
-  $('legend').innerHTML = els.join('') + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') + orb;
+  const pln = S.plane && hasPlanes(d) && kindOf(d) !== 'moire' ? `<span class="lp"><i></i>${HKL(S.hkl, d)} 면</span>` : '';
+  $('legend').innerHTML = pln + els.join('') + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') + orb;
   // 좌우로 나눠 그릴 때: 무엇이 어느 쪽인지
   const mode = sc3.sideMode(d), cap = $('sidecap'), c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
   cap.hidden = !mode;
@@ -317,9 +321,9 @@ function renderLegend() {
 function renderStatus() {
   const p = scene3d.picked?.() || [], d = cur(), at = a => `<b>${esc(a.el)}${a.j + 1}</b>`;
   let h = '';
-  if (S.proc) h = `<span>공정 개념도</span><span class="hint">끌어서 돌려 볼 수 있습니다</span>`;
+  if (S.proc) h = '';
   else if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
-  else if (!p.length) h = `<span>원자 ${d.species.length}개</span><span class="hint">원자를 누르면 좌표·편집, 두 개는 거리, 세 개는 각도</span>`;
+  else if (!p.length) h = '';
   else {
     if (p.length === 1) h = `<span>${at(p[0])}</span><span>${p[0].cart ? `(${p[0].f.map(x => x.toFixed(3)).join(', ')}) Å` : `(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})`}</span>`;
     if (p.length === 2) h = `<span>${at(p[0])}–${at(p[1])}</span><span class="m">${p[0].p.distanceTo(p[1].p).toFixed(3)} Å</span>`;
@@ -338,7 +342,11 @@ function renderStatus() {
     }
   }
   if (r) h += `<span class="r">${r}</span>`;
-  $('status').innerHTML = h;
+  $('status').innerHTML = h; $('status').hidden = !h;
+  // 아무것도 고르지 않았을 때는 상태줄 대신 3D 화면 구석에 한 줄만
+  const vh = $('vhint'), fine = matchMedia('(pointer:fine)').matches;
+  vh.textContent = S.proc ? (fine ? '끌어서 돌려 보기' : '밀어서 돌려 보기') : kindOf(d) === 'moire' || p.length ? '' : fine ? '원자를 클릭해 선택' : '원자를 눌러 선택';
+  vh.hidden = !vh.textContent;
   if (p.length !== 1 && ui.edit) closeEdit(); else renderEdit();
   if (A.editErr) { toast(A.editErr); A.editErr = ''; }
 }
@@ -380,13 +388,14 @@ function doEdit(op) {
 // ---------- 가운데 아래: XRD · Miller 면 · 꼬임각 ----------
 function hklField() {
   const v = S.hkl.map(x => x < 0 ? '−' + -x : x).join(' ');
-  return `<label class="hklf" title="Miller 지수를 입력하세요 (예: 1 1 0, 2-20)"><span class="f">(</span><input id="hkl" class="f" value="${v}" inputmode="text" spellcheck="false" aria-label="Miller 지수"><span class="f">)</span></label>`;
+  return `<label class="hklf" title="Miller 지수 (예: 1 1 0, 2-20)"><span class="f">(</span><input id="hkl" class="f" value="${v}" inputmode="text" spellcheck="false" aria-label="Miller 지수"><span class="f">)</span></label>`;
 }
 function readout() {
   const P = planeView(); if (!P) return '';
   const I = P.info;
   if (!I) return `<span class="readout">${esc(P.line)}</span>`;
-  return `<span class="readout"><span><span class="f"><i>d</i></span> = <b>${I.d.toFixed(4)} Å</b></span><span><span class="f">2<i>θ</i></span> = <b>${I.tth ? I.tth.toFixed(2) + '°' : '—'}</b></span><span class="${I.extinct ? 'ext' : 'ok'}">${I.extinct ? '소멸 (|F| ≈ 0)' : `|<span class="f"><i>F</i></span>| = ${I.F.toFixed(1)}`}</span>${isHex(cur()) ? `<span>${HKL(S.hkl, cur())}</span>` : ''}</span>`;
+  // 면 하나 = 2θ와 d 두 값. 구조인자·다중도는 속성 탭에
+  return `<span class="readout">${I.extinct ? '<span class="ext">소멸</span>' : ''}<span><span class="f">2<i>θ</i></span> ${I.tth ? I.tth.toFixed(2) + '°' : '—'}</span><span><span class="f"><i>d</i></span> ${I.d.toFixed(3)} Å</span></span>`;
 }
 const closeBtn = act => `<button class="ib sm close" data-act="${act}" aria-label="닫기" title="닫기">${ic('x', 14)}</button>`;
 function renderDrawer() {
@@ -400,10 +409,10 @@ function renderDrawer() {
     h = `<div class="dh"><h3>꼬임각 <span class="f"><i>θ</i></span></h3><span class="big" id="twv"></span><input type="range" id="twr" min="0" max="30" step="0.05" aria-label="꼬임각"><span class="presets">${[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => `<button data-act="twist:${v}" data-tw="${v}">${t}</button>`).join('')}</span></div>`;
   } else if (hasXRD(d) && S.xrd) {
     show = true;
-    h = `<div class="dh">${isMP(d) ? mtabs() : '<h3>XRD</h3>'}<span class="sub">Cu Kα · λ = 1.5406 Å</span>${hklField()}${readout()}${closeBtn('t:xrd')}</div>${xrdSVG(d)}`;
+    h = `<div class="dh">${isMP(d) ? mtabs() : '<h3>XRD</h3>'}${hklField()}${readout()}${closeBtn('t:xrd')}</div>${xrdSVG(d)}`;
   } else if (hasPlanes(d) && (S.plane || phone.matches)) {
     show = true;
-    h = `<div class="dh"><h3>Miller 면</h3>${hklField()}${readout()}${S.plane ? closeBtn('t:plane') : ''}</div>`;
+    h = `<div class="dh"><h3>면</h3>${hklField()}${readout()}${S.plane ? closeBtn('t:plane') : ''}</div>`;
   }
   dr.hidden = !show; dr.innerHTML = h;
   const svg = dr.querySelector('#xrd');   // 실제 폭으로 다시 그려 글자가 늘어나지 않게
@@ -501,7 +510,8 @@ function xrdSVG(d, W = 900) {
   for (let t = 10; t <= 90; t += step) s += `<text x="${X(t)}" y="${y0 + 17}" fill="${grey}" font-size="11" text-anchor="middle">${t}</text>`;
   s += `<path d="M${x0} ${y1 - 8}V${y0}H${x1}" fill="none" stroke="${ink}"/>`;
   s += `<text x="${x1}" y="${H - 2}" fill="${grey}" font-size="12" text-anchor="end" ${sci}>2<tspan font-style="italic">θ</tspan> (°)</text><text x="${x0 + 6}" y="${y1 - 4}" fill="${grey}" font-size="12" ${sci}><tspan font-style="italic">I</tspan> (상대)</text>`;
-  if (S.plane && cur2?.tth) s += `<line x1="${X(cur2.tth)}" x2="${X(cur2.tth)}" y1="${y1 - 8}" y2="${y0}" stroke="${acc}" stroke-width="1" stroke-dasharray="${cur2.extinct ? '3 3' : '0'}"/>` + (cur2.extinct ? `<text x="${X(cur2.tth) + 5}" y="${y1 + 6}" fill="${acc}" font-size="12" ${sci}>${esc(hklText(S.hkl, d))} 소멸</text>` : '');
+  s += `<text x="${x1}" y="${y1 - 4}" fill="${grey}" font-size="11" text-anchor="end">Cu Kα<tspan font-size="8" dy="2">1</tspan></text>`;
+  if (S.plane && cur2?.tth && cur2.extinct) s += `<line x1="${X(cur2.tth)}" x2="${X(cur2.tth)}" y1="${y1 - 8}" y2="${y0}" stroke="${acc}" stroke-width="1" stroke-dasharray="${cur2.extinct ? '3 3' : '0'}"/>` + (cur2.extinct ? `<text x="${X(cur2.tth) + 5}" y="${y1 + 6}" fill="${acc}" font-size="12" ${sci}>${esc(hklText(S.hkl, d))} 소멸</text>` : '');
   // 라벨 자리: 고른 피크 → 센 피크 순으로 놓는다. 다른 라벨이나 더 높은 막대와 겹치면 한 줄씩 위로, 세 번 안에 자리가 없으면 생략
   const placed = [], labY = new Map(), lw = p => hklText(p.hkl, d).replace(/ /g, '').length * 6.4 + 6;
   const hitsStick = (x, y, w, self) => P.some(q => q !== self && Math.abs(X(q.two_theta) - x) < w / 2 + 2 && Y(q.intensity) < y + 3);
@@ -513,8 +523,22 @@ function xrdSVG(d, W = 900) {
     }
     if (placed.length >= (W < 640 ? 6 : 12)) break;
   }
+  // 소멸 반사: 격자로는 있어야 하지만 원자 배치 때문에 사라진 자리 (흐린 점선)
+  const selT = S.plane && cur2?.extinct ? cur2.tth : null;
+  const gLab = (g, x) => {   // 다른 라벨과 겹치면 선만
+    const t = hklText(g.hkl, d).replace(/[() ]/g, ''), w = t.length * 6.4 + 30, y = y0 - 42;
+    if (placed.some(q => q.x + q.w / 2 > x && q.x - q.w / 2 < x + w && Math.abs(q.y - y) < 13)) return '';
+    placed.push({ x: x + w / 2, y, w });
+    return `<text x="${x + 4}" y="${y}" fill="${grey}" font-size="11"><tspan ${sci}>${esc(t)}</tspan> 소멸</text>`;
+  };
+  if (kindOf(d) === 'bulk') for (const g of ghostReflections(d, P)) {
+    if (selT && Math.abs(selT - g.two_theta) < 0.15) continue;
+    const x = X(g.two_theta);
+    s += `<g class="pk ghost" data-hkl="${g.hkl.join(',')}"><title>${esc(hklText(g.hkl, d))} 소멸  2θ ${g.two_theta.toFixed(2)}°</title><rect x="${x - 6}" y="${y0 - 60}" width="12" height="60" fill="transparent"/>`
+      + `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y0 - 52}" stroke="${grey}" stroke-dasharray="2 3"/>${gLab(g, x)}</g>`;
+  }
   for (const p of P) {
-    const on = same(p), x = X(p.two_theta), lab = hklText(p.hkl, d).replace(/ /g, '');
+    const on = same(p), x = X(p.two_theta), lab = hklText(p.hkl, d).replace(/[() ]/g, '');
     s += `<g class="pk" data-hkl="${p.hkl.join(',')}"><title>${esc(hklText(p.hkl, d))}  2θ ${p.two_theta.toFixed(2)}°  d ${p.d.toFixed(4)} Å  I ${p.intensity.toFixed(1)}</title>
       <rect x="${x - 8}" y="${y1 - 8}" width="16" height="${y0 - y1 + 8}" fill="transparent"/>
       <line class="stick" x1="${x}" x2="${x}" y1="${y0}" y2="${Y(p.intensity)}" stroke="${on ? acc : ink}" stroke-width="${on ? 3 : 1.5}"/>
@@ -529,7 +553,8 @@ function renderAI() {
   if (A.online === false) h += `<p class="note">AI 서버에 연결되지 않았습니다. 구조 보기와 예시 모델은 그대로 됩니다.</p>`;
   h += `<div class="thread">`;
   if (!A.thread.length && !A.busy) h += `<p class="intro">${esc(WELCOME[S.mode])}</p>`;
-  for (const m of A.thread) h += `<div class="msg-q">${esc(m.q)}</div><div class="msg-a">${esc(m.a)}</div>`;
+  for (const m of A.thread) h += `<div class="msg-q">${esc(m.q)}</div><div class="msg-a">${esc(m.a)}</div>`
+    + (m.changes?.length ? `<ul class="rcpt">${m.changes.map(c => `<li>${ic('check', 14)}${esc(c)}</li>`).join('')}</ul>` : '');
   if (A.busy) h += (A.heard && !A.thread.some(m => m.q === A.heard && m === A.thread[A.thread.length - 1]) ? `<div class="msg-q">${esc(A.heard)}</div>` : '') +
     `<div class="busy-line">${ic('loader-circle', 14, 'spin')}${esc(A.busy)}</div>`;
   if (A.err) h += `<p class="err">${esc(A.err)}</p>`;
@@ -544,7 +569,7 @@ function renderAI() {
   mic.innerHTML = ic(A.rec ? 'square' : 'mic', 16);
   mic.title = A.rec ? '보내기' : matchMedia('(pointer:fine)').matches ? '말로 묻기 (누른 채 말하기, 또는 눌러서 켜기)' : '말로 묻기';
   $('askForm').classList.toggle('rec', !!A.rec);
-  $('q').placeholder = A.rec ? '듣는 중… 다시 누르면 보냅니다' : S.mode === 'class' ? '질문하기 — 예: 루타일 구조 알려줘' : '질문하기 — 예: Si에 P 하나 치환해줘';
+  $('q').placeholder = A.rec ? '듣는 중… 다시 누르면 보냅니다' : '질문하기';
   $('send').disabled = !!A.busy;
   renderPanes();
   const t = $('toast');
@@ -569,24 +594,27 @@ function setupUpload() {
 
 // ---------- 누르기 ----------
 function onClick(e) {
-  if ((ui.menu || ui.exp) && !e.target.closest('.menu-wrap')) { ui.menu = ui.exp = false; renderTools(); }
+  if ((ui.menu || ui.more || ui.exp) && !e.target.closest('.menu-wrap')) { ui.menu = ui.more = ui.exp = false; renderTools(); }
   if (ui.rm && !e.target.closest('[data-act^="rm"]')) { ui.rm = null; renderLib(); }
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
   const [a, b, c] = el.dataset.act.split(':');
+  if (A.changed && el.closest('#tools, #drawer')) { A.changed = null; setTimeout(renderTools); }
   switch (a) {
-    case 'mode': ui.lesson = null; setMode(b); break;
-    case 'sel': ui.lesson = null; select(+b); break;
+    case 'mode': setMode(b); break;
+    case 'sel': A.changed = null; select(+b); break;
     case 'right': ui.right = b; renderPanes(); break;
     case 'sheet': document.body.dataset.sheet = b; renderPanes(); renderDrawer(); break;
-    case 'menu': ui.menu = !ui.menu; ui.exp = false; renderTools(); break;
-    case 'exp': ui.exp = !ui.exp; ui.menu = false; renderTools(); break;
+    case 'menu': ui.menu = !ui.menu; ui.more = ui.exp = false; renderTools(); break;
+    case 'more': ui.more = !ui.more; ui.menu = ui.exp = false; renderTools(); break;
+    case 'sym': { const v = !(S.axes || S.mirrors); S.axes = S.mirrors = v; emit('view'); break; }
+    case 'exp': ui.exp = !ui.exp; ui.menu = ui.more = false; renderTools(); break;
     case 'save': { ui.exp = false; renderTools(); const n = lib.download(cur(), b); toast(`${n} 내려받음`, true); break; }
     case 'open': agent.openMP(b); break;
     case 'sclear': $('sq').value = ''; ui.fq = ''; agent.clearFind(); $('sq').focus(); break;
     case 'rm': if (ui.rm === b) { ui.rm = null; lib.remove(DATA.find(d => d.mp === b)); } else { ui.rm = b; renderLib(); } break;
     case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; if (b === 'recip' && !S.recip) S.cmp = null; if (b === 'xrd' && S.xrd) { S.msel = null; S.hlEl = null; } toggle(b); if (b === 'recip') renderLib(); break;
     case 'twist': setTwist(+b); break;
-    case 'orb': S.orb = b; if (b === 'mo' && cur().huckel && S.mo == null) S.mo = cur().huckel.homo; ui.menu = ui.menu && b !== 'off'; emit('view'); break;
+    case 'orb': S.orb = b; if (b === 'mo' && cur().huckel && S.mo == null) S.mo = cur().huckel.homo; emit('view'); break;
     case 'mo': S.mo = +b; S.orb = 'mo'; emit('view'); break;
     case 'cmp': S.cmp = S.cmp === b ? null : b; if (S.cmp) S.recip = false; emit('view'); renderLib(); break;
     case 'mtab': if (S.msel?.hkl) S.plane = false; S.mtab = b; S.xrd = true; S.msel = null; S.hlEl = null; S.zone = b === 'saed' ? (S.zone || [0, 0, 1]) : null; if (b !== 'xrd') agent.measure(cur().mp, b, S.zone); emit('view'); break;
@@ -608,26 +636,12 @@ function onClick(e) {
     case 'esub': doEdit({ op: 'sub', site: scene3d.picked()[0].j, to: b }); break;
     case 'evac': doEdit({ op: 'vac', site: scene3d.picked()[0].j }); break;
     case 'undo': agent.undoEdit(cur()); break;
-    case 'lesson': openLesson(b); break;
-    case 'lesson-ask': agent.ask(LESSONS.find(L => L.id === b).ask); break;
     case 'ex': agent.ask(EXAMPLES[S.mode][+b]); break;
     case 'fup': agent.ask(A.followups[+b]); break;
     case 'upload': e.preventDefault(); $('file').click(); break;
-    case 'tts': agent.toggleTTS(); renderPanes(); break;
+    case 'tts': agent.toggleTTS(); renderTools(); break;
     case 'reset-chat': agent.resetChat(); break;
     case 'vr': scene3d.toggleXR('immersive-vr'); break;
     case 'ar': scene3d.toggleXR('immersive-ar'); break;
   }
-}
-export function openLesson(id) {
-  const L = LESSONS.find(x => x.id === id); if (!L) return;
-  const i = DATA.findIndex(d => d.key === L.open.key); if (i < 0) return;
-  ui.lesson = id;
-  select(i, { quiet: true });
-  Object.assign(S, { axes: false, mirrors: false, sup: false });
-  const v = L.open.view;
-  for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['polyhedra', 'poly'], ['spin', 'spin'], ['xrd', 'xrd']]) if (k in v) S[s] = v[k];
-  if (v.plane) { S.hkl = v.plane; S.plane = v.plane.some(x => x); }
-  if (typeof v.twist === 'number') S.twist = v.twist;
-  emit('struct');
 }

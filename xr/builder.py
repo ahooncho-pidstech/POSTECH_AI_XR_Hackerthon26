@@ -218,7 +218,7 @@ def make_slab(s, miller, layers=4, vacuum=12.0, adsorbate=None, site="ontop", mi
 
 
 # ---------------------------------------------------------------- 분석
-def xrd_pattern(s, top=12, wavelength="CuKa"):
+def xrd_pattern(s, top=12, wavelength="CuKa1"):
     """conventional 셀 기준 분말 XRD. 세기 상위 top개 피크를 2θ 순으로."""
     from pymatgen.analysis.diffraction.xrd import XRDCalculator
     pat = XRDCalculator(wavelength=wavelength).get_pattern(conventional(s), two_theta_range=(10, 90))
