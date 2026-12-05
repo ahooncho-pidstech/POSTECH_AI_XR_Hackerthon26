@@ -14,3 +14,6 @@ out/
 xr/apk/*.apk
 xr/apk/manifest.apk.json
 tools/
+
+# 별도 가상환경 (MACE: e3nn 버전이 SevenNet과 충돌)
+.venv-*/

@@ -37,9 +37,18 @@ def root_structure(base):
         lat, sp, fr = base["lattice"], base["species"], base["frac"]
         if len(sp) != len(fr) or not sp:
             raise ValueError
-        return Structure(Lattice(lat), sp, fr)
+        return _snap(Structure(Lattice(lat), sp, fr))
     except Exception:
         raise builder.BuildError("편집할 구조 정보가 올바르지 않습니다.")
+
+
+def _snap(s):
+    """분수좌표를 [0, 1)로 정리하고 1에 아주 가까운 값은 0으로 붙인다. pymatgen 초격자는 0이어야 할 좌표를 0.9999…로
+    내놓을 때가 있어, 그대로 두면 셀 면 위 원자의 '평행이동 0' 이미지가 반대쪽 면에 놓이고 화면에서 누른 원자 대신
+    한 변 떨어진 이미지가 바뀐다."""
+    f = np.mod(s.frac_coords, 1.0)
+    f[f > 1 - 1e-6] = 0.0
+    return Structure(s.lattice, s.species, f, site_properties=s.site_properties or None)
 
 
 def apply_ops(base, ops):
@@ -70,6 +79,7 @@ def apply_ops(base, ops):
                 s, scale = builder.make_supercell(s, o.get("scale") or [2, 2, 2])
                 n_img = int(np.prod(scale))
                 hl = [i * n_img for i in hl]                       # 각 원자의 평행이동 0 이미지
+            s = _snap(s)
             cache.clear()
             continue
         if kind == "strain":                                       # 격자 늘이기/줄이기 (분수좌표는 그대로)

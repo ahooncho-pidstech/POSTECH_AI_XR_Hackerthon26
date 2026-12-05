@@ -1,0 +1,218 @@
+﻿
+cuequivariance or cuequivariance_torch is not available. Cuequivariance acceleration will be disabled.
+Downloading MACE model from 'https://github.com/ACEsuit/mace-mp/releases/download/mace_mp_0/2023-12-03-mace-128-L1_epoc
+h-199.model'
+Downloading: 0.6% (0.2 MB / 42.4 MB)
+Downloading: 1.2% (0.5 MB / 42.4 MB)
+Downloading: 1.8% (0.8 MB / 42.4 MB)
+Downloading: 2.4% (1.0 MB / 42.4 MB)
+Downloading: 3.0% (1.2 MB / 42.4 MB)
+Downloading: 3.5% (1.5 MB / 42.4 MB)
+Downloading: 4.1% (1.8 MB / 42.4 MB)
+Downloading: 4.7% (2.0 MB / 42.4 MB)
+Downloading: 5.3% (2.2 MB / 42.4 MB)
+Downloading: 5.9% (2.5 MB / 42.4 MB)
+Downloading: 6.5% (2.8 MB / 42.4 MB)
+Downloading: 7.1% (3.0 MB / 42.4 MB)
+Downloading: 7.7% (3.2 MB / 42.4 MB)
+Downloading: 8.3% (3.5 MB / 42.4 MB)
+Downloading: 8.9% (3.8 MB / 42.4 MB)
+Downloading: 9.4% (4.0 MB / 42.4 MB)
+Downloading: 10.0% (4.2 MB / 42.4 MB)
+Downloading: 10.6% (4.5 MB / 42.4 MB)
+Downloading: 11.2% (4.8 MB / 42.4 MB)
+Downloading: 11.8% (5.0 MB / 42.4 MB)
+Downloading: 12.4% (5.2 MB / 42.4 MB)
+Downloading: 13.0% (5.5 MB / 42.4 MB)
+Downloading: 13.6% (5.8 MB / 42.4 MB)
+Downloading: 14.2% (6.0 MB / 42.4 MB)
+Downloading: 14.8% (6.2 MB / 42.4 MB)
+Downloading: 15.3% (6.5 MB / 42.4 MB)
+Downloading: 15.9% (6.8 MB / 42.4 MB)
+Downloading: 16.5% (7.0 MB / 42.4 MB)
+Downloading: 17.1% (7.2 MB / 42.4 MB)
+Downloading: 17.7% (7.5 MB / 42.4 MB)
+Downloading: 18.3% (7.8 MB / 42.4 MB)
+Downloading: 18.9% (8.0 MB / 42.4 MB)
+Downloading: 19.5% (8.2 MB / 42.4 MB)
+Downloading: 20.1% (8.5 MB / 42.4 MB)
+Downloading: 20.7% (8.8 MB / 42.4 MB)
+Downloading: 21.2% (9.0 MB / 42.4 MB)
+Downloading: 21.8% (9.2 MB / 42.4 MB)
+Downloading: 22.4% (9.5 MB / 42.4 MB)
+Downloading: 23.0% (9.8 MB / 42.4 MB)
+Downloading: 23.6% (10.0 MB / 42.4 MB)
+Downloading: 24.2% (10.2 MB / 42.4 MB)
+Downloading: 24.8% (10.5 MB / 42.4 MB)
+Downloading: 25.4% (10.8 MB / 42.4 MB)
+Downloading: 26.0% (11.0 MB / 42.4 MB)
+Downloading: 26.6% (11.2 MB / 42.4 MB)
+Downloading: 27.1% (11.5 MB / 42.4 MB)
+Downloading: 27.7% (11.8 MB / 42.4 MB)
+Downloading: 28.3% (12.0 MB / 42.4 MB)
+Downloading: 28.9% (12.2 MB / 42.4 MB)
+Downloading: 29.5% (12.5 MB / 42.4 MB)
+Downloading: 30.1% (12.8 MB / 42.4 MB)
+Downloading: 30.7% (13.0 MB / 42.4 MB)
+Downloading: 31.3% (13.2 MB / 42.4 MB)
+Downloading: 31.9% (13.5 MB / 42.4 MB)
+Downloading: 32.5% (13.8 MB / 42.4 MB)
+Downloading: 33.0% (14.0 MB / 42.4 MB)
+Downloading: 33.6% (14.2 MB / 42.4 MB)
+Downloading: 34.2% (14.5 MB / 42.4 MB)
+Downloading: 34.8% (14.8 MB / 42.4 MB)
+Downloading: 35.4% (15.0 MB / 42.4 MB)
+Downloading: 36.0% (15.2 MB / 42.4 MB)
+Downloading: 36.6% (15.5 MB / 42.4 MB)
+Downloading: 37.2% (15.8 MB / 42.4 MB)
+Downloading: 37.8% (16.0 MB / 42.4 MB)
+Downloading: 38.4% (16.2 MB / 42.4 MB)
+Downloading: 38.9% (16.5 MB / 42.4 MB)
+Downloading: 39.5% (16.8 MB / 42.4 MB)
+Downloading: 40.1% (17.0 MB / 42.4 MB)
+Downloading: 40.7% (17.2 MB / 42.4 MB)
+Downloading: 41.3% (17.5 MB / 42.4 MB)
+Downloading: 41.9% (17.8 MB / 42.4 MB)
+Downloading: 42.5% (18.0 MB / 42.4 MB)
+Downloading: 43.1% (18.2 MB / 42.4 MB)
+Downloading: 43.7% (18.5 MB / 42.4 MB)
+Downloading: 44.3% (18.8 MB / 42.4 MB)
+Downloading: 44.8% (19.0 MB / 42.4 MB)
+Downloading: 45.4% (19.2 MB / 42.4 MB)
+Downloading: 46.0% (19.5 MB / 42.4 MB)
+Downloading: 46.6% (19.8 MB / 42.4 MB)
+Downloading: 47.2% (20.0 MB / 42.4 MB)
+Downloading: 47.8% (20.2 MB / 42.4 MB)
+Downloading: 48.4% (20.5 MB / 42.4 MB)
+Downloading: 49.0% (20.8 MB / 42.4 MB)
+Downloading: 49.6% (21.0 MB / 42.4 MB)
+Downloading: 50.2% (21.2 MB / 42.4 MB)
+Downloading: 50.7% (21.5 MB / 42.4 MB)
+Downloading: 51.3% (21.8 MB / 42.4 MB)
+Downloading: 51.9% (22.0 MB / 42.4 MB)
+Downloading: 52.5% (22.2 MB / 42.4 MB)
+Downloading: 53.1% (22.5 MB / 42.4 MB)
+Downloading: 53.7% (22.8 MB / 42.4 MB)
+Downloading: 54.3% (23.0 MB / 42.4 MB)
+Downloading: 54.9% (23.2 MB / 42.4 MB)
+Downloading: 55.5% (23.5 MB / 42.4 MB)
+Downloading: 56.1% (23.8 MB / 42.4 MB)
+Downloading: 56.7% (24.0 MB / 42.4 MB)
+Downloading: 57.2% (24.2 MB / 42.4 MB)
+Downloading: 57.8% (24.5 MB / 42.4 MB)
+Downloading: 58.4% (24.8 MB / 42.4 MB)
+Downloading: 59.0% (25.0 MB / 42.4 MB)
+Downloading: 59.6% (25.2 MB / 42.4 MB)
+Downloading: 60.2% (25.5 MB / 42.4 MB)
+Downloading: 60.8% (25.8 MB / 42.4 MB)
+Downloading: 61.4% (26.0 MB / 42.4 MB)
+Downloading: 62.0% (26.2 MB / 42.4 MB)
+Downloading: 62.6% (26.5 MB / 42.4 MB)
+Downloading: 63.1% (26.8 MB / 42.4 MB)
+Downloading: 63.7% (27.0 MB / 42.4 MB)
+Downloading: 64.3% (27.2 MB / 42.4 MB)
+Downloading: 64.9% (27.5 MB / 42.4 MB)
+Downloading: 65.5% (27.8 MB / 42.4 MB)
+Downloading: 66.1% (28.0 MB / 42.4 MB)
+Downloading: 66.7% (28.2 MB / 42.4 MB)
+Downloading: 67.3% (28.5 MB / 42.4 MB)
+Downloading: 67.9% (28.8 MB / 42.4 MB)
+Downloading: 68.5% (29.0 MB / 42.4 MB)
+Downloading: 69.0% (29.2 MB / 42.4 MB)
+Downloading: 69.6% (29.5 MB / 42.4 MB)
+Downloading: 70.2% (29.8 MB / 42.4 MB)
+Downloading: 70.8% (30.0 MB / 42.4 MB)
+Downloading: 71.4% (30.2 MB / 42.4 MB)
+Downloading: 72.0% (30.5 MB / 42.4 MB)
+Downloading: 72.6% (30.8 MB / 42.4 MB)
+Downloading: 73.2% (31.0 MB / 42.4 MB)
+Downloading: 73.8% (31.2 MB / 42.4 MB)
+Downloading: 74.4% (31.5 MB / 42.4 MB)
+Downloading: 74.9% (31.8 MB / 42.4 MB)
+Downloading: 75.5% (32.0 MB / 42.4 MB)
+Downloading: 76.1% (32.2 MB / 42.4 MB)
+Downloading: 76.7% (32.5 MB / 42.4 MB)
+Downloading: 77.3% (32.8 MB / 42.4 MB)
+Downloading: 77.9% (33.0 MB / 42.4 MB)
+Downloading: 78.5% (33.2 MB / 42.4 MB)
+Downloading: 79.1% (33.5 MB / 42.4 MB)
+Downloading: 79.7% (33.8 MB / 42.4 MB)
+Downloading: 80.3% (34.0 MB / 42.4 MB)
+Downloading: 80.8% (34.2 MB / 42.4 MB)
+Downloading: 81.4% (34.5 MB / 42.4 MB)
+Downloading: 82.0% (34.8 MB / 42.4 MB)
+Downloading: 82.6% (35.0 MB / 42.4 MB)
+Downloading: 83.2% (35.2 MB / 42.4 MB)
+Downloading: 83.8% (35.5 MB / 42.4 MB)
+Downloading: 84.4% (35.8 MB / 42.4 MB)
+Downloading: 85.0% (36.0 MB / 42.4 MB)
+Downloading: 85.6% (36.2 MB / 42.4 MB)
+Downloading: 86.2% (36.5 MB / 42.4 MB)
+Downloading: 86.7% (36.8 MB / 42.4 MB)
+Downloading: 87.3% (37.0 MB / 42.4 MB)
+Downloading: 87.9% (37.2 MB / 42.4 MB)
+Downloading: 88.5% (37.5 MB / 42.4 MB)
+Downloading: 89.1% (37.8 MB / 42.4 MB)
+Downloading: 89.7% (38.0 MB / 42.4 MB)
+Downloading: 90.3% (38.2 MB / 42.4 MB)
+Downloading: 90.9% (38.5 MB / 42.4 MB)
+Downloading: 91.5% (38.8 MB / 42.4 MB)
+Downloading: 92.1% (39.0 MB / 42.4 MB)
+Downloading: 92.6% (39.2 MB / 42.4 MB)
+Downloading: 93.2% (39.5 MB / 42.4 MB)
+Downloading: 93.8% (39.8 MB / 42.4 MB)
+Downloading: 94.4% (40.0 MB / 42.4 MB)
+Downloading: 95.0% (40.2 MB / 42.4 MB)
+Downloading: 95.6% (40.5 MB / 42.4 MB)
+Downloading: 96.2% (40.8 MB / 42.4 MB)
+Downloading: 96.8% (41.0 MB / 42.4 MB)
+Downloading: 97.4% (41.2 MB / 42.4 MB)
+Downloading: 98.0% (41.5 MB / 42.4 MB)
+Downloading: 98.5% (41.8 MB / 42.4 MB)
+Downloading: 99.1% (42.0 MB / 42.4 MB)
+Downloading: 99.7% (42.2 MB / 42.4 MB)
+Downloading: 100.0% (42.4 MB / 42.4 MB)
+Cached MACE model to C:\Users\physi\.cache\mace/20231203mace128L1_epoch199model
+Using Materials Project MACE for MACECalculator with C:\Users\physi\.cache\mace/20231203mace128L1_epoch199model
+Using float64 for MACECalculator, which is slower but more accurate. Recommended for geometry optimization.
+[mace-mp0] 불러오기 22.6s — MACE-MP-0 medium (MPtrj)
+## endmember (셀까지 완화, MP DFT 대비)
+case                V/원자 오차%    완화 안 함%     결합 오차 Å 걸음 시간
+GaAs→AlAs              +3.04       +4.0      +0.025    7   3.7s
+GaAs→InAs              +4.31      -16.5      +0.037   21  16.1s
+GaAs→GaP               +3.18      +17.3      +0.025   20  16.1s
+GaAs→GaSb              +4.04      -17.8      +0.035   22  24.8s
+GaAs→AlP               +2.23      +16.0      +0.017   19  16.9s
+GaAs→InP               +2.95       -7.6      +0.025   20  14.8s
+Si→Ge                  +5.34      -11.7      +0.043    8   7.6s
+Si→C                   +0.84     +257.3      +0.004   34  36.9s
+GaN→AlN                -0.17       +7.5      -0.000   25  20.0s
+GaN→InN                +3.22      -26.9      +0.022   27  19.2s
+ZnS→ZnSe               +4.01      -14.0      +0.032    7   7.3s
+ZnS→ZnTe               +3.67      -31.5      +0.032   17  15.4s
+ZnS→CdTe               +2.30      -44.7      +0.022   32  32.7s
+CdTe→HgTe              +3.47       -0.7      +0.033   15  17.2s
+CdTe→CdSe              +3.80      +22.2      +0.033   21  16.4s
+TiO2→SnO2              +3.62      -14.0      +0.029   42  37.8s
+TiO2→GeO2              +4.33      +11.8      +0.021   40  50.1s
+TiO2→RuO2              +3.43       +0.2      +0.037   31  32.4s
+MgO→CaO                +1.52      -33.6      +0.012   22  27.1s
+NaCl→KCl               +3.05      -29.7      +0.032   11  12.1s
+SrTiO3→BaTiO3          +2.10       -6.9      +0.015   14  12.9s
+  → 부피 MAE 3.08%  결합 MAE 0.0253 Å  (21건)
+## local (2×2×2, 셀 고정, 문헌 대비. 결합은 모체 실험/모델 결합 비로 보정)
+  Si:Ge  완화 2.396 보정 2.391 문헌 2.38 오차 +0.011 OK  6걸음 38.7s
+  Si:As  완화 2.427 보정 2.422 문헌 2.41 오차 +0.012 OK  8걸음 52.5s
+  Si:P   완화 2.319 보정 2.314 문헌 2.33 오차 -0.016 OK  4걸음 33.7s
+  Si:C   완화 1.991 보정 1.986 문헌 2.01 오차 -0.024 OK  16걸음 116.9s
+  Si:B   완화 2.078 보정 2.073 문헌 2.07 오차 +0.003 OK  15걸음 118.3s
+  Si:Sb  완화 2.551 보정 2.545 문헌 2.56 오차 -0.015 OK  12걸음 93.9s
+  GaAs:In  완화 2.626 보정 2.582 문헌 2.59 오차 -0.008 OK  12걸음 70.1s
+  GaAs:Al  완화 2.490 보정 2.448 문헌 2.45 오차 -0.002 OK  0걸음 2.5s
+  Si:V_Si 이웃 2.357 → 2.146 (-9.0%) 기대 안 OK  11걸음 31.8s
+  ZnO:V_O  이웃 1.975 → 1.794 (-9.1%) 기대 안 OK  22걸음 96.0s
+  TiO2:V_O  이웃 1.961 → 2.206 (+12.5%) 기대 밖 OK  22걸음 87.2s
+  → 출처 확인된 시험 6/6 (치환 MAE 0.013 Å)   전체 11/11 (치환 MAE 0.0113 Å)
+전체 1203s
+
+

@@ -66,7 +66,7 @@
 
 ## 5. 환경과 테스트
 
-- Python 3.11 `.venv`. CHGNet은 선택 설치 `requirements-relax.txt` (`chgnet==0.4.2`, torch 포함 약 5–6 GB). 없으면 `/api/health`가 `relax: false`, 버튼이 숨겨짐.
+- Python 3.11 `.venv`. 구조 완화는 선택 설치 `requirements-relax.txt` (SevenNet `sevenn==0.13.0` 기본, CHGNet 예비, torch 포함 약 5–6 GB). 없으면 `/api/health`가 `relax: false`, 버튼이 숨겨짐. 모델은 `RELAX_MODEL`, 장치는 `RELAX_DEVICE` (없으면 GPU가 보이면 cuda).
 - 완화 속도: 원자 47–64개에 4코어 CPU로 10–15초. 같은 기기에서 headless Chrome 테스트를 같이 돌리면 약 5배 느려짐.
 - **MP id 형식 변경**: MP가 새 형식 id(`mp-aaaaaaft` = mp-149)를 내기 시작. 정규식은 전부 `mp-[0-9a-z]+`로 바꿈 (`measure.py`, `server.py`, `agent.js`, `library.js`, `state.js`, `ui-vr.js`, `ui-web.js`). 새 코드도 이 형식을 따를 것.
 - 서버 실행 (Mac): `.venv/bin/python xr/server.py` → http://localhost:8000
@@ -76,6 +76,26 @@
   cd xr && ../.venv/bin/python -c "import analysis; from pymatgen.core import Structure, Lattice; s=Structure(Lattice.cubic(5.431),['Si']*8,[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5],[.25,.25,.25],[.75,.75,.25],[.75,.25,.75],[.25,.75,.75]]); a=analysis.analyze(s); print(a['sites'], a['units'])"
   ```
 - 실제 AI 키로 하는 대화 테스트는 아직 사용자 Mac에서 안 해 봤습니다 (`.env`에 키를 넣고 `front.py --text "루타일 알려줘"`).
+
+### 정확도 개발 (dev/accuracy, 2026-12-05) 과 GPU 서버로 옮기기
+
+검증 프레임워크 v2는 `tests/validation/bench/`, 보고서는 `docs/validation/substitution_engine.md` (2차 결과가 맨 위).
+- 도핑 규칙 v3.1 (d¹⁰ 닫힌 껍질) 98.8%, 캐리어 모델 `xr/carriers.py` 11/11, 매핑·AI 경로 농도 버그 수정.
+- 구조 완화 모델 비교 (`run_structure.py`): CHGNet 8/11 → SevenNet-0 9/11 (기본값), ORB v3·MF-ompa·MACE 두 종 11/11. 공공 이완 방향은 CHGNet만 틀림 (모델 오차, 전하 상태·출발 대칭 탓 아님).
+- 아직 안 한 것: ① 확장된 구조 시험 (출처 확인 17건, `cases/structure.json`)을 모든 모델로 다시 돌리기 ② 에너지 순위 시험 `run_energy.py` (MP GGA 다형체·질서 배치 26조성, `energy_ref.json`에 저장돼 MP 접속 불필요) 전 모델 실행 ③ GPU에서 `run_speed.py`로 속도 재고 기본 모델 결정 (CPU에서는 ORB가 SevenNet-0보다 2.4배 느려 보류. ORB는 Windows에서만 torch.compile을 끔).
+
+GPU 서버 (Linux) 준비:
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124   # 서버 CUDA에 맞는 휠
+.venv/bin/pip install -r requirements-front.txt -r requirements-relax.txt orb-models==0.5.5
+python3.11 -m venv .venv-mace && .venv-mace/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124
+.venv-mace/bin/pip install mace-torch==0.3.17 pymatgen python-dotenv pyyaml mp-api   # MACE는 e3nn 0.4 고정이라 따로
+# .env (ANTHROPIC_API_KEY, MP_API_KEY)는 git에 없음 → 직접 복사
+cd tests/validation/bench
+for m in chgnet 7net-0 7net-mf-ompa orb-v3; do ../../../.venv/bin/python run_structure.py --model $m --only local; ../../../.venv/bin/python run_energy.py --model $m; ../../../.venv/bin/python run_speed.py --model $m; done
+for m in mace-mp0 mace-mpa0; do ../../../.venv-mace/bin/python run_structure.py --model $m --only local; ../../../.venv-mace/bin/python run_energy.py --model $m; ../../../.venv-mace/bin/python run_speed.py --model $m; done
+```
+모델 가중치는 첫 실행 때 받는다 (각 약 100 MB, 사용자 캐시 폴더). 결과는 `results/`, 속도 결과는 `threads`·장치를 같이 본다.
 
 ## 6. 사용자 답을 기다리는 것
 
