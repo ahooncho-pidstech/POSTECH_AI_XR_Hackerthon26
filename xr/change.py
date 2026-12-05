@@ -124,6 +124,9 @@ def summary(root, s, changes):
     return out
 
 
+TYPICAL = 1e17       # 비교용 '흔한 도핑 농도' (cm⁻³)
+
+
 def carrier_estimate(host, kinds, vol_cm3, T=300.0):
     """이 모델 농도에서 반도체 통계로 본 실제 캐리어 (carriers.py). 재료 값 표에 없는 모체이거나 준위를 모르는
     결함(공공 등)이 있으면 None과 이유. 모델 셀 농도는 대개 10²⁰ cm⁻³ 이상이라 Mott 전이를 넘어 '모두 이온화'가 된다."""
@@ -141,9 +144,14 @@ def carrier_estimate(host, kinds, vol_cm3, T=300.0):
         return None
     try:
         r = carriers.solve(host, ds, T=T)
+        # 모델 셀 농도는 실제 도핑보다 훨씬 높아 늘 '금속적'이 된다 → 흔한 도핑 10¹⁷ cm⁻³에서의 이온화율도 같이 본다
+        tot = sum(d["conc"] for d in ds)
+        r17 = carriers.solve(host, [dict(d, conc=d["conc"] * TYPICAL / tot) for d in ds], T=T)
     except ValueError as e:
         return dict(skipped=str(e))
     return dict(T=T, n=float(f"{r['n']:.3g}"), p=float(f"{r['p']:.3g}"), EF=round(r["EF"], 3), Eg=round(r["Eg"], 3),
                 degenerate=r["degenerate"], params=r["src"],
                 dopants=[dict(el=d["el"], conc=float(f"{d['conc']:.3g}"), Ei0=round(d["Ei0"], 4), level_src=d["src"],
-                              ionized=round(d["ionized"], 4), metallic=d["metallic"]) for d in r["dopants"]])
+                              ionized=round(d["ionized"], 4), metallic=d["metallic"]) for d in r["dopants"]],
+                typical=dict(conc=TYPICAL, n=float(f"{r17['n']:.3g}"), p=float(f"{r17['p']:.3g}"),
+                             ionized=[round(d["ionized"], 4) for d in r17["dopants"]]))

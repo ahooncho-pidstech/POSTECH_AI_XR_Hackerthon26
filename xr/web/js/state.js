@@ -230,6 +230,19 @@ export function facts(d = cur()) {
         dl.type ? ['운반자 농도', `${sciText(dl.carriers)} cm⁻³`, `${sciHTML(dl.carriers)} cm⁻³`] : null,
         ['밀도', `${dl.density[0].toFixed(3)} → ${dl.density[1].toFixed(3)} g/cm³`],
       ]);
+      const es = dl.estimate, pct = x => `${(100 * x).toFixed(x > 0.995 ? 0 : x < 0.1 ? 1 : 0)}%`;
+      if (es && !es.skipped && es.dopants?.length) {
+        const nc = hole ? es.p : es.n, ion = Math.min(...es.dopants.map(x => x.ionized));
+        add('반도체 통계 (300 K)', [
+          [hole ? '실제 정공' : '실제 전자', `${sciText(nc)} cm⁻³`, `${sciHTML(nc)} cm⁻³`],
+          ['이온화', `${pct(ion)}${es.dopants.some(x => x.metallic) ? ', 금속적 (Mott 농도 넘음)' : ''}`],
+          ['이온화 에너지', es.dopants.map(x => `${x.el} ${(1000 * x.Ei0).toFixed(0)} meV`).join(', ')],
+          ['페르미 준위', `E_F = ${es.EF.toFixed(2)} eV${es.degenerate ? ', 축퇴' : ''}`],
+          es.typical ? ['10¹⁷ cm⁻³ 도핑이면', `이온화 ${pct(Math.min(...es.typical.ionized))}, ${hole ? '정공' : '전자'} ${sciText(hole ? es.typical.p : es.typical.n)} cm⁻³`,
+            `이온화 ${pct(Math.min(...es.typical.ionized))}, ${hole ? '정공' : '전자'} ${sciHTML(hole ? es.typical.p : es.typical.n)} cm⁻³`, '10<sup>17</sup> cm⁻³ 도핑이면'] : null,
+        ]);
+        notes.push('모델 셀의 농도는 실제 도핑(10¹⁵~10¹⁹ cm⁻³)보다 훨씬 높아 거의 늘 모두 이온화됩니다. 실제 시료는 고용 한계·보상(예: GaN:Mg의 수소)으로 더 낮을 수 있습니다.');
+      }
     }
     if (rx) {
       add('원자 위치 풀기', [
@@ -238,10 +251,10 @@ export function facts(d = cur()) {
           null, `${q.label} 거리`]),
         ['에너지', `${Math.abs(rx.de).toFixed(2)} eV 낮아짐`],
       ]);
-      notes.push('CHGNet으로 원자 위치를 풀었습니다. 셀 크기는 그대로입니다.');
+      notes.push(`${rx.model || '머신러닝 퍼텐셜'}로 원자 위치를 풀었습니다 (DFT 아님). 셀 크기는 그대로입니다.`);
       if (rx.max_disp >= 0.03) legend.push(['#1c7ed6', '이동 방향, 6배']);
     } else notes.push('구조 완화 전 모델입니다.');
-    if (dl?.type) notes.push('운반자 농도는 결함이 모두 이온화된다고 본 값입니다.');
+    if (dl?.type) notes.push(dl.estimate?.dopants ? '운반자 농도는 모두 이온화된 상한, 반도체 통계는 이온화 에너지 표와 전하 중성식으로 푼 값입니다.' : '운반자 농도는 결함이 모두 이온화된다고 본 값입니다.');
     if (d.highlight?.length) legend.push(['#f59f00', '치환 원자']);
     if (ex.vacancies?.length) legend.push(['#e03131', '공공 자리']);
   }
