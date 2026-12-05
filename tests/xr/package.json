@@ -1,0 +1,8 @@
+{
+  "name": "crystal-xr-tests",
+  "private": true,
+  "description": "Quest 3 에뮬레이션(IWER) 시험. Playwright는 전역 설치본을 쓴다.",
+  "devDependencies": {
+    "iwer": "2.9.2"
+  }
+}

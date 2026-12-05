@@ -72,6 +72,15 @@ bash scripts/cloud_setup.sh          # PortAudio + .venv + 의존성 (여러 번
 
 클라우드 세션은 조직 공유 환경 `POSTECH_AI_XR_Hackerthon26`을 쓰면 위 설치가 자동으로 됩니다. API 키는 환경의 네트워크 시크릿으로 프록시가 넣어 주고 `.env`에는 자리표시 키만 생기며, 이 환경에서 나가는 Claude·MP 호출은 모두 팀 공용 키로 과금됩니다. Quest 실기기 테스트는 노트북에서 `xr\run.ps1`로 합니다.
 
+### Quest 3 에뮬레이션 시험 (실기기 없이 VR 모드 확인)
+
+Meta의 WebXR 에뮬레이터(IWER, Quest 3 프로필)로 VR 시작·스틱 회전·그립·A 버튼 녹음·구조 그리기를 자동으로 확인합니다. Playwright(Chromium)가 필요합니다. 클라우드 세션에는 이미 있습니다.
+
+```bash
+cd tests/xr && npm install          # 처음 한 번
+node quest3.js http://localhost:8000 # 서버를 켠 상태에서. 결과 스크린샷: tests/xr/out/
+```
+
 ## 실행
 
 ```powershell

@@ -450,7 +450,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 build(); renderAll(); setupXR(); document.fonts?.ready.then(renderAll);
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__S=S; window.__A=A; window.__press=press; window.__ask=ask; window.__DATA=DATA; window.__LP=LP.c; window.__RP=RP.c;
+window.__S=S; window.__A=A; window.__R=renderer; window.__root=root; window.__xrSession=()=>session; window.__select=i=>{select(i); build(); renderAll();}; window.__press=press; window.__ask=ask; window.__DATA=DATA; window.__LP=LP.c; window.__RP=RP.c;
 }
 </script>
 </body>
