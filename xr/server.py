@@ -17,8 +17,9 @@ if __name__ == "__main__":
 
 import front                                    # noqa: E402  (load_dotenv, MP, Agent, STT)
 import crystal                                  # noqa: E402
+import builder                                  # noqa: E402
 
-from fastapi import FastAPI, File, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
@@ -34,7 +35,16 @@ XR 화면 규칙 (이 답변은 Meta Quest의 XR 결정구조 뷰어와 함께 �
 - 설명에 도움이 되거나 학생이 요청하면 set_view로 화면을 바꾼다: 대칭 회전축, 거울면, Miller 면 (hkl), 2×2×2 초격자, 결합 표시.
   예) "거울면 보여줘" → set_view(mirrors=true) / "(110)면" → set_view(plane=[1,1,0]) / 소멸규칙 설명 → plane으로 해당 면을 띄운다.
 - 사용자 메시지 앞의 [화면: ...]은 지금 화면에 떠 있는 물질이다. "이거", "이 구조"는 그 물질을 뜻한다. 이미 조회한 물질이면 다시 조회하지 않아도 된다.
-- 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다."""
+- 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다.
+
+연구용 구조 도구 (모든 구조는 id로 가리킨다: MP는 mp-id, 업로드는 upload1, 만든 구조는 mp-149/defect1 같은 id):
+- make_supercell / make_defect / make_slab은 기존 구조(base)에서 새 구조를 만들어 화면에 띄운다.
+  예) "Si에 P 도핑" → make_defect(base=Si의 mp-id, substitutions=[{from:Si,to:P}]) / "Pt(111) 표면에 CO" → make_slab(miller=[1,1,1], adsorbate=CO)
+  base 물질을 아직 조회하지 않았으면 먼저 search_materials → get_material로 가져온다.
+- 만든 구조는 원자를 기하학적으로 놓기만 한 모델이다. 구조 완화(DFT relaxation)를 하지 않았으므로 실제 결함·표면에서는 원자 위치가 달라진다고 한 번 밝힌다.
+  농도·원자 수·층 수 같은 숫자는 도구 결과에서만 말한다.
+- xrd_pattern은 Cu Kα 분말 XRD 피크와 (hkl)을 계산하고 화면에 패턴을 띄운다. 피크를 설명할 때 set_view(plane=[h,k,l])로 그 면을 함께 보여 준다.
+- analyze_structure는 업로드·생성 구조의 대칭, 밀도, 배위수, 너무 가까운 원자쌍을 계산한다. 사용자가 파일을 올리면 이 결과로 해석하고, 이상한 점(너무 가까운 원자쌍, 낮은 대칭)이 있으면 짚어 준다."""
 
 XR_TOOLS = front.TOOLS + [{
     "name": "set_view",
@@ -48,36 +58,182 @@ XR_TOOLS = front.TOOLS + [{
         "mirrors": {"type": "boolean", "description": "점군 거울면 표시"},
         "plane": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
                   "description": "Miller 지수 [h,k,l] (각 -3~3). 면을 숨기려면 [0,0,0]"},
-        "spin": {"type": "boolean", "description": "자동 회전"}}}},
+        "spin": {"type": "boolean", "description": "자동 회전"},
+        "xrd": {"type": "boolean", "description": "XRD 패턴 패널 표시"}}}},
+    {"name": "make_supercell",
+     "description": "구조를 na×nb×nc 초격자로 늘려 새 구조로 띄운다.",
+     "input_schema": {"type": "object", "properties": {
+         "base": {"type": "string", "description": "원본 구조 id"},
+         "scale": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3}},
+         "required": ["base", "scale"]}},
+    {"name": "make_defect",
+     "description": "bulk 구조로 초격자를 만들고 공공(vacancy)·치환(도핑) 결함을 넣어 띄운다. 결함은 초격자 가운데 자리부터 고른다.",
+     "input_schema": {"type": "object", "properties": {
+         "base": {"type": "string", "description": "원본 bulk 구조 id"},
+         "supercell": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
+                       "description": "초격자 배수 (기본 [2,2,2])"},
+         "vacancies": {"type": "array", "items": {"type": "object", "properties": {
+             "element": {"type": "string"}, "count": {"type": "integer"}}, "required": ["element"]}},
+         "substitutions": {"type": "array", "items": {"type": "object", "properties": {
+             "from": {"type": "string"}, "to": {"type": "string"}, "count": {"type": "integer"}},
+             "required": ["from", "to"]}}},
+         "required": ["base"]}},
+    {"name": "make_slab",
+     "description": "bulk 구조에서 (hkl) 표면 슬랩을 만들어 띄운다. 원하면 흡착 분자 하나를 가운데 흡착 자리에 올린다.",
+     "input_schema": {"type": "object", "properties": {
+         "base": {"type": "string", "description": "원본 bulk 구조 id"},
+         "miller": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3},
+         "layers": {"type": "integer", "description": "원자층 수 (기본 4, 2~8)"},
+         "vacuum": {"type": "number", "description": "진공 두께 Å (기본 12)"},
+         "adsorbate": {"type": "string", "enum": list(builder.ADSORBATES)},
+         "site": {"type": "string", "enum": ["ontop", "bridge", "hollow"]}},
+         "required": ["base", "miller"]}},
+    {"name": "xrd_pattern",
+     "description": "bulk 구조의 Cu Kα 분말 XRD 피크(2θ, 상대세기, d, hkl)를 계산하고 화면에 패턴 패널을 띄운다.",
+     "input_schema": {"type": "object", "properties": {
+         "id": {"type": "string", "description": "구조 id. 생략하면 현재 구조"}}}},
+    {"name": "analyze_structure",
+     "description": "구조의 공간군, 격자, 밀도, 원소별 배위수, 최단 원자 간 거리, 너무 가까운 원자쌍을 계산한다.",
+     "input_schema": {"type": "object", "properties": {
+         "id": {"type": "string", "description": "구조 id. 생략하면 현재 구조"}}}},
 ]
 
 
 class XRAgent(front.Agent):
-    """front.Agent에 결정구조 payload 생성과 set_view 도구를 더한 것."""
+    """front.Agent에 결정구조 payload 생성, 화면 제어(set_view), 구조 생성·분석 도구를 더한 것."""
 
     def __init__(self, mp):
         super().__init__(mp)
-        self.structures = {}     # mp_id -> payload (이 세션에서 조회한 것)
+        self.structures = {}     # id -> payload (이 세션에서 띄운 것)
+        self.objs = {}           # id -> pymatgen Structure (생성 도구의 원본)
+        self.counter = {}
+        self.current = None      # 화면에 떠 있는 구조 id (클라이언트 context가 우선)
         self.turn_structs, self.turn_view = [], {}
 
+    # ---- 구조 등록
+    def _new_id(self, base, kind):
+        n = self.counter[kind] = self.counter.get(kind, 0) + 1
+        return f"{base}/{kind}{n}" if base else f"{kind}{n}"
+
+    def _show(self, p, obj=None):
+        self.structures[p["mp"]] = p
+        if obj is not None:
+            self.objs[p["mp"]] = obj
+        self.turn_structs = [s for s in self.turn_structs if s["mp"] != p["mp"]] + [p]
+        self.current = p["mp"]
+        return p
+
+    def _bulk_payload(self, structure, sid, **kw):
+        p = crystal.payload(structure, sid, **kw)
+        try:
+            p["extra"]["xrd"] = builder.xrd_pattern(structure)
+        except Exception as e:
+            print(f"[xrd] {sid} 실패: {e}")
+        return p
+
+    def _obj(self, sid):
+        sid = sid or self.current
+        if not sid or sid not in self.objs:
+            raise builder.BuildError(f"구조 {sid!r}가 없습니다. 먼저 get_material로 조회하거나 파일을 올리세요.")
+        return sid, self.objs[sid]
+
+    def add_upload(self, filename, data):
+        s = builder.load_file(filename, data)
+        sid = self._new_id(None, "upload")
+        p = self._bulk_payload(s, sid, name=Path(filename).name, source=f"업로드: {Path(filename).name}",
+                               standardize=False, kind="upload")
+        return self._show(p, s), builder.analyze(s)
+
+    # ---- 도구
     def tool(self, name, args):
+        try:
+            return self._xr_tool(name, args)
+        except builder.BuildError as e:
+            return {"error": str(e)}, None
+        except Exception as e:
+            return {"error": f"{type(e).__name__}: {e}"}, None
+
+    def _xr_tool(self, name, args):
         if name == "set_view":
-            v = {k: args[k] for k in ("mp_id", "cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin")
+            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin", "xrd")
                  if k in args}
-            if "mp_id" in v and v["mp_id"] not in self.structures:
-                return {"error": f"{v['mp_id']}는 아직 조회하지 않았습니다. 먼저 get_material."}, None
+            sid = args.get("id") or args.get("mp_id")
+            if sid:
+                if sid not in self.structures:
+                    return {"error": f"{sid}는 아직 띄운 적이 없습니다. 먼저 get_material 또는 생성 도구."}, None
+                v["mp_id"] = sid
+                self.current = sid
             if "plane" in v:
                 v["plane"] = [max(-3, min(3, int(x))) for x in v["plane"]][:3]
             self.turn_view.update(v)
             return {"ok": True, "applied": v}, None
+
+        if name == "make_supercell":
+            base, s = self._obj(args.get("base"))
+            sc, scale = builder.make_supercell(s, args["scale"])
+            sid = self._new_id(base, "super")
+            p = crystal.payload(sc, sid, name=f"{sc.composition.reduced_formula} {'×'.join(map(str, scale))} 초격자",
+                                standardize=False, kind="supercell", bonds=builder.parent_bonds(s),
+                                source=self.structures.get(base, {}).get("source", ""))
+            self._show(p, sc)
+            return dict(id=sid, scale=scale, nsites=len(sc), formula=sc.composition.formula), None
+
+        if name == "make_defect":
+            base, s = self._obj(args.get("base"))
+            d = builder.make_defect(s, args.get("supercell") or (2, 2, 2), args.get("vacancies") or (),
+                                    args.get("substitutions") or ())
+            st, sid = d["structure"], self._new_id(base, "defect")
+            n_parent = len(builder.conventional(s)) * int(__import__("numpy").prod(d["scale"]))
+            label = ", ".join(f"{c['element']}→{c['new']}" if c["kind"] == "치환" else f"{c['element']} 공공"
+                              for c in d["changes"])
+            p = crystal.payload(st, sid, name=f"{s.composition.reduced_formula} 결함 ({label})", standardize=False,
+                                kind="defect", highlight=d["highlight"], bonds=d["bonds"],
+                                extra=dict(vacancies=d["vacancy_frac"], changes=d["changes"]),
+                                source=self.structures.get(base, {}).get("source", ""))
+            self._show(p, st)
+            return dict(id=sid, supercell=d["scale"], parent_sites=n_parent, nsites=len(st),
+                        formula=st.composition.formula, changes=d["changes"],
+                        concentration_percent=round(100 * len(d["changes"]) / n_parent, 2),
+                        note="기하학적 모델 (구조 완화 안 함)"), None
+
+        if name == "make_slab":
+            base, s = self._obj(args.get("base"))
+            r = builder.make_slab(s, args["miller"], args.get("layers", 4), args.get("vacuum", 12.0),
+                                  args.get("adsorbate"), args.get("site", "ontop"))
+            st, sid, info = r["structure"], self._new_id(base, "slab"), r["info"]
+            hkl = "".join(str(x) for x in info["miller"])
+            name_ = f"{s.composition.reduced_formula}({hkl}) 슬랩" + (f" + {info['adsorbate']}" if info.get("adsorbate") else "")
+            p = crystal.payload(st, sid, name=name_, standardize=False, kind="slab", highlight=r["highlight"],
+                                bonds=r["bonds"], extra=dict(slab=info, ads_sites=r["ads_sites"]),
+                                source=self.structures.get(base, {}).get("source", ""))
+            self._show(p, st)
+            return dict(id=sid, nsites=len(st), formula=st.composition.formula, lateral_size_A=[
+                round(x, 2) for x in st.lattice.abc[:2]], adsorption_site_counts=r["ads_sites"],
+                note="기하학적 모델 (구조 완화·표면 재구성 안 함)", **info), None
+
+        if name == "xrd_pattern":
+            sid, s = self._obj(args.get("id"))
+            if self.structures.get(sid, {}).get("kind") in ("slab", "defect"):
+                return {"error": "슬랩·결함 모델의 분말 XRD는 의미가 없습니다. bulk 구조 id를 쓰세요."}, None
+            x = self.structures.get(sid, {}).get("extra", {}).get("xrd") or builder.xrd_pattern(s)
+            self.turn_view.update(xrd=True, mp_id=sid)
+            return dict(id=sid, **x), None
+
+        if name == "analyze_structure":
+            sid, s = self._obj(args.get("id"))
+            return dict(id=sid, **builder.analyze(s)), None
+
         res, mp_id = super().tool(name, args)
         if name == "get_material" and mp_id:
             try:
                 if mp_id not in self.structures:
                     raw, _ = self.mp.get(mp_id)
-                    self.structures[mp_id] = crystal.from_raw(raw, mp_id)
-                p = self.structures[mp_id]
-                self.turn_structs = [s for s in self.turn_structs if s["mp"] != mp_id] + [p]
+                    obj = __import__("pymatgen.core", fromlist=["Structure"]).Structure.from_dict(raw["structure"])
+                    p = self._bulk_payload(obj, mp_id, props=crystal.props_from_raw(raw))
+                    self.objs[mp_id] = obj
+                else:
+                    p = self.structures[mp_id]
+                self._show(p)
                 res = dict(res, xr_display=f"{p['cell_kind']} 셀 {len(p['species'])}원자로 화면에 표시됨")
             except Exception as e:
                 res = dict(res, xr_display=f"구조 표시 실패: {type(e).__name__}: {e}")
@@ -86,8 +242,12 @@ class XRAgent(front.Agent):
     def ask_xr(self, text, context=None):
         self.turn_structs, self.turn_view = [], {}
         prefix = ""
-        if context and context.get("formula"):
-            prefix = f"[화면: {context.get('name') or context['formula']} {context.get('mp', '')} 표시 중]\n"
+        if context:
+            cid = context.get("id") or context.get("mp")
+            if cid in self.structures:
+                self.current = cid
+            if context.get("formula"):
+                prefix = f"[화면: {context.get('name') or context['formula']} (id {cid or '-'}) 표시 중]\n"
         out = self.ask(prefix + text)
         show = self.turn_view.get("mp_id") or (self.turn_structs[-1]["mp"] if self.turn_structs else None)
         return dict(answer=out["answer"], followups=out["followups"], structures=self.turn_structs,
@@ -188,6 +348,37 @@ def transcribe(audio: UploadFile = File(...)):
         return {"text": text}
     finally:
         os.unlink(f.name)
+
+
+@app.post("/api/upload")
+def upload(file: UploadFile = File(...), session_id: str = Form("", alias="session"),
+           explain: bool = Form(True)):
+    """구조 파일(CIF, POSCAR/CONTCAR/.vasp, XYZ)을 올린다. explain=true면 AI 해석까지 한 번에 돌려준다."""
+    sid = session_id or uuid.uuid4().hex
+    ag, lock = session(sid)
+    if not lock.acquire(timeout=120):
+        raise HTTPException(429, "이전 질문을 처리 중입니다.")
+    try:
+        try:
+            p, analysis = ag.add_upload(file.filename or "structure", file.file.read())
+        except builder.BuildError as e:
+            raise HTTPException(400, str(e))
+        print(f"[upload] {sid[:6]} {file.filename} → {p['mp']} {len(p['species'])}원자")
+        if not explain:
+            return dict(answer="", followups=[], structures=[p], show=p["mp"], view={}, analysis=analysis,
+                        session=sid)
+        res = ag.ask_xr(f"방금 구조 파일 {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
+                        f"analyze_structure로 확인하고 어떤 구조인지 해석해줘.",
+                        dict(id=p["mp"], formula=p["formula"], name=p["name"]))
+        res["structures"] = [p] + [s for s in res["structures"] if s["mp"] != p["mp"]]
+        res["show"] = res["show"] or p["mp"]
+        return dict(res, analysis=analysis, session=sid)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"{type(e).__name__}: {e}")
+    finally:
+        lock.release()
 
 
 @app.get("/api/structure/{mp_id}")

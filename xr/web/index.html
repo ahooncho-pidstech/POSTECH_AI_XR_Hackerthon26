@@ -144,9 +144,12 @@ function build(){
       const g=[f[0]+a+sx,f[1]+b+sy,f[2]+c+sz];
       if(g.some(v=>v>n+eps)) continue;
       const key=g.map(v=>v.toFixed(3)).join(',')+d.species[j]; if(seen.has(key)) continue; seen.add(key);
-      atoms.push({el:d.species[j], p:f2c(L,g)}); }});
-  const centre = f2c(L,[n/2,n/2,n/2]);
-  const span = Math.max(...L.map(v=>v.length()))*n;
+      atoms.push({el:d.species[j], p:f2c(L,g), j}); }});
+  let centre = f2c(L,[n/2,n/2,n/2]);
+  let span = Math.max(...L.map(v=>v.length()))*n;
+  if(d.kind==='slab'){   // 슬랩: 진공을 빼고 원자들이 있는 범위로 크기·중심을 잡는다
+    const bb=new THREE.Box3().setFromPoints(atoms.map(a=>a.p)); centre=bb.getCenter(new THREE.Vector3());
+    span=Math.max(bb.getSize(new THREE.Vector3()).length()*0.8, 4); }
   const sc = 0.34/span; model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
   const sg = new THREE.SphereGeometry(1,28,18);
   for(const el of new Set(atoms.map(a=>a.el))){
@@ -155,6 +158,13 @@ function build(){
     const m=new THREE.Matrix4(); list.forEach((a,i)=>{m.makeScale(r,r,r).setPosition(a.p); mesh.setMatrixAt(i,m);});
     model.add(mesh);
   }
+  // 결함·흡착 강조: highlight 원자에 노란 껍질, 공공 자리에 빈 와이어 구
+  const hl=new Set(d.highlight||[]);
+  if(hl.size){ const hg=new THREE.SphereGeometry(1,20,14), hm=new THREE.MeshBasicMaterial({color:0xffd54a,transparent:true,opacity:.35,depthWrite:false});
+    atoms.filter(a=>hl.has(a.j)).forEach(a=>{const r=(d.radii?.[a.el]??.6)*1.45; const s=new THREE.Mesh(hg,hm); s.scale.setScalar(r); s.position.copy(a.p); model.add(s);}); }
+  for(const v of d.extra?.vacancies||[]){ const r=(d.radii?.[v.element]??.6), f=v.frac;
+    const s=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),new THREE.MeshBasicMaterial({color:0xff6b6b,wireframe:true,transparent:true,opacity:.8}));
+    s.position.copy(f2c(L,f)); model.add(s); }
   if(S.bonds){ const bl=[];
     for(let i=0;i<atoms.length;i++)for(let j=i+1;j<atoms.length;j++){
       const k=[atoms[i].el,atoms[j].el].sort().join('-'), cut=d.bonds[k]; if(!cut) continue;

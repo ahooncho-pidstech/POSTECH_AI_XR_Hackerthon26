@@ -108,18 +108,34 @@ def bond_cutoffs(s):
 
 
 # ---------------------------------------------------------------- payload
-def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source="Materials Project"):
+NO_SYMMETRY = dict(axes=[], rotoinv=[], mirrors=[], inversion=False, spacegroup="", sg_number=1, pointgroup="")
+
+
+def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source="Materials Project",
+            standardize=True, kind="bulk", highlight=(), extra=None, bonds=None):
+    """standardize=False: 주어진 셀을 그대로 그린다 (결함 초격자·슬랩·업로드 원본).
+    이때는 점군 대칭요소를 그리지 않는다 (결함·표면이 대칭을 깨므로).
+    mp 필드는 물질 id다: MP면 mp-id, 생성·업로드 구조면 'mp-149/defect1', 'upload1' 같은 세션 내 id."""
     if isinstance(structure, dict):
         structure = Structure.from_dict(structure)
-    sga = SpacegroupAnalyzer(structure, symprec=SYMPREC)
-    cell = sga.get_conventional_standard_structure()
-    cell_kind = "conventional"
-    if len(cell) > MAX_CONV_SITES:
-        cell, cell_kind = sga.get_primitive_standard_structure(), "primitive"
-    sym = symmetry_elements(cell)
+    if standardize:
+        sga = SpacegroupAnalyzer(structure, symprec=SYMPREC)
+        cell = sga.get_conventional_standard_structure()
+        cell_kind = "conventional"
+        if len(cell) > MAX_CONV_SITES:
+            cell, cell_kind = sga.get_primitive_standard_structure(), "primitive"
+        sym = symmetry_elements(cell)
+    else:
+        cell, cell_kind, sym = structure, "as_is", dict(NO_SYMMETRY)
+        try:
+            sga = SpacegroupAnalyzer(cell, symprec=SYMPREC)
+            sym.update(spacegroup=sga.get_space_group_symbol(), sg_number=sga.get_space_group_number())
+        except Exception:
+            pass
     els = sorted({sp.symbol for sp in cell.species})
     formula = cell.composition.reduced_formula
     return dict(
+        id=mp_id, kind=kind, highlight=[int(i) for i in highlight], extra=extra or {},
         key=formula, name=name or formula, formula=formula, mp=mp_id, source=source, cell_kind=cell_kind,
         lattice=np.round(cell.lattice.matrix, 5).tolist(),
         abc=[round(x, 4) for x in cell.lattice.abc],
@@ -127,7 +143,7 @@ def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source=
         species=[sp.symbol for sp in cell.species],
         Z=[int(sp.Z) for sp in cell.species],
         frac=np.round(cell.frac_coords % 1.0, 5).tolist(),
-        bonds=bond_cutoffs(cell),
+        bonds=bonds if bonds is not None else bond_cutoffs(cell),
         colors={e: color_hex(e) for e in els}, radii={e: draw_radius(e) for e in els},
         system=crystal_system_ko(sym["sg_number"]),
         desc=desc, topics=list(topics), props=props or {}, **sym)
