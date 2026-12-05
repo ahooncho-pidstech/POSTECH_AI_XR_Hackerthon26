@@ -1,7 +1,7 @@
-"""강의용 기본 물질 12개를 MP에서 받아 web/presets.json 으로 만든다 (앱 첫 화면·오프라인용).
+"""강의용 기본 결정(MP)과 분자(PubChem)를 받아 web/presets.json 으로 만든다 (앱 첫 화면·오프라인용).
 
     ..\\.venv\\Scripts\\python make_presets.py
-설명·강의 토픽은 참고용 crystal-xr/build_data.py 에서 가져온 것.
+결정 설명·강의 토픽 중 앞의 12개는 참고용 crystal-xr/build_data.py 에서 가져온 것.
 """
 import json, sys
 from pathlib import Path
@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import front  # noqa: E402
 import crystal  # noqa: E402
+import molecule  # noqa: E402
 
 PRESETS = [
     ("Cu", "구리 (FCC)", "mp-30", "면심입방(FCC). 배위수 12, 충진율 74%. 조밀면 {111}이 ABCABC로 쌓임.",
@@ -36,6 +37,43 @@ PRESETS = [
      ["점군 예시", "선형 배위"]),
     ("TiO2", "루타일 TiO₂", "mp-2657", "정방정계. Ti가 찌그러진 O 8면체 중심. c축 방향으로 8면체가 모서리 공유 사슬.",
      ["정방정계", "4₂ 나사축, 미끄럼면 (공간군)"]),
+    # 탄소 동소체·공유결합 골격 (오비탈 보기에서 혼성이 보인다)
+    ("다이아몬드", "다이아몬드 C", "mp-66", "모든 C가 sp³ 혼성으로 이웃 4개와 정사면체 σ 결합. Si와 같은 다이아몬드 구조. "
+     "3차원 σ 결합 망이라 매우 단단하고 절연체.", ["sp³ 혼성 (결정)", "다이아몬드 구조 = FCC + 2원자 basis", "흑연과 동소체 비교"]),
+    ("흑연", "흑연 C", "mp-48", "C가 sp² 혼성으로 육각 그물(그래핀 층)을 만들고, 남은 p 오비탈이 층 전체로 π 비편재화 → 층 방향 전기 전도. "
+     "층 사이는 약한 반데르발스 힘 (ABAB 적층).", ["sp² 혼성 + π 비편재화", "층상 구조·반데르발스 결합", "다이아몬드와 동소체 비교"]),
+    ("h-BN", "육방정 질화붕소 h-BN", "mp-984", "흑연과 같은 육각 층 구조에 B와 N이 번갈아. 둘 다 sp². "
+     "π 전자가 N 쪽에 치우쳐 절연체 ('하얀 흑연').", ["흑연과 등전자 구조", "sp² 층상 구조", "극성 공유결합"]),
+    ("CaCO3", "방해석 CaCO₃", "mp-3953", "CO₃²⁻ 이온의 C는 sp² 평면 삼각형(120°)이고 π 결합이 세 C-O에 비편재화(공명). "
+     "Ca²⁺와는 이온결합. 삼방정.", ["분자 이온이 든 이온결정", "CO₃²⁻의 sp² 혼성과 공명", "복굴절"]),
+    ("SiO2", "α-석영 SiO₂", "mp-7000", "Si가 O 4개와 정사면체(SiO₄)를 이루고 꼭짓점 O를 공유하는 3차원 망. "
+     "나선형으로 배열되어 거울면이 없는 키랄 결정이고 압전성이 있다.", ["SiO₄ 정사면체 망", "키랄 공간군·나선축", "압전성"]),
+]
+
+# (버튼 이름, 표시 이름, PubChem 영어 이름, 설명, 토픽)
+MOLECULES = [
+    ("메테인", "메테인 CH₄", "methane", "C의 sp³ 혼성 오비탈 4개가 H의 1s와 머리를 맞대 σ 결합. 정사면체, H-C-H 109.5°.",
+     ["sp³ 혼성", "σ 결합 = 오비탈 머리 맞대기", "점군 Td"]),
+    ("에틸렌", "에틸렌 C₂H₄", "ethylene", "sp² 탄소 2개. C=C는 σ 1개 + π 1개. 남은 p 오비탈이 옆으로 겹쳐 π 결합 → C=C 축 회전이 막힘.",
+     ["sp² 혼성", "π 결합 = p 오비탈 옆 겹침", "Hückel: π(ψ1)와 π*(ψ2)"]),
+    ("아세틸렌", "아세틸렌 C₂H₂", "acetylene", "sp 탄소, 직선형 180°. C≡C = σ 1개 + 서로 수직한 π 2개.",
+     ["sp 혼성", "삼중결합 = σ + π + π", "점군 D∞h"]),
+    ("벤젠", "벤젠 C₆H₆", "benzene", "sp² 탄소 6개 고리. p 오비탈 6개가 고리 전체로 겹쳐 π 전자가 비편재화 → 방향족 (π 전자 6 = 4n+2).",
+     ["방향족성 (Hückel 4n+2)", "π 분자오비탈: 축퇴된 HOMO 2개", "점군 D6h"]),
+    ("뷰타다이엔", "1,3-뷰타다이엔", "1,3-butadiene", "공액 다이엔. Hückel ψ1~ψ4에서 마디가 0,1,2,3개로 늘어난다. HOMO ψ2, LUMO ψ3.",
+     ["π 공액", "분자오비탈의 마디(node)", "HOMO/LUMO (딜스-알더)"]),
+    ("사이클로헥세인", "사이클로헥세인 (의자형)", "cyclohexane", "sp³ 탄소만의 고리. 의자형이라 결합각이 정사면체각에 가까워 고리 무리가 거의 없다. 축/적도 방향 H.",
+     ["형태(conformation)", "의자형: 축·적도 수소", "점군 D3d"]),
+    ("폼알데하이드", "폼알데하이드 H₂CO", "formaldehyde", "카보닐 C=O. O는 sp², 비공유 전자쌍 2개가 분자 평면 안에. π 결합 전자는 전기음성도가 큰 O 쪽으로 치우친다.",
+     ["카보닐 sp²", "O의 비공유 전자쌍", "극성 π 결합"]),
+    ("피리딘", "피리딘 C₅H₅N", "pyridine", "N이 든 방향족 고리. N의 비공유쌍은 고리 평면 안의 sp² 오비탈에 있어 π계에 끼지 않는다 → 염기성.",
+     ["헤테로 방향족", "비공유쌍 위치와 염기성", "피롤과 비교"]),
+    ("피롤", "피롤 C₄H₄NH", "pyrrole", "N의 비공유쌍이 p 오비탈에 들어가 π계에 참여 → π 전자 6개로 방향족. 대신 염기성은 약하다.",
+     ["비공유쌍의 공액", "5원 고리 방향족", "피리딘과 비교"]),
+    ("물", "물 H₂O", "water", "O는 sp³, 비공유쌍 2개. 비공유쌍 반발로 H-O-H 각이 정사면체각보다 작다. 점군 C2v.",
+     ["VSEPR와 혼성", "비공유쌍 반발", "점군 C2v"]),
+    ("암모니아", "암모니아 NH₃", "ammonia", "N은 sp³, 비공유쌍 1개 → 삼각뿔. 점군 C3v. 비공유쌍이 염기성의 원천.",
+     ["삼각뿔 구조", "비공유쌍과 염기성", "점군 C3v"]),
 ]
 
 
@@ -50,7 +88,17 @@ def main():
         p["key"] = key
         out.append(p)
         print(f"{key:7s} {p['spacegroup']:10s} PG {p['pointgroup']:6s} atoms {len(p['species']):3d} "
-              f"abc {p['abc']} gap {p['props'].get('band_gap')}")
+              f"abc {p['abc']} gap {p['props'].get('band_gap')} orb {bool(p.get('orb'))}")
+    pc = molecule.PubChem(front.OUT)
+    for key, name, query, desc, topics in MOLECULES:
+        rec, digest = pc.get(name=query)
+        if not rec:
+            print("실패", query, digest); continue
+        p = crystal.molecule_payload(rec, name=name, key=key, desc=desc, topics=topics)
+        out.append(p)
+        hu = p["huckel"]
+        print(f"{key:7s} {p['mp']:10s} PG {p['pointgroup']:6s} atoms {len(p['species']):3d} {p['hyb_text']} "
+              f"π {len(hu['atoms']) if hu else 0}")
     path = HERE / "web" / "presets.json"
     path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print("→", path, f"{path.stat().st_size // 1024}KB")

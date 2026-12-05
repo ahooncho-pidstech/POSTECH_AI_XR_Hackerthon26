@@ -1,5 +1,5 @@
 // 앱 셸만 캐시한다 (API 응답은 캐시하지 않음). 네트워크 우선, 실패하면 캐시.
-const CACHE = 'crystal-xr-v1';
+const CACHE = 'crystal-xr-v3';
 const SHELL = ['./', './index.html', './presets.json', './manifest.webmanifest',
   './vendor/three/build/three.module.js',
   './vendor/three/examples/jsm/controls/OrbitControls.js',

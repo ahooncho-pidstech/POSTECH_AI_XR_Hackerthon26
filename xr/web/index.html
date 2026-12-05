@@ -49,7 +49,10 @@ ul{margin:6px 0 0;padding-left:18px}
 #ask input{flex:1;font:inherit;font-size:14px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
 #mic{min-width:84px;font-weight:700}
 #mic.rec{background:var(--acc);border-color:var(--acc)}
+#meascard{position:fixed;left:max(372px,calc(50% - 340px));right:max(412px,calc(50% - 300px));bottom:16px;display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px}
+#mchart{width:100%;height:auto;display:block;cursor:pointer}
 @media(max-width:800px){
+  #meascard{left:8px;right:8px;bottom:calc(42vh + 16px)}
   #ui{top:auto;left:8px;right:8px;width:auto;height:42vh;bottom:8px}
   #agent{top:8px;left:8px;right:8px;width:auto;bottom:auto;max-height:44vh}
 }
@@ -59,7 +62,7 @@ ul{margin:6px 0 0;padding-left:18px}
 <div id="stage"></div>
 <aside id="ui">
   <h1>Crystal XR</h1>
-  <p class="sub">소재구조론(AMSE208) 결정구조를 손에 들고 돌려보기 · 데이터: Materials Project</p>
+  <p class="sub">결정구조·분자·오비탈을 손에 들고 돌려보기 (소재구조론·유기화학) · 데이터: Materials Project, PubChem</p>
   <div id="xr"><button id="bvr" disabled>VR 시작</button><button id="bar" disabled>AR(패스스루)</button></div>
   <div id="panel"></div>
   <p class="hint">PC: 드래그 회전 · 휠 확대. Quest: 그립(중지)으로 결정 잡기, 트리거로 패널 클릭, 오른쪽 스틱 좌우 회전·상하 확대, <b>A/X 버튼을 누른 채 말하기</b>.</p>
@@ -71,8 +74,9 @@ ul{margin:6px 0 0;padding-left:18px}
   <div id="heard"></div>
   <div id="answer"></div>
   <div id="fups"></div>
-  <form id="ask"><input id="q" placeholder="예: 루타일 알려줘 / 거울면 보여줘" autocomplete="off"><button id="send">보내기</button><button type="button" id="mic">말하기</button></form>
+  <form id="ask"><input id="q" placeholder="예: 루타일 알려줘 / 벤젠 π 오비탈 보여줘" autocomplete="off"><button id="send">보내기</button><button type="button" id="mic">말하기</button></form>
 </aside>
+<div id="meascard"><canvas id="mchart" width="1100" height="560"></canvas></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -91,11 +95,12 @@ const DATA = await fetch('presets.json').then(r=>r.json());
 DATA.forEach(d=>d.preset=true);
 const AXC = {2:0x38d39f,3:0xffd23f,4:0xff4d6d,6:0xb388ff};
 const LAMBDA = 1.5406; // Cu Kα, Å
-const S = {i:DATA.findIndex(d=>d.key==='TiO2'), cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1};
+const S = {i:DATA.findIndex(d=>d.key==='TiO2'), cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1,
+  orb:'off', mo:0, proc:null, j:-1, side:0, meas:'off', zone:[0,0,1], msel:null};   // j: 비교로 오른쪽에 띄운 물질(-1=없음), side: 패널에서 고르는 쪽 0=①/1=②   // proc: 공정 애니메이션 payload (ALD/스퍼터링)   // orb: off | hybrid | pi | mo (Hückel π MO, mo = ψ 번호-1)
 if (S.i<0) S.i=0;
 const A = {sid:store.get('cx.sid'), busy:'', heard:'', err:'', rec:false, want:false, scroll:0,
   tts: store.get('cx.tts')!=='0', followups:[],
-  answer:'물질 이름을 말하거나 입력해 보세요.\n예: "루타일 알려줘", "페로브스카이트 구조 보여줘", "이거 거울면 보여줘"'};
+  answer:'물질이나 분자 이름을 말하거나 입력해 보세요.\n예: "루타일 알려줘", "이거 거울면 보여줘", "벤젠의 π 결합 보여줘", "뷰타다이엔 HOMO 보여줘"'};
 
 // ---------- three setup ----------
 const stage = document.getElementById('stage');
@@ -113,7 +118,10 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.2));
 const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(1,3,2); scene.add(dl);
 const HOME = new THREE.Vector3(0, 1.35, -0.7);
 const root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // grabbed/rotated
-const model = new THREE.Group(); root.add(model);                             // Å units, scaled
+// 비교 모드: 왼쪽(①)·오른쪽(②) 두 물질. 각자 pivot에서 제자리 회전, 잡기·스틱은 root 전체.
+const pivA = new THREE.Group(), pivB = new THREE.Group(); root.add(pivA, pivB);
+const mA = new THREE.Group(), mB = new THREE.Group(); pivA.add(mA); pivB.add(mB);    // Å units, scaled
+let model = mA;                                                               // 지금 그리는 쪽 (build가 바꿔 가며 씀)
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME); controls.enableDamping = true; controls.update();
 
@@ -127,7 +135,10 @@ function sfactor(d,h,k,l){ let re=0,im=0;
   return Math.hypot(re,im); }
 function axisLabel(d,dir,n){ const r=(d.rotoinv||[]).find(x=>Math.abs(Math.abs(new THREE.Vector3(...x.dir).normalize().dot(new THREE.Vector3(...dir).normalize()))-1)<1e-3);
   if(r && (r.n>n || r.n===3)) return '-'+r.n; return String(n); }
-const isHex = d => d.system==='육방정' || (d.system==='삼방정' && Math.abs(d.angles[2]-120)<0.5);
+const isHex = d => !isMol(d) && (d.system==='육방정' || (d.system==='삼방정' && Math.abs(d.angles[2]-120)<0.5));
+const isMol = d => d.kind==='molecule';
+const two = () => S.j>=0 && S.j!==S.i && !S.proc;
+const cur = () => DATA[S.side===1 && two() ? S.j : S.i];      // 패널·정보가 가리키는 물질
 
 // ---------- build crystal ----------
 const disposeAll = g => { g.traverse(o=>{o.geometry?.dispose(); if(o.material){[].concat(o.material).forEach(m=>{m.map?.dispose();m.dispose();});}}); g.clear(); };
@@ -136,34 +147,65 @@ function textSprite(t, color='#fff'){ const c=document.createElement('canvas'); 
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); s.renderOrder=10; return s; }
 
 function build(){
-  disposeAll(model);
-  const d = DATA[S.i], L = M(d), n = S.sup?2:1, eps=1e-3;
-  const atoms=[]; const seen=new Set();
-  for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++) d.frac.forEach((f,j)=>{
-    for(let sx=0;sx<2;sx++)for(let sy=0;sy<2;sy++)for(let sz=0;sz<2;sz++){
-      const g=[f[0]+a+sx,f[1]+b+sy,f[2]+c+sz];
-      if(g.some(v=>v>n+eps)) continue;
-      const key=g.map(v=>v.toFixed(3)).join(',')+d.species[j]; if(seen.has(key)) continue; seen.add(key);
-      atoms.push({el:d.species[j], p:f2c(L,g)}); }});
-  const centre = f2c(L,[n/2,n/2,n/2]);
-  const span = Math.max(...L.map(v=>v.length()))*n;
-  const sc = 0.34/span; model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
-  const sg = new THREE.SphereGeometry(1,28,18);
-  for(const el of new Set(atoms.map(a=>a.el))){
-    const list=atoms.filter(a=>a.el===el), r=d.radii?.[el] ?? .6;
-    const mesh=new THREE.InstancedMesh(sg,new THREE.MeshStandardMaterial({color:new THREE.Color(d.colors?.[el] ?? '#cccccc'),roughness:.35,metalness:.1}),list.length);
-    const m=new THREE.Matrix4(); list.forEach((a,i)=>{m.makeScale(r,r,r).setPosition(a.p); mesh.setMatrixAt(i,m);});
-    model.add(mesh);
+  disposeAll(mA); disposeAll(mB);
+  for(const pv of [pivA,pivB]) if(pv.userData.lab){ pv.remove(pv.userData.lab); pv.userData.lab.material.map.dispose(); pv.userData.lab.material.dispose(); pv.userData.lab=null; }
+  if(measOn()) ensureMeasure();
+  if(!session) root.position.y = HOME.y + (measOn() ? .065 : 0);   // PC: 결정을 위로 (아래 차트 카드에 가리지 않게)
+  const sem = measOn() && S.meas==='sem' && MS.data?.kind==='sem' && !!MS.data.wulff;
+  const tw=two(); pivA.position.x = tw||sem ? -.21 : 0; pivB.position.x = .21; pivB.visible = tw||sem;
+  model=mA;
+  if(S.proc){ pivB.visible=false; pivA.position.x=0; buildProcess(); return; }
+  const common = tw ? Math.max(spanOf(DATA[S.i]), spanOf(DATA[S.j])) : 0;   // 비교할 땐 같은 Å 축척 (크기도 비교되게)
+  buildOne(DATA[S.i], tw||sem ? .6 : 1, common);
+  if(sem){ model=mB; buildWulff(MS.data, .6); model=mA;
+    [[pivA,'① '+DATA[S.i].name],[pivB,'② 예상 입자 모양 (Wulff)']].forEach(([pv,t])=>{ const l=labelSprite(t,'#ffffff',.028); l.position.y=.17; pv.add(l); pv.userData.lab=l; }); }
+  else if(tw){ model=mB; buildOne(DATA[S.j], .6, common); model=mA;
+    [[pivA,'① '+DATA[S.i].name],[pivB,'② '+DATA[S.j].name]].forEach(([pv,t])=>{ const l=labelSprite(t,'#ffffff',.028); l.position.y=.17; pv.add(l); pv.userData.lab=l; }); }
+}
+function spanOf(d){ if(isMol(d)) return 2*Math.max(1.2,...d.xyz.map(p=>Math.hypot(...p)))+1.6;
+  return Math.max(...M(d).map(v=>v.length()))*(S.sup?2:1); }
+function buildOne(d, k, common){
+  const mol = isMol(d), L = mol ? null : M(d), n = S.sup&&!mol?2:1, eps=1e-3;
+  const atoms=[]; const seen=new Set(); let centre, span;
+  if(mol){   // 분자: 질량중심 기준 데카르트 좌표 (Å)
+    d.xyz.forEach((p,j)=>atoms.push({el:d.species[j], p:new THREE.Vector3(...p), j}));
+    centre = new THREE.Vector3(); span = 2*Math.max(1.2,...atoms.map(a=>a.p.length()))+1.6;
+  } else {
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++) d.frac.forEach((f,j)=>{
+      for(let sx=0;sx<2;sx++)for(let sy=0;sy<2;sy++)for(let sz=0;sz<2;sz++){
+        const g=[f[0]+a+sx,f[1]+b+sy,f[2]+c+sz];
+        if(g.some(v=>v>n+eps)) continue;
+        const key=g.map(v=>v.toFixed(3)).join(',')+d.species[j]; if(seen.has(key)) continue; seen.add(key);
+        atoms.push({el:d.species[j], p:f2c(L,g), j, g}); }});
+    centre = f2c(L,[n/2,n/2,n/2]);
+    span = Math.max(...L.map(v=>v.length()))*n;
   }
-  if(S.bonds){ const bl=[];
+  const sc = 0.34*k/(common||span); model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
+  model.rotation.set(mol ? -1.0 : 0, 0, 0);   // 분자는 주축 정렬(평면=xy)돼 오므로 기울여 p 오비탈이 옆으로 보이게
+  if(!mol && d===DATA[S.i] && measOn() && S.meas==='saed') saedOrient(d, L, centre, sc, span);
+  const sg = new THREE.SphereGeometry(1,28,18);
+  const shrink = S.orb!=='off' && (mol || d.orb) ? .55 : 1;   // 오비탈을 볼 때는 원자를 작게
+  const hl = mol ? null : highlighter(d, L);                   // 측정 차트에서 고른 면·원소 → 그 원자만 빛나고 나머지는 흐리게
+  for(const el of new Set(atoms.map(a=>a.el))){
+    const all=atoms.filter(a=>a.el===el), r=(d.radii?.[el] ?? .6)*shrink;
+    for(const [list,on] of hl ? [[all.filter(hl),1],[all.filter(a=>!hl(a)),0]] : [[all,-1]]){ if(!list.length) continue;
+      const mat=new THREE.MeshStandardMaterial({color:new THREE.Color(d.colors?.[el] ?? '#cccccc'),roughness:.35,metalness:.1});
+      if(on===1){ mat.emissive=new THREE.Color(0xff5c93); mat.emissiveIntensity=.5; }
+      if(on===0){ mat.transparent=true; mat.opacity=.15; mat.depthWrite=false; }
+      const rr = on===1 ? r*1.15 : r, mesh=new THREE.InstancedMesh(sg,mat,list.length);
+      const m=new THREE.Matrix4(); list.forEach((a,i)=>{m.makeScale(rr,rr,rr).setPosition(a.p); mesh.setMatrixAt(i,m);});
+      model.add(mesh); }
+  }
+  if(S.bonds && mol) molBonds(d, atoms);
+  if(S.bonds && !mol){ const bl=[];
     for(let i=0;i<atoms.length;i++)for(let j=i+1;j<atoms.length;j++){
       const k=[atoms[i].el,atoms[j].el].sort().join('-'), cut=d.bonds[k]; if(!cut) continue;
       if(atoms[i].p.distanceTo(atoms[j].p)<cut) bl.push([atoms[i].p,atoms[j].p]); }
-    if(bl.length){ const cg=new THREE.CylinderGeometry(.11,.11,1,10); const mesh=new THREE.InstancedMesh(cg,new THREE.MeshStandardMaterial({color:0xc9d3ee,roughness:.5}),bl.length);
+    if(bl.length){ const cg=new THREE.CylinderGeometry(.11,.11,1,10); const mesh=new THREE.InstancedMesh(cg,new THREE.MeshStandardMaterial({color:0xc9d3ee,roughness:.5,...(hl?{transparent:true,opacity:.3,depthWrite:false}:{})}),bl.length);
       const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
       bl.forEach(([p,r],i)=>{const v=r.clone().sub(p); q.setFromUnitVectors(up,v.clone().normalize()); m.compose(p.clone().add(r).multiplyScalar(.5),q,new THREE.Vector3(1,v.length(),1)); mesh.setMatrixAt(i,m);});
       model.add(mesh);} }
-  if(S.cell){ const pts=[];
+  if(S.cell && !mol){ const pts=[];
     for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++){
       const o=[a,b,c]; const C=(x,y,z)=>f2c(L,[o[0]+x,o[1]+y,o[2]+z]);
       [[0,0,0,1,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[1,1,0,0,1,0],[1,1,0,1,0,0],[1,1,0,1,1,1],[1,0,1,0,0,1],[1,0,1,1,1,1],[1,0,1,1,0,0],[0,1,1,1,1,1],[0,1,1,0,0,1],[0,1,1,0,1,0]]
@@ -182,7 +224,8 @@ function build(){
   if(S.mirrors){ d.mirrors.forEach(nv=>{ const p=new THREE.Mesh(new THREE.PlaneGeometry(span*1.25,span*1.25),
       new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
     p.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...nv).normalize()); p.position.copy(centre); model.add(p); }); }
-  if(S.plane && (S.h||S.k||S.l)){ const hk=[S.h,S.k,S.l];
+  if(S.orb!=='off' && (mol || d.orb)) drawOrbitals(d, atoms);
+  if(S.plane && !mol && (S.h||S.k||S.l)){ const hk=[S.h,S.k,S.l];
     const corners=[]; for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++) corners.push([x*n,y*n,z*n]);
     const val=f=>hk[0]*f[0]+hk[1]*f[1]+hk[2]*f[2]; const vs=corners.map(val); const lo=Math.min(...vs), hi=Math.max(...vs);
     const edges=[]; corners.forEach((p,i)=>corners.forEach((q,j)=>{ if(j>i && [0,1,2].filter(t=>p[t]!==q[t]).length===1) edges.push([p,q]); }));
@@ -199,23 +242,385 @@ function build(){
       model.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(C),new THREE.LineBasicMaterial({color:0xff5c93}))); } }
 }
 
+function saedOrient(d, L, centre, sc, span){
+  const z=f2c(L,S.zone).normalize(), q=new THREE.Quaternion().setFromUnitVectors(z,new THREE.Vector3(0,0,1));
+  const sp=MS.data?.kind==='saed' ? MS.data.spots.find(p=>p.I>.05) : null;
+  if(sp){ const R=recip(L), G=R[0].clone().multiplyScalar(sp.hkl[0]).add(R[1].clone().multiplyScalar(sp.hkl[1])).add(R[2].clone().multiplyScalar(sp.hkl[2])).applyQuaternion(q);
+    const da=Math.atan2(sp.g[1],sp.g[0])-Math.atan2(G.y,G.x); q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),da)); }
+  model.quaternion.copy(q); model.position.copy(centre).applyQuaternion(q).multiplyScalar(-sc); pivA.rotation.set(0,0,0);
+  const len=span*1.5, g=new THREE.Group(), col=0xffd23f;
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(span*.008,span*.008,len,8),new THREE.MeshBasicMaterial({color:col})));
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(span*.04,span*.1,16),new THREE.MeshBasicMaterial({color:col})); tip.position.y=len/2; g.add(tip);
+  const s=textSprite(`[${S.zone.join(' ')}]`,'#ffd23f'); s.position.y=len/2+span*.12; s.scale.setScalar(span*.14); g.add(s);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),z); g.position.copy(centre); model.add(g); }
+
+// ---------- 측정 시뮬레이션 (XRD · TEM 회절 · EELS · SEM 모양) — 차트를 누르면 결정에 면/원자 강조 ----------
+const MS = {data:null, key:'', loading:false, err:''};
+const MEAS = {xrd:'XRD', saed:'TEM 회절', eels:'EELS', sem:'SEM 모양'};
+const measOn = () => S.meas!=='off' && !S.proc && !isMol(DATA[S.i]);
+async function ensureMeasure(){
+  if(!measOn()) return;
+  const d=DATA[S.i], key=`${d.mp}|${S.meas}|${S.zone.join(',')}`; if(MS.key===key) return;
+  Object.assign(MS,{key, loading:true, err:'', data:null}); renderAll();
+  try{ const r=await api(`/api/measure/${encodeURIComponent(d.mp)}?kind=${S.meas}&zone=${S.zone.join(',')}`); if(MS.key===key) MS.data=r; }
+  catch(e){ if(MS.key===key) MS.err='계산 실패: '+e.message; }
+  if(MS.key===key){ MS.loading=false; build(); renderAll(); } }
+function setMeas(k){ S.meas=k; S.msel=null; if(k!=='off'){ S.j=-1; S.side=0; } if(k==='saed') S.spin=false; }
+const hklEq = (a,b) => a && b && a.length===b.length && a.every((v,i)=>v===b[i]);
+const hklStr = h => `(${h.join(' ')})`;
+function measSelect(sel){ S.msel=sel; if(sel?.hkl){ [S.h,S.k,S.l]=sel.hkl; S.plane=true; } }
+function measPress(id){ const m=MS.data; if(!m) return; const n=+id.slice(4);
+  if(id.startsWith('ms:p')){ const p=m.peaks[n]; measSelect({hkl:p.hkl, label:`${p.fam.join(', ')} · 2θ=${p.tt}° · d=${p.d} Å · I=${p.I}`}); }
+  if(id.startsWith('ms:s')){ const p=m.spots[n]; measSelect({hkl:p.hkl, label:`${hklStr(p.hkl)} 회절점 · d=${p.d} Å · 세기 ${p.I}`}); }
+  if(id.startsWith('ms:e')){ const e=m.edges[n]; measSelect({el:e.el, label:`${e.el} ${e.edge} 흡수단 · 시작 ≈ ${e.onset_eV} eV (계산)`}); }
+  if(id.startsWith('ms:f')){ const f=m.wulff.facets[n]; measSelect({hkl:f.hkl, label:`{${f.hkl.join(' ')}} 면 · 넓이 ${(f.area*100).toFixed(1)}% · γ = ${f.e_surf} J/m²`}); }
+  build(); renderAll(); }
+
+// 원자 강조 규칙: 면 강조면 그 (hkl) 면 위(±0.35 Å)의 원자, 원소 강조면 그 원소
+function highlighter(d, L){ const hl = measOn() && S.msel && d===DATA[S.i] ? S.msel : null; if(!hl) return null;
+  if(hl.el) return a=>a.el===hl.el;
+  if(hl.hkl && L){ const [h,k,l]=hl.hkl, R=recip(L), G=R[0].clone().multiplyScalar(h).add(R[1].clone().multiplyScalar(k)).add(R[2].clone().multiplyScalar(l)).length();
+    if(!G) return null; const dsp=1/G; return a=>{ const v=h*a.g[0]+k*a.g[1]+l*a.g[2]; return Math.abs(v-Math.round(v))*dsp<.35; }; }
+  return null; }
+
+// SEM: Wulff 평형 입자 (SEM 2차전자상 느낌의 회색 + 밝은 모서리), 고른 면 가족은 분홍
+function buildWulff(m, k){ const W=m.wulff; const sc=0.34*k/2.3; model.scale.setScalar(sc); model.position.set(0,0,0); model.quaternion.identity();
+  const pos=[], col=[], sel=S.msel?.hkl, c=new THREE.Color();
+  W.tri.forEach(t=>{ const on=hklEq(t.fam,sel); t.p.forEach(p=>{ pos.push(...p); c.set(on?0xff5c93:0xb8bcc4); col.push(c.r,c.g,c.b); }); });
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals();
+  model.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,metalness:0,side:THREE.DoubleSide})));
+  model.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,20),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.7})));
+  for(const f of W.facets.slice(0,3)){ const ts=W.tri.filter(t=>hklEq(t.hkl,f.hkl)); if(!ts.length) continue;
+    const cen=new THREE.Vector3(); ts.forEach(t=>t.p.forEach(p=>cen.add(new THREE.Vector3(...p)))); cen.divideScalar(ts.length*3).multiplyScalar(1.18);
+    const s=textSprite(`{${f.hkl.join('')}}`, hklEq(f.hkl,sel)?'#ff5c93':'#ffffff'); s.position.copy(cen); s.scale.setScalar(.45); model.add(s); } }
+
+// ----- 차트 (HTML 카드와 VR 패널이 같은 캔버스 그림을 씀)
+const CP = makePanel(1100,560,.62,new THREE.Vector3(0,.93,-.62),0); CP.mesh.rotation.x=-.45;
+function drawChart(){ const P=CP, x=P.x, W=P.PW, H=P.PH, m=MS.data; bg(P);
+  const card=$('meascard'); const on=measOn(); card.style.display=on?'block':'none'; CP.mesh.visible=on && !!session;
+  if(!on) return;
+  x.fillStyle='#fff'; x.font=`700 34px ${FONT}`;
+  const title={xrd:'XRD 분말 패턴 · Cu Kα1 (피크를 누르면 결정에 그 면 표시)', saed:`TEM 전자회절 (SAED) · 정대축 [${S.zone.join(' ')}] · 200 kV`,
+    eels:'EELS 예상 스펙트럼 (흡수단을 누르면 그 원소 강조)', sem:'SEM: 평형 입자 모양 (Wulff) · 면을 누르면 결정에 표시'}[S.meas];
+  x.fillText(title,30,52);
+  const msg = MS.loading ? '계산 중… (처음 한 번은 MP 조회로 몇 초 걸립니다)' : MS.err || (!m ? '' : '');
+  if(msg || !m){ x.fillStyle=MS.err?'#ff5c93':'#9fb0d9'; x.font=`30px ${FONT}`; x.fillText(msg||'서버에 연결해야 계산할 수 있습니다.',30,120); return finishChart(); }
+  ({xrd:chartXRD, saed:chartSAED, eels:chartEELS, sem:chartSEM})[m.kind](x,W,H,m);
+  finishChart(); }
+function finishChart(){ CP.tex.needsUpdate=true; const c=$('mchart'); c.getContext('2d').clearRect(0,0,c.width,c.height); c.getContext('2d').drawImage(CP.c,0,0); }
+function axisText(x,t,X,Y,al='center'){ x.textAlign=al; x.fillText(t,X,Y); x.textAlign='left'; }
+function chartXRD(x,W,H,m){ const L=80,R=W-30,T=150,B=H-70, [a,b]=m.range, X=t=>L+(t-a)/(b-a)*(R-L);
+  x.strokeStyle='#9fb0d9'; x.lineWidth=2; x.beginPath(); x.moveTo(L,T-10); x.lineTo(L,B); x.lineTo(R,B); x.stroke();
+  x.fillStyle='#9fb0d9'; x.font=`24px ${FONT}`;
+  for(let t=a;t<=b;t+=10){ x.fillRect(X(t)-1,B,2,8); axisText(x,`${t}`,X(t),B+34); } axisText(x,'2θ (°)',R,B+62,'right');
+  let lastX=-1e9, row=0;
+  m.peaks.forEach((p,i)=>{ const px=X(p.tt), py=B-(B-T)*p.I/100, sel=hklEq(S.msel?.hkl,p.hkl);
+    x.strokeStyle=sel?'#ff5c93':'#dfe6ff'; x.lineWidth=sel?7:4; x.beginPath(); x.moveTo(px,B); x.lineTo(px,py); x.stroke();
+    if(p.I>=8 || sel){ row = px-lastX<70 ? row+1 : 0; lastX=px; x.fillStyle=sel?'#ff5c93':'#eef2ff'; x.font=`${sel?'700 ':''}22px ${FONT}`; axisText(x,p.fam[0].replace(/[()]/g,''),px,py-10-row*24); }
+    CP.hits.push({id:'ms:p'+i,x:px-10,y:T-40,w:20,h:B-T+40}); });
+  if(S.msel?.label){ x.fillStyle='#ff5c93'; x.font=`700 26px ${FONT}`; x.fillText(S.msel.label,30,92); } }
+function chartSAED(x,W,H,m){ const cx=300, cy=H/2+28, Rr=Math.min(H-130,520)/2, k=Rr/m.gmax;
+  x.fillStyle='#000'; x.beginPath(); x.arc(cx,cy,Rr+14,0,2*Math.PI); x.fill();
+  const g0=x.createRadialGradient(cx,cy,0,cx,cy,22); g0.addColorStop(0,'#fff'); g0.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g0; x.beginPath(); x.arc(cx,cy,22,0,2*Math.PI); x.fill();
+  const inner = Math.max(...m.spots.map(s=>s.d)) || 1;
+  m.spots.forEach((s,i)=>{ const px=cx+s.g[0]*k, py=cy-s.g[1]*k, r=3+9*Math.sqrt(s.I), sel=hklEq(S.msel?.hkl,s.hkl);
+    x.fillStyle='#fff'; x.beginPath(); x.arc(px,py,r,0,2*Math.PI); x.fill();
+    if(sel){ x.strokeStyle='#ff5c93'; x.lineWidth=4; x.beginPath(); x.arc(px,py,r+8,0,2*Math.PI); x.stroke(); }
+    if(s.d>inner*.7 || sel){ x.fillStyle=sel?'#ff5c93':'#9fb0d9'; x.font=`18px ${FONT}`; axisText(x,s.hkl.join(''),px,py+r+18); }
+    CP.hits.push({id:'ms:s'+i,x:px-14,y:py-14,w:28,h:28}); });
+  x.fillStyle='#eef2ff'; x.font=`26px ${FONT}`; let y=110; const tx=640;
+  for(const t of [`정대축 [${m.zone.join(' ')}] 을 따라 전자빔이 들어온다.`, '이 축에 평행한 면(hu+kv+lw=0)만', '회절점으로 나타난다. 가운데 = 투과빔.', `회절점 ${m.spots.length}개 (|g| ≤ ${m.gmax} Å⁻¹)`]){ x.fillText(t,tx,y); y+=40; }
+  if(S.msel?.label){ x.fillStyle='#ff5c93'; x.font=`700 26px ${FONT}`; for(const l of wrapLines(x,S.msel.label,W-tx-30)){ x.fillText(l,tx,y+20); y+=36; } } }
+function chartEELS(x,W,H,m){ const T=90,B=H-80; let L=40, w=300;
+  // 저손실: ZLP + 플라즈몬 (자유전자 추정, 모양은 개념도)
+  const Ep=m.plasmon.E_eV, emax=Math.max(60,Ep*2.2), X=e=>L+e/emax*w, Y=v=>B-(B-T)*Math.min(1,v);
+  x.strokeStyle='#9fb0d9'; x.lineWidth=2; x.strokeRect(L,T,w,B-T); x.strokeStyle='#dfe6ff'; x.lineWidth=3; x.beginPath();
+  for(let e=0;e<=emax;e+=emax/200){ const v=Math.exp(-((e/1.2)**2))+.45*Math.exp(-(((e-Ep)/(Ep*.22))**2)); e?x.lineTo(X(e),Y(v)):x.moveTo(X(e),Y(v)); } x.stroke();
+  x.fillStyle='#9fb0d9'; x.font=`22px ${FONT}`; axisText(x,'0',X(0),B+28); axisText(x,`${Math.round(emax)} eV`,X(emax),B+28,'right');
+  x.fillStyle='#eef2ff'; axisText(x,'ZLP',X(0)+30,T+30); axisText(x,`플라즈몬 ≈ ${Ep} eV`,X(Ep),Y(.45)-12); x.fillStyle='#9fb0d9'; axisText(x,'저손실 (자유전자 추정)',L+w/2,B+56);
+  // 코어 손실: 흡수단마다 작은 그래프 (MP FEFF XANES)
+  const E=m.edges, n=E.length; L+=w+40; const bw=n?(W-L-30-(n-1)*20)/n:0;
+  if(!n){ x.fillStyle='#9fb0d9'; x.font=`26px ${FONT}`; x.fillText('MP에 이 물질의 계산 흡수단(XANES) 데이터가 없습니다.',L,T+60); }
+  E.forEach((e,i)=>{ const bx=L+i*(bw+20), sel=S.msel?.el===e.el, x0=e.x[0], x1=e.x[e.x.length-1], XX=v=>bx+(v-x0)/(x1-x0)*bw;
+    x.strokeStyle=sel?'#ff5c93':'#9fb0d9'; x.lineWidth=sel?5:2; x.strokeRect(bx,T,bw,B-T);
+    x.strokeStyle=sel?'#ff5c93':'#dfe6ff'; x.lineWidth=3; x.beginPath(); e.x.forEach((v,j)=>{ const py=B-(B-T)*.85*e.y[j]; j?x.lineTo(XX(v),py):x.moveTo(XX(v),py); }); x.stroke();
+    x.fillStyle=sel?'#ff5c93':'#eef2ff'; x.font=`700 26px ${FONT}`; x.fillText(`${e.el} ${e.edge}`,bx+12,T+34);
+    x.font=`22px ${FONT}`; x.fillStyle='#9fb0d9'; x.fillText(`≈ ${e.onset_eV} eV`,bx+12,T+62); axisText(x,'에너지 손실 →',bx+bw/2,B+28);
+    CP.hits.push({id:'ms:e'+i,x:bx,y:T,w:bw,h:B-T}); });
+  if(m.missing?.length){ x.fillStyle='#9fb0d9'; x.font=`22px ${FONT}`; x.fillText(`흡수단 데이터 없음: ${m.missing.join(', ')}`,L,B+56); } }
+function chartSEM(x,W,H,m){ if(!m.wulff){ x.fillStyle='#9fb0d9'; x.font=`28px ${FONT}`; for(const [i,l] of wrapLines(x,m.note,W-60).entries()) x.fillText(l,30,120+i*40); return; }
+  const F=m.wulff.facets.slice(0,7), T=90, rh=Math.min(62,(H-T-30)/F.length), L=230, bwMax=W-L-300;
+  F.forEach((f,i)=>{ const y=T+i*rh, sel=hklEq(S.msel?.hkl,f.hkl);
+    x.fillStyle=sel?'#ff5c93':'#eef2ff'; x.font=`700 28px ${FONT}`; x.fillText(`{${f.hkl.join(' ')}}`,40,y+rh*.62);
+    x.fillStyle=sel?'#ff5c93':'#9fb0d9'; x.fillRect(L,y+8,Math.max(4,bwMax*f.area/F[0].area),rh-18);
+    x.fillStyle='#eef2ff'; x.font=`24px ${FONT}`; x.fillText(`${(f.area*100).toFixed(1)}% · γ ${f.e_surf} J/m²`,L+Math.max(4,bwMax*f.area/F[0].area)+14,y+rh*.62);
+    CP.hits.push({id:'ms:f'+i,x:30,y,w:W-60,h:rh}); }); }
+document.getElementById('mchart').addEventListener('click',e=>{ const c=e.currentTarget, r=c.getBoundingClientRect(), X=(e.clientX-r.left)*CP.PW/r.width, Y=(e.clientY-r.top)*CP.PH/r.height;
+  const b=CP.hits.find(b=>X>=b.x&&X<=b.x+b.w&&Y>=b.y&&Y<=b.y+b.h); if(b) press(b.id); });
+
+// 분자 결합: 결합차수만큼 막대 (이중·삼중은 π 오비탈과 수직인 평면 안에 나란히)
+function molBonds(d, atoms){
+  const list=[];
+  d.bonds.forEach(([i,j,o])=>{ const a=atoms[i].p, b=atoms[j].p, v=b.clone().sub(a).normalize();
+    const pv=d.orb?.[i]?.p?.[0] || d.orb?.[j]?.p?.[0];
+    let off = pv ? v.clone().cross(new THREE.Vector3(...pv)) : null;
+    if(!off || off.length()<.1) off = v.clone().cross(Math.abs(v.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0));
+    off.normalize();
+    const offs = o===2?[[-.09,.06],[.09,.06]] : o===3?[[0,.05],[-.14,.05],[.14,.05]] : [[0,.1]];
+    offs.forEach(([k,r])=>list.push([a.clone().addScaledVector(off,k), b.clone().addScaledVector(off,k), r])); });
+  if(!list.length) return;
+  const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,10),new THREE.MeshStandardMaterial({color:0xc9d3ee,roughness:.5}),list.length);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+  list.forEach(([p,r,w],i)=>{const v=r.clone().sub(p); q.setFromUnitVectors(up,v.clone().normalize()); m.compose(p.clone().add(r).multiplyScalar(.5),q,new THREE.Vector3(w,v.length(),w)); mesh.setMatrixAt(i,m);});
+  model.add(mesh); }
+
+// 오비탈: 혼성 로브(σ), 비공유쌍, p 오비탈(위상 +/−), H 1s, Hückel π MO
+const ORBC={sp3:0x3ddc97,sp2:0xffc23d,sp:0x4dd0ff,lp:0xc38cff,'p+':0x4f8cff,'p-':0xff5470,s:0xdddddd};
+function lobeGeometry(){ const pts=[], N=28;   // 핵에서 뾰족하게 시작해 둥글게 끝나는 물방울 (높이 1, +y 방향)
+  for(let i=0;i<=N;i++){ const t=i/N; pts.push(new THREE.Vector2(0.5*Math.pow(Math.sin(Math.PI*t),0.85)*Math.pow(t,0.3), t)); }
+  return new THREE.LatheGeometry(pts,24); }
+function drawOrbitals(d, atoms){
+  const lists={}, add=(k,p,dir,Lh,W)=>(lists[k]??=[]).push([p,dir,Lh,W]), V=a=>new THREE.Vector3(...a);
+  const hu=d.huckel, mo = S.orb==='mo' && hu ? hu.C[Math.min(S.mo,hu.C.length-1)] : null;
+  const cmax = mo ? Math.max(...mo.map(Math.abs)) : 1;
+  for(const a of atoms){ const o=d.orb?.[a.j];
+    if(S.orb==='hybrid'){
+      if(o){ o.s.forEach(v=>{ add(o.h,a.p,V(v),.9,.95); add(o.h,a.p,V(v).negate(),.28,.55); });   // 큰 로브 + 뒤쪽 작은 로브
+             o.l.forEach(v=>add('lp',a.p,V(v),.8,1.05)); }
+      else if(a.el==='H' && isMol(d)) add('s',a.p,null,.5,.5);
+    }
+    if(o && (S.orb==='hybrid' || S.orb==='pi')) o.p.forEach(v=>{ add('p+',a.p,V(v),1,1); add('p-',a.p,V(v).negate(),1,1); });
+    if(mo && o?.p?.length){ const m=hu.atoms.indexOf(a.j); if(m<0) continue;
+      const c=mo[m], s=Math.abs(c)/cmax; if(s<.04) continue;       // 계수 ≈ 0 → 마디
+      const v=V(o.p[0]), Lh=.35+.95*s, W=.45+.75*s;
+      add(c>0?'p+':'p-',a.p,v,Lh,W); add(c>0?'p-':'p+',a.p,v.clone().negate(),Lh,W); }
+  }
+  const lobe=lobeGeometry(), sph=new THREE.SphereGeometry(1,20,14), up=new THREE.Vector3(0,1,0), m=new THREE.Matrix4(), q=new THREE.Quaternion();
+  for(const [k,list] of Object.entries(lists)){
+    const mat=new THREE.MeshStandardMaterial({color:ORBC[k],emissive:ORBC[k],emissiveIntensity:.18,transparent:true,opacity:k==='s'?.35:.5,roughness:.4,depthWrite:false});
+    const mesh=new THREE.InstancedMesh(k==='s'?sph:lobe,mat,list.length);
+    list.forEach(([p,dir,Lh,W],i)=>{ if(k==='s') m.makeScale(Lh,Lh,Lh).setPosition(p);
+      else { q.setFromUnitVectors(up,dir.clone().normalize()); m.compose(p,q,new THREE.Vector3(W,Lh,W)); } mesh.setMatrixAt(i,m); });
+    mesh.renderOrder=2; model.add(mesh); }
+}
+const fx = x => `α ${x>=0?'+':'−'} ${Math.abs(x).toFixed(3)}β`;
+function moLabel(hu,k){ const tag = k===hu.homo?' HOMO':k===hu.homo+1?' LUMO':'';
+  return `ψ${k+1}${tag} (${k<=hu.homo?'점유':'비어 있음'}) · E = ${fx(hu.x[k])}`; }
+function orbLegend(){ return {hybrid:'초록 sp³ · 노랑 sp² · 하늘 sp · 보라 비공유쌍 · 회색 H 1s · 파랑/빨강 = p 오비탈 위상 +/−. 로브끼리 머리를 맞댄 곳이 σ 결합.',
+  pi:'p 오비탈만 표시 (파랑 +, 빨강 −). 같은 색끼리 옆으로 겹치면 π 결합, 여러 원자에 이어지면 공액(비편재화).',
+  mo:'Hückel π 분자오비탈: 로브 크기 = 계수 크기, 색 = 부호. 이웃 원자 사이에서 색이 뒤집히는 곳이 마디(node). E=α+xβ, β<0.'}[S.orb]||''; }
+function setOrb(k){ if(k==='mo' && !DATA[S.i].huckel && !(two() && DATA[S.j].huckel)) k='pi'; S.orb=k; }
+
+// ---------- 공정 애니메이션 (ALD / 스퍼터링) — 개념도: 크기·시간은 실제 비율이 아니다 ----------
+const PR = {t:0, play:true, key:'', o:null, last:null, label:null};
+const rnd = i => { const x=Math.sin(i*12.9898+78.233)*43758.5453; return x-Math.floor(x); };
+const ease = u => u<=0?0:u>=1?1:u*u*(3-2*u);
+function counts(f){ const m={}; for(const [,e,n] of String(f).matchAll(/([A-Z][a-z]?)(\d*\.?\d*)/g)) m[e]=(m[e]||0)+(parseFloat(n)||1); return m; }
+function labelSprite(t,color='#ffffff',h=.6){ const c=document.createElement('canvas'), x=c.getContext('2d'), F='700 40px "Noto Sans KR",sans-serif';
+  x.font=F; const w=Math.ceil(x.measureText(t).width)+28; c.width=w; c.height=58; x.font=F;
+  x.fillStyle='rgba(7,15,38,.6)'; x.beginPath(); x.roundRect(0,0,w,58,14); x.fill(); x.fillStyle=color; x.textBaseline='middle'; x.fillText(t,14,31);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); s.scale.set(h*w/58,h,1); s.renderOrder=10; return s; }
+function startProcess(p){ S.proc=p; S.j=-1; S.side=0; S.msel=null; Object.assign(PR,{t:0,play:true,key:'',last:null}); S.spin=false; }
+function stopProcess(){ S.proc=null; PR.o=null; PR.last=null; }
+
+const ALD = {G:4, D:1.7, LAYER:.95, CYC:3, PULSE:5, PURGE:2.6, DESC:1.2, FLY:1.6};
+function ligDir(n,k){ if(k===0) return new THREE.Vector3(0,-1,0);           // 0번 리간드가 표면 쪽 (흡착 때 떨어짐)
+  if(n===2) return new THREE.Vector3(0,1,0);
+  const f=2*Math.PI*(k-1)/(n-1), th=1.15; return new THREE.Vector3(Math.sin(th)*Math.cos(f),Math.cos(th),Math.sin(th)*Math.sin(f)); }
+function hideMol(m){ if(!m) return; if(m.c) m.c.visible=false; m.L?.forEach(l=>l.visible=false); m.atoms?.forEach(a=>a.visible=false); }
+function placeMol(m,pos){ if(m.c){ m.c.visible=true; m.c.position.copy(pos); m.L.forEach((l,k)=>{ l.visible=true; l.position.copy(pos).addScaledVector(ligDir(m.L.length,k),.8); }); }
+  else m.atoms.forEach((a,k)=>{ a.visible=true; a.position.copy(pos); if(k) a.position.add(new THREE.Vector3(Math.cos(k*2.1)*.45,.3,Math.sin(k*2.1)*.45)); }); }
+
+function buildProcess(){
+  const p=S.proc, g=new THREE.Group(); model.add(g);
+  const sc=0.34/9.5; model.scale.setScalar(sc); model.position.set(0,-(p.method==='ald'?3.2:4)*sc,0); model.rotation.set(p.method==='ald'?.5:.12,0,0);
+  const SPH=new THREE.SphereGeometry(1,16,12), mats={};
+  const mat=(e,glow)=>mats[e+(glow?'*':'')]??=new THREE.MeshStandardMaterial({color:new THREE.Color(p.colors?.[e]||'#cccccc'),roughness:.4,
+    ...(glow?{emissive:new THREE.Color(p.colors?.[e]||'#cccccc'),emissiveIntensity:.7}:{})});
+  const ball=(e,r,glow)=>{ const m=new THREE.Mesh(SPH,mat(e,glow)); m.scale.setScalar(r); g.add(m); return m; };
+  PR.o = p.method==='ald' ? buildALD(p,g,ball,SPH,mat) : buildSputter(p,g,ball,SPH,mat);
+  PR.o.g=g; PR.label=null; PR.key=''; updateProc(PR.t);
+}
+
+// ----- ALD: 전구체 펄스 → 퍼지 → 반응물 펄스 → 퍼지 (사이클 반복)
+function aldPhases(p){ let iM=p.steps.findIndex(s=>s.kind==='metal'), iC=p.steps.findIndex(s=>s.kind==='co');
+  if(iC<0) iC=p.steps.findIndex((s,k)=>k!==iM);
+  const ph=[]; p.steps.forEach((s,k)=>{ ph.push({kind:k===iM?'A':k===iC?'B':'X', step:s, k, dur:ALD.PULSE}); ph.push({kind:'purge', k, dur:ALD.PURGE}); });
+  let t0=0; ph.forEach(f=>{ f.t0=t0; t0+=f.dur; }); return ph; }
+function buildALD(p,g,ball,SPH,mat){
+  const {G,D}=ALD, ph=aldPhases(p), T=ph.reduce((a,f)=>a+f.dur,0), A=ph.find(f=>f.kind==='A'), B=ph.find(f=>f.kind==='B');
+  const fc=counts(p.material), metal=p.metal, anion=Object.keys(fc).find(e=>e!==metal && e!=='H');
+  const nan = anion ? ((fc[anion]||1)/(fc[metal]||1)>1.2?2:1) : 0;
+  const sub=new THREE.InstancedMesh(SPH,new THREE.MeshStandardMaterial({color:0x8a94a8,roughness:.6}),128), m4=new THREE.Matrix4(); let n=0;
+  for(let l=0;l<2;l++)for(let i=0;i<8;i++)for(let j=0;j<8;j++){ m4.makeScale(.42,.42,.42).setPosition((i-3.5)*D/2+(l?D/4:0),-.45-l*.75,(j-3.5)*D/2+(l?D/4:0)); sub.setMatrixAt(n++,m4); }
+  g.add(sub);
+  const filmM=new THREE.InstancedMesh(SPH,mat(metal),G*G*ALD.CYC); g.add(filmM);
+  const filmA=anion ? new THREE.InstancedMesh(SPH,mat(anion),G*G*ALD.CYC*nan) : null; if(filmA) g.add(filmA);
+  const mkMol=st=>!st?null : st.kind==='metal' ? {c:ball(st.center,.5), L:(st.lig_el||[]).map(e=>ball(e,.34))}
+    : {atoms:st.atoms.map((e,i)=>ball(e,i?.24:.36,st.plasma))};
+  const sites=[];
+  for(let i=0;i<G;i++)for(let j=0;j<G;j++){ const s=sites.length;
+    sites.push({x:(i-(G-1)/2)*D, z:(j-(G-1)/2)*D, a:.3+2.4*rnd(s), b:.3+2.4*rnd(s+37), jx:(rnd(s+11)-.5)*3, jz:(rnd(s+13)-.5)*3,
+      O:ball('O',.34), H:ball('H',.2), mol:mkMol(A?.step), co:mkMol(B?.step)}); }
+  const bounce=[0,1,2,3].map(()=>mkMol(A?.step));
+  const extra=ph.filter(f=>f.kind==='X').map(f=>({f, mols:[0,1,2,3,4].map(()=>mkMol(f.step))}));
+  const n2=[...Array(14)].map(()=>[ball('N',.26),ball('N',.26)]);
+  const l1=labelSprite('기판','#9fb0d9'); l1.position.set(-G*D/2-1.3,-.6,G*D/2); g.add(l1);
+  const l2=labelSprite(`막: ${p.material}`,'#9fb0d9'); l2.position.set(G*D/2+1.6,1.2,G*D/2); g.add(l2);
+  return {ph,T,A,B,sites,bounce,extra,n2,filmM,filmA,nan};
+}
+function updateALD(t){
+  const o=PR.o, {LAYER,DESC,FLY,D}=ALD, c=Math.floor(t/o.T)%ALD.CYC, tc=t%o.T;
+  const tA=o.A?o.A.t0:0, tB=o.B?o.B.t0:o.T, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const cur=o.ph.find(f=>tc>=f.t0 && tc<f.t0+f.dur) || o.ph[o.ph.length-1];
+  const m4=new THREE.Matrix4(); let nm=0, na=0;
+  o.sites.forEach(s=>{
+    const tArr=tA+s.a+DESC, tCom=tB+s.b+DESC, arrived=!!o.A && tc>=tArr, committed=!!o.B && tc>=tCom;
+    const ft=c*LAYER, nt=ft+(committed?LAYER:0), layers=c+(committed?1:0);
+    for(let L=0;L<layers;L++){ m4.makeScale(.5,.5,.5).setPosition(s.x,L*LAYER+.62,s.z); o.filmM.setMatrixAt(nm++,m4);
+      if(o.filmA) [[D/2,0],[0,D/2]].slice(0,o.nan).forEach(([dx,dz])=>{ m4.makeScale(.34,.34,.34).setPosition(s.x+dx,L*LAYER+.3,s.z+dz); o.filmA.setMatrixAt(na++,m4); }); }
+    s.O.position.set(s.x,nt+.1,s.z); s.H.position.set(s.x,nt+.5,s.z); s.H.visible=!(arrived && !committed);   // H는 첫 리간드와 함께 떠난다
+    const mol=s.mol; if(mol){ hideMol(mol); const t0=tA+s.a;
+      if(o.A && tc>=t0 && !committed){ const u=ease((tc-t0)/DESC); placeMol(mol,V(s.x+s.jx*(1-u), ft+.75+7*(1-u), s.z+s.jz*(1-u)));
+        if(arrived && mol.L?.[0]){ const u2=(tc-tArr)/FLY; mol.L[0].position.set(s.x+s.jx*u2, ft+.5+6*u2, s.z+s.jz*u2); mol.L[0].visible=u2<1; } }
+      if(committed && mol.L){ const u3=(tc-tCom)/FLY; mol.L.forEach((l,k)=>{ if(!k) return; const d=ligDir(mol.L.length,k);
+        l.visible=u3<1; l.position.set(s.x+d.x*(.8+4*u3), ft+.75+d.y*.8+6*u3, s.z+d.z*(.8+4*u3)); }); } }
+    const co=s.co; if(co){ hideMol(co); const t0=tB+s.b;
+      if(o.B && tc>=t0 && tc<t0+DESC){ const u=ease((tc-t0)/DESC); placeMol(co,V(s.x-s.jz*(1-u), ft+1.6+7*(1-u), s.z+s.jx*(1-u))); } }
+  });
+  o.filmM.count=nm; o.filmM.instanceMatrix.needsUpdate=true; if(o.filmA){ o.filmA.count=na; o.filmA.instanceMatrix.needsUpdate=true; }
+  const bounceAt=(m,t0,k)=>{ hideMol(m); const u=(tc-t0)/2; if(!m || u<0 || u>1) return;      // 자리가 다 찬 표면에서 튕겨 나감 (자기제한)
+    const s=o.sites[(k*5+3)%o.sites.length]; placeMol(m,V(s.x+D/2, c*LAYER+LAYER+2.3+6*(1-2*u)**2, s.z+(u-.5)*2)); };
+  o.bounce.forEach((m,k)=>bounceAt(m,tA+2.7+k*.45,k));
+  o.extra.forEach(({f,mols})=>mols.forEach((m,k)=>bounceAt(m,f.t0+.4+k*.8,k+7)));
+  const purging=cur.kind==='purge', tau=tc-cur.t0;
+  o.n2.forEach(([a,b],k)=>{ a.visible=b.visible=purging; if(!purging) return;
+    const u=(tau/cur.dur*1.5+rnd(k))%1, x=-9+18*u, y=c*LAYER+2+5*rnd(k+50), z=(rnd(k+90)-.5)*7; a.position.set(x-.25,y,z); b.position.set(x+.25,y,z); });
+  return {phase:cur, cycle:c};
+}
+
+// ----- 스퍼터링: Ar⁺ → 타깃 → 튀어나온 원자 → 기판 (원리 그림)
+const SPUT_STEPS = r => ['① 진공 챔버에 Ar을 넣고 타깃(음극)에 전압을 걸면 글로 방전이 일어나 Ar 플라즈마(Ar⁺ + 전자)가 생긴다.',
+  '② 타깃 뒤의 자석이 전자를 타깃 가까이 가둬 플라즈마를 진하게 만든다 (마그네트론).',
+  '③ Ar⁺ 이온이 음극인 타깃 쪽으로 가속되어 부딪히고, 운동량을 받은 타깃 원자가 튀어나온다 (스퍼터링).',
+  '④ 튀어나온 원자가 날아가 기판에 쌓이며 박막이 자란다 (물리 기상 증착, PVD).',
+  ...(r.length?[`⑤ 함께 넣은 ${r.join('·')}가 쌓이는 금속 원자와 반응해 화합물 막이 된다 (반응성 스퍼터링).`]:[])];
+function buildSputter(p,g,ball,SPH,mat){
+  const R=3.4, tEls=Object.keys(counts(p.target)), rx=(p.reactive||[]).map(x=>Object.keys(counts(x))[0]).filter(Boolean);
+  const tgt=new THREE.Mesh(new THREE.CylinderGeometry(R,R,.5,40),mat(tEls[0])); tgt.position.y=8; g.add(tgt);
+  const mag=new THREE.Mesh(new THREE.CylinderGeometry(R*.95,R*.95,.6,40),new THREE.MeshStandardMaterial({color:0x444c5c,roughness:.7})); mag.position.y=8.6; g.add(mag);
+  const sub=new THREE.Mesh(new THREE.CylinderGeometry(R,R,.3,40),new THREE.MeshStandardMaterial({color:0x8a94a8,roughness:.6})); sub.position.y=-.15; g.add(sub);
+  const glow=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xb26bff,transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending}));
+  glow.scale.set(R*1.05,1.1,R*1.05); glow.position.y=6.7; g.add(glow);
+  const filmEls=[...new Set([...Object.keys(counts(p.material))])], N=480, film={}, fpos=[];
+  for(let i=0;i<N;i++){ const r=R*.93*Math.sqrt(rnd(i)), f=2*Math.PI*rnd(i+7), L=Math.floor(i/110);
+    fpos.push([r*Math.cos(f), .12+L*.28+.05*rnd(i+3), r*Math.sin(f), filmEls[i%filmEls.length]]); }
+  filmEls.forEach(e=>{ film[e]=new THREE.InstancedMesh(SPH,mat(e),N); film[e].count=0; g.add(film[e]); });
+  const ionMat=new THREE.MeshStandardMaterial({color:0xc58bff,emissive:0xb26bff,emissiveIntensity:.9});
+  const ions=[...Array(26)].map(()=>{ const m=new THREE.Mesh(SPH,ionMat); m.scale.setScalar(.2); g.add(m); return m; });
+  const atoms=ions.map((_,k)=>ball(tEls[k%tEls.length],.24));
+  const neut=[...Array(14)].map(()=>{ const m=new THREE.Mesh(SPH,new THREE.MeshStandardMaterial({color:0x8899aa,roughness:.5})); m.scale.setScalar(.17); g.add(m); return m; });
+  const gas=rx.length ? [...Array(10)].map((_,k)=>[ball(rx[k%rx.length],.2),ball(rx[k%rx.length],.2)]) : [];
+  [['타깃 ('+p.target+')',[R+2.2,8,0]],['자석',[R+1.4,8.8,0]],['Ar 플라즈마',[R+2.4,6.6,0]],['기판',[R+1.4,0,0]]].forEach(([t,pos])=>{
+    const s=labelSprite(t,'#9fb0d9',.55); s.position.set(...pos); g.add(s); });
+  return {R,glow,film,fpos,N,ions,atoms,neut,gas,steps:SPUT_STEPS(p.reactive||[])};
+}
+function updateSputter(t){
+  const o=PR.o, P=1.6, H=.45, F=1.1;
+  o.glow.material.opacity=.13+.05*Math.sin(t*6);
+  o.ions.forEach((ion,k)=>{ const ph=t+P*rnd(k), tau=ph%P, cyc=Math.floor(ph/P), x0=(rnd(k*7+cyc)-.5)*o.R*1.4, z0=(rnd(k*11+cyc+3)-.5)*o.R*1.4;
+    ion.visible=tau<H; if(tau<H) ion.position.set(x0, 6.0+1.72*(tau/H)**2, z0);
+    const a=o.atoms[k], u=(tau-H)/F; a.visible=u>=0 && u<1;
+    if(a.visible){ const xs=(rnd(k*13+cyc)-.5)*o.R*1.6, zs=(rnd(k*17+cyc)-.5)*o.R*1.6; a.position.set(x0+(xs-x0)*u, 7.7-7.4*u, z0+(zs-z0)*u); } });
+  const n=Math.min(o.N, Math.floor((t*16)%(o.N+80))), m4=new THREE.Matrix4(), cnt={};
+  Object.values(o.film).forEach(f=>f.count=0);
+  for(let i=0;i<n;i++){ const [x,y,z,e]=o.fpos[i]; m4.makeScale(.22,.22,.22).setPosition(x,y,z); const f=o.film[e]; f.setMatrixAt(f.count++,m4); }
+  Object.values(o.film).forEach(f=>f.instanceMatrix.needsUpdate=true);
+  o.neut.forEach((m,k)=>m.position.set(Math.sin(t*.3+k)*o.R*.8, 3+3*rnd(k)+Math.sin(t*.7+k*2)*.6, Math.cos(t*.25+k*1.7)*o.R*.8));
+  o.gas.forEach(([a,b],k)=>{ const x=Math.sin(t*.4+k*1.3)*o.R*.8, y=1.2+2.5*rnd(k+5)+Math.sin(t*.9+k)*.4, z=Math.cos(t*.35+k)*o.R*.8; a.position.set(x-.2,y,z); b.position.set(x+.2,y,z); });
+  return {step:Math.floor(t/4)%o.steps.length};
+}
+
+function updateProc(t){ if(!PR.o) return; PR.last = S.proc.method==='ald' ? updateALD(t) : updateSputter(t);
+  const k=procKey(); if(k!==PR.key){ PR.key=k; const lab=procShort();
+    if(PR.label){ PR.o.g.remove(PR.label); PR.label.material.map.dispose(); PR.label.material.dispose(); }
+    if(lab){ PR.label=labelSprite(lab,'#ffffff',.8); PR.label.position.set(0,S.proc.method==='ald'?11.8:10.6,0); PR.o.g.add(PR.label); }
+    return true; } return false; }
+function procKey(){ const r=PR.last; if(!r) return ''; return S.proc.method==='ald' ? `${r.cycle}:${PR.o.ph.indexOf(r.phase)}` : `s${r.step}`; }
+function procShort(){ const r=PR.last, p=S.proc; if(!r) return '';
+  if(p.method!=='ald') return ['① 플라즈마','② 마그네트론','③ Ar⁺ 충돌 → 원자 방출','④ 박막 성장','⑤ 반응성 스퍼터링'][r.step];
+  const f=r.phase; return `사이클 ${r.cycle+1} · `+(f.kind==='A'?`① ${f.step.name} 펄스`:f.kind==='B'?`② ${f.step.name} 펄스`:f.kind==='X'?`${f.step.name} 펄스`:'퍼지 (불활성 기체)'); }
+function procText(){ const r=PR.last, p=S.proc, o=PR.o; if(!r||!o) return '';
+  if(p.method!=='ald') return o.steps[r.step];
+  const f=r.phase, st=f.step, cy=`사이클 ${r.cycle+1}/${ALD.CYC} · `;
+  if(f.kind==='A') return cy+`① ${st.name} 펄스: 표면 -OH 자리에 화학흡착하고 리간드 하나가 H와 함께 ${(st.byproducts||['부산물']).join('·')}(으)로 떨어진다. 자리가 다 차면 더 붙지 않는다 (자기제한).`;
+  if(f.kind==='B') return cy+`② ${st.name}${st.plasma?' 플라즈마':''} 펄스: 남은 리간드를 떼어내고 ${p.material} 한 층을 만든 뒤 표면을 다시 반응할 수 있는 상태로 되돌린다.`;
+  if(f.kind==='X') return cy+`${st.name} 펄스 (추가 반응물)`;
+  return cy+`퍼지: 불활성 기체가 남은 ${o.A && f.k===o.A.k?'전구체':'반응물'}와 부산물을 쓸어낸다. 두 반응물이 기체 상태로 만나지 않게 하는 단계.`; }
+function procInfo(){ const p=S.proc;
+  if(p.method==='ald'){ const mets=p.steps.filter(s=>s.kind==='metal');
+    const kv=[['반응물',p.steps.map(s=>s.name).join(' → ')],['부산물',[...new Set(mets.flatMap(s=>s.byproducts||[]))].join(', ')+' 등'],['막',p.material],
+      ['조건','온도·성장률(GPC)·펄스 시간은 DB에 없음 → 문헌 참고']];
+    (p.refs||[]).forEach((r,i)=>kv.push([i?'':'문헌',r]));
+    return {head:`${p.material} ALD (원자층 증착)`, sub:`Atomic Limits ALD DB #${p.process_id} · CC BY 4.0`, kv,
+      topics:['자기제한(self-limiting) 표면 반응','사이클 수로 두께를 원자층 수준에서 조절','깊은 홈·3차원 구조에도 고르게 덮임 (conformal)']}; }
+  return {head:`${p.material} 스퍼터링 (원리)`, sub:`기체: ${(p.gases||['Ar']).join(' + ')} · 공개 레시피 DB 없음 → 조건 수치 없음`,
+    kv:[['타깃',p.target],['막',p.material],['방식',p.reactive?.length?'반응성 스퍼터링':'스퍼터링 (PVD)']],
+    topics:['물리 기상 증착(PVD)','운동량 전달과 스퍼터 수율','반응성 스퍼터링 (O₂·N₂)']}; }
+
 // ---------- control panel model (HTML와 VR 패널이 같이 씀) ----------
-function info(){ const d=DATA[S.i], L=M(d), R=recip(L), {h,k,l}=S;
+function info(){ const d=cur(), L=M(d), R=recip(L), {h,k,l}=S;
   const G=R[0].clone().multiplyScalar(h).add(R[1].clone().multiplyScalar(k)).add(R[2].clone().multiplyScalar(l)).length();
   const dsp = G? 1/G : 0, F = G? sfactor(d,h,k,l):0, Fmax=d.Z.reduce((a,b)=>a+b,0);
   const s = LAMBDA/(2*dsp); const tth = G && s<=1 ? (2*Math.asin(s)*180/Math.PI).toFixed(2)+'°' : '관측 불가';
   const hex = isHex(d) ? ` = (${h} ${k} ${-(h+k)} ${l})` : '';
   return {d, dsp, F, Fmax, tth, hex, ext: G && F<1e-3*Fmax}; }
-function select(i){ S.i=i; if(isHex(DATA[i])){S.h=0;S.k=0;S.l=1;} }
-const MODEL = () => [
-  {sec:'물질', grid:4, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,ai:!d.preset,act:()=>select(i)}))},
-  {sec:'보기', grid:4, items:[['cell','단위격자'],['bonds','결합'],['sup','2×2×2'],['spin','자동회전']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
-  {sec:'대칭 요소 (점군)', grid:4, items:[['axes','회전축'],['mirrors','거울면']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
-  {sec:'Miller 면 · 구조인자', grid:7, items:[{id:'plane',label:'면 표시',on:S.plane,act:()=>S.plane=!S.plane},
-    ...['h','k','l'].flatMap(c=>[{id:c+'-',label:c+'−',act:()=>{S[c]=Math.max(-3,S[c]-1);S.plane=true;}},{id:c+'+',label:c+'+',act:()=>{S[c]=Math.min(3,S[c]+1);S.plane=true;}}])]},
-];
+function select(i){ stopProcess(); S.msel=null; if(S.side===1 && S.j>=0) S.j=i; else S.i=i; const d=DATA[i]; if(isHex(d)){S.h=0;S.k=0;S.l=1;}
+  if(d.huckel) S.mo=Math.max(0,d.huckel.homo); else if(S.orb==='mo') S.orb='hybrid'; }
+const toggles = list => list.map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}));
+const MODEL = () => { const d=cur(), mol=isMol(d), hu=d.huckel, tw=two();
+  const pick = f => DATA.map((x,i)=>[x,i]).filter(([x])=>f(x)).map(([x,i])=>({id:'m'+i,
+    label:(tw&&S.i===i?'① ':tw&&S.j===i?'② ':'')+x.key, on:S.i===i||(tw&&S.j===i), ai:!x.preset, act:()=>select(i)}));
+  const secs=[{sec:'결정 (Materials Project)', grid:4, items:pick(x=>!isMol(x))}];
+  const mols=pick(isMol); if(mols.length) secs.push({sec:'분자 (PubChem)', grid:4, items:mols});
+  secs.push({sec:'두 물질 비교', grid:4, items:[
+    {id:'cmp',label:tw?'비교 끄기':'비교 켜기',on:tw,act:()=>{ if(tw){ S.j=-1; S.side=0; } else S.meas='off';
+      if(!tw)
+      { S.j=DATA.findIndex((x,k)=>k!==S.i && isMol(x)===isMol(DATA[S.i])); if(S.j<0) S.j=(S.i+1)%DATA.length; S.side=1; } }},
+    ...(tw?[{id:'sd0',label:'① 왼쪽 고르기',on:S.side===0,act:()=>S.side=0},{id:'sd1',label:'② 오른쪽 고르기',on:S.side===1,act:()=>S.side=1},
+      {id:'swap',label:'⇄ 바꾸기',act:()=>{ [S.i,S.j]=[S.j,S.i]; }}]:[])]});
+  if(S.proc) return [{sec:'공정 애니메이션', grid:4, items:[{id:'pr:play',label:PR.play?'❚❚ 멈춤':'▶ 재생',on:PR.play,act:()=>PR.play=!PR.play},
+    {id:'pr:re',label:'⟲ 처음부터',act:()=>{PR.t=0;}}, {id:'pr:spin',label:'자동회전',on:S.spin,act:()=>S.spin=!S.spin},
+    {id:'pr:x',label:'✕ 구조 보기',act:()=>stopProcess()}]}, ...secs.slice(0,-1)];
+  secs.push({sec:'보기', grid:4, items:toggles(mol?[['bonds','결합'],['spin','자동회전']]:[['cell','단위격자'],['bonds','결합'],['sup','2×2×2'],['spin','자동회전']])});
+  secs.push({sec:'대칭 요소 (점군)', grid:4, items:toggles([['axes','회전축'],['mirrors','거울면']])});
+  if(mol || d.orb) secs.push({sec:'오비탈 · 겹침', grid:4, items:[['off','끄기'],['hybrid','혼성 (σ)'],['pi','π (p)'],...(hu?[['mo','π MO']]:[])]
+    .map(([k,t])=>({id:'o:'+k,label:t,on:S.orb===k,act:()=>setOrb(k)}))});
+  if(S.orb==='mo' && hu) secs.push({sec:'Hückel π 분자오비탈', grid:4, items:[
+    {id:'mo-',label:'◀ ψ',act:()=>S.mo=Math.max(0,S.mo-1)}, {id:'mo+',label:'ψ ▶',act:()=>S.mo=Math.min(hu.x.length-1,S.mo+1)},
+    {id:'moh',label:'HOMO',on:S.mo===hu.homo,act:()=>S.mo=Math.max(0,hu.homo)},
+    {id:'mol',label:'LUMO',on:S.mo===hu.homo+1,act:()=>S.mo=Math.min(hu.x.length-1,hu.homo+1)}]});
+  if(!mol) secs.push({sec:'Miller 면 · 구조인자', grid:7, items:[{id:'plane',label:'면 표시',on:S.plane,act:()=>S.plane=!S.plane},
+    ...['h','k','l'].flatMap(c=>[{id:c+'-',label:c+'−',act:()=>{S[c]=Math.max(-3,S[c]-1);S.plane=true;}},{id:c+'+',label:c+'+',act:()=>{S[c]=Math.min(3,S[c]+1);S.plane=true;}}])]});
+  if(!isMol(DATA[S.i])) secs.push({sec:'측정 시뮬레이션 (예상 결과)', grid:4, items:[['off','끄기'],...Object.entries(MEAS)]
+    .map(([k,t])=>({id:'me:'+k,label:t,on:S.meas===k,act:()=>setMeas(k)}))});
+  if(measOn() && S.meas==='saed' && MS.data?.zones) secs.push({sec:'정대축 [uvw] (전자빔 방향)', grid:4, items:MS.data.zones.map(z=>({id:'z:'+z.join(','),
+    label:`[${z.join(' ')}]`, on:hklEq(z,S.zone), act:()=>{ S.zone=[...z]; S.msel=null; }}))});
+  return secs; };
 const num = (v,dg=2) => (typeof v==='number' ? v.toFixed(dg) : v);
-function infoLines(){ const I=info(), d=I.d, P=d.props||{};
+function infoLines(){ const T=infoLines0(); if(two()) T.head=(S.side===1?'② ':'① ')+T.head; return T; }
+function infoLines0(){ const d0=cur();
+  if(S.proc){ const I=procInfo(); return {...I, hkl:'', res:procText(), F:'', leg:'개념도입니다: 원자 크기·시간·한 사이클에 자라는 양은 실제 비율이 아닙니다.', desc:''}; }
+  if(isMol(d0)){ const P=d0.props||{}, hu=d0.huckel;
+    const kv=[['점군',d0.pointgroup],['원자',`${d0.species.length}개`]];
+    if(P.mw) kv.push(['분자량',`${P.mw} g/mol`]);
+    if(d0.hyb_text) kv.push(['혼성',d0.hyb_text]);
+    if(hu) kv.push(['π 계',`p 오비탈 ${hu.atoms.length}개 · π 전자 ${hu.ne}개`]);
+    if(hu && hu.homo>=0 && hu.homo+1<hu.x.length) kv.push(['HOMO–LUMO',`${(hu.x[hu.homo]-hu.x[hu.homo+1]).toFixed(3)}|β|`]);
+    if(P.smiles) kv.push(['SMILES',P.smiles]);
+    return { head:d0.name, sub:`${d0.formula} · ${d0.mp.toUpperCase()} · PubChem (3D: MMFF94 계산 구조)`, kv, hkl:'',
+      res: S.orb==='mo'&&hu ? moLabel(hu,S.mo) : '', F:'', leg:orbLegend(), desc:d0.desc||'', topics:d0.topics||[] }; }
+  const I=info(), d=I.d, P=d.props||{};
   const kv=[['공간군',`${d.spacegroup} (#${d.sg_number})`],['점군',d.pointgroup],['결정계',d.system],
     ['격자상수',`a=${d.abc[0]} b=${d.abc[1]} c=${d.abc[2]} Å`],['각',d.angles.join('°, ')+'°'],
     ['셀',`${d.cell_kind==='primitive'?'primitive':'conventional'} · 원자 ${d.species.length}개`]];
@@ -228,7 +633,7 @@ function infoLines(){ const I=info(), d=I.d, P=d.props||{};
     hkl:`(${S.h} ${S.k} ${S.l})${I.hex}`,
     res: I.dsp ? `d = ${I.dsp.toFixed(3)} Å · 2θ(Cu Kα) = ${I.tth}` : '(000)은 면이 아님',
     F: I.dsp ? (I.ext ? `|F| ≈ 0 → 소멸 (회절 안 됨)` : `|F| = ${I.F.toFixed(1)} → 회절 허용`) : '',
-    desc:d.desc||'', topics:d.topics||[] }; }
+    leg: measOn() ? (S.msel?.label ? S.msel.label+' — ' : '')+(MS.data?.note||'') : d.orb ? orbLegend() : '', desc:d.desc||'', topics:d.topics||[] }; }
 
 // ---------- HTML 렌더 ----------
 const $ = id => document.getElementById(id);
@@ -240,9 +645,12 @@ function renderHTML(){ const T=infoLines();
     : `<div class="grid">${s.items.map(b=>`<button data-b="${b.id}" class="${b.on?'on':''} ${b.ai?'ai':''}">${esc(b.label)}</button>`).join('')}</div>`)).join('')
   + `<div class="info"><b>${esc(T.head)}</b><div class="sub" style="margin:0 0 6px">${esc(T.sub)}</div>
      <div class="kv">${T.kv.map(([a,b])=>`<span>${a}</span><span>${esc(b)}</span>`).join('')}</div>
-     <div style="margin-top:8px">${esc(T.res)}<br><span class="res">${esc(T.F)}</span></div>
+     ${T.res||T.F?`<div style="margin-top:8px">${esc(T.res)}<br><span class="res">${esc(T.F)}</span></div>`:''}
+     ${T.leg?`<div class="hint">${esc(T.leg)}</div>`:''}
      ${T.desc?`<p style="margin:8px 0 0">${esc(T.desc)}</p>`:''}${T.topics.length?`<ul>${T.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
-     <div class="hint">대칭 요소는 점군(거시적 대칭)의 방향을 단위격자 중심에 표시합니다. 구조인자는 원자산란인자를 원자번호 Z로 근사.</div></div>`;
+     <div class="hint">${S.proc ? '데이터: '+(S.proc.method==='ald'?'Atomic Limits ALD 데이터베이스 (반응물 조합·문헌)':'공개된 스퍼터 레시피 DB가 없어 원리만 보여 줍니다')
+       : isMol(cur()) ? '대칭 요소는 분자 점군을 질량중심에 표시합니다. 결합차수는 케쿨레식(방향족은 실제로 1.5중). 혼성·p 방향은 결합 구조로 정한 모형입니다.'
+       : '대칭 요소는 점군(거시적 대칭)의 방향을 단위격자 중심에 표시합니다. 구조인자는 원자산란인자를 원자번호 Z로 근사.'}</div></div>`;
   // agent card
   $('status').textContent = A.err || (A.rec ? '● 녹음 중… 다시 누르면 보냅니다' : A.busy);
   $('status').className = A.err ? 'err' : '';
@@ -256,8 +664,9 @@ function renderHTML(){ const T=infoLines();
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-b]'); if(b) press(b.dataset.b);});
 function press(id){
   if(id.startsWith('ag:')) return agentPress(id);
+  if(id.startsWith('ms:')) return measPress(id);
   for(const s of MODEL()) for(const b of s.items) if(b.id===id){ b.act(); build(); renderAll(); return; } }
-function renderAll(){ renderHTML(); drawVR(); drawAgentVR(); }
+function renderAll(){ renderHTML(); drawVR(); drawAgentVR(); drawChart(); }
 
 // ---------- AI 조교 ----------
 async function api(path, opts={}){
@@ -273,13 +682,16 @@ async function ask(text){
   text=(text||'').trim(); if(!text || A.busy) return;
   stopSpeak(); Object.assign(A,{busy:'생각 중… (MP 조회·설명 작성)', heard:text, err:''}); renderAll();
   const d=DATA[S.i];
+  const ctx = S.proc ? {formula:S.proc.material, name:`${S.proc.material} ${S.proc.method==='ald'?'ALD':'스퍼터링'} 공정 애니메이션`, mp:'', kind:'process'}
+    : {formula:d.formula, name:d.name, mp:d.mp, kind:d.kind||'crystal', ...(two()?{compare:{name:DATA[S.j].name, mp:DATA[S.j].mp}}:{})};
   try{
     const r = await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text, session:A.sid, context:{formula:d.formula, name:d.name, mp:d.mp}})});
+      body:JSON.stringify({text, session:A.sid, context:ctx})});
     A.sid=r.session; store.set('cx.sid',r.session);
     for(const s of r.structures||[]) if(!DATA.some(x=>x.mp===s.mp)) DATA.push(s);
-    if(r.show){ const j=DATA.findIndex(x=>x.mp===r.show); if(j>=0) select(j); }
+    if(r.show){ const j=DATA.findIndex(x=>x.mp===r.show); S.side=0; if(j>=0) select(j); }
     applyView(r.view||{});
+    if(r.process) startProcess(r.process);
     Object.assign(A,{answer:stripFollow(r.answer)||'(빈 답변)', followups:(r.followups||[]).slice(0,3), scroll:0});
     speak(A.answer);
   }catch(e){ A.err='오류: '+e.message; }
@@ -288,7 +700,15 @@ async function ask(text){
 function applyView(v){
   for(const [k,s] of [['cell','cell'],['bonds','bonds'],['supercell','sup'],['axes','axes'],['mirrors','mirrors'],['spin','spin']])
     if(typeof v[k]==='boolean') S[s]=v[k];
-  if(Array.isArray(v.plane)){ const [h,k,l]=v.plane; if(h||k||l){Object.assign(S,{h,k,l,plane:true});} else S.plane=false; } }
+  if(Array.isArray(v.plane)){ const [h,k,l]=v.plane; if(h||k||l){Object.assign(S,{h,k,l,plane:true});} else S.plane=false; }
+  if(['off','hybrid','pi','mo'].includes(v.orbitals)) setOrb(v.orbitals);
+  if(typeof v.compare==='string'){ const j=DATA.findIndex(x=>x.mp===v.compare); S.j = v.compare && j>=0 ? j : -1; S.side=0; if(S.j>=0) S.meas='off'; }
+  if(v.measure && MEAS[v.measure.kind]){ const m=v.measure; setMeas(m.kind);
+    if(Array.isArray(m.zone) && m.zone.length===3) S.zone=m.zone.map(Number);
+    if(m.select?.hkl) measSelect({hkl:m.select.hkl.map(Number), label:`${hklStr(m.select.hkl)} 면과 그 면 위의 원자`});
+    else if(m.select?.el) measSelect({el:m.select.el, label:`${m.select.el} 원자 (흡수단)`}); }
+  const hu=cur().huckel;
+  if(Number.isInteger(v.mo) && hu){ S.mo=Math.max(0,Math.min(hu.x.length-1,v.mo-1)); if(!v.orbitals) S.orb='mo'; } }
 
 // 음성: MediaRecorder → 서버 Whisper
 let micStream=null, rec=null, chunks=[];
@@ -337,7 +757,7 @@ function makePanel(PW,PH,width,pos,rotY){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width*PH/PW),new THREE.MeshBasicMaterial({map:tex,transparent:true}));
   mesh.position.copy(pos); mesh.rotation.y=rotY; mesh.visible=false; scene.add(mesh);
   return {c,x,tex,mesh,PW,PH,hits:[]}; }
-const LP = makePanel(1024,1760,.46,new THREE.Vector3(-.55,1.4,-.55),.55);
+const LP = makePanel(1024,2200,.46,new THREE.Vector3(-.55,1.4,-.55),.55);
 const RP = makePanel(1024,1700,.46,new THREE.Vector3(.55,1.4,-.55),-.55);
 const FONT='"Noto Sans KR",sans-serif';
 function wrapLines(x,t,w){ const out=[]; for(const para of String(t).split('\n')){ let line='';
@@ -357,8 +777,12 @@ function drawVR(){ const P=LP, px=P.x; bg(P);
     s.items.forEach((b,i)=>{ const c=i%cols, r=Math.floor(i/cols);
       btn(P,b.id,b.label,40+c*(bw+gap),y+r*(bh+gap),bw,bh,{on:b.on,size:s.grid===7?30:30,fill:b.ai&&!b.on?'rgba(224,17,95,.35)':null}); });
     y += Math.ceil(s.items.length/cols)*(bh+gap)+8; }
-  const T=infoLines(); px.fillStyle='#fff'; px.font=`700 40px ${FONT}`; px.fillText(T.hkl,40,y+40); y+=60;
-  px.font=`32px ${FONT}`; px.fillText(T.res,40,y+30); y+=44; px.fillStyle='#ff5c93'; px.font=`700 34px ${FONT}`; px.fillText(T.F,40,y+30); y+=60;
+  const T=infoLines();
+  if(T.hkl){ px.fillStyle='#fff'; px.font=`700 40px ${FONT}`; px.fillText(T.hkl,40,y+40); y+=60; }
+  if(T.res){ px.fillStyle='#fff'; px.font=`32px ${FONT}`; px.fillText(T.res,40,y+30); y+=44; }
+  if(T.F){ px.fillStyle='#ff5c93'; px.font=`700 34px ${FONT}`; px.fillText(T.F,40,y+30); y+=44; }
+  if(T.leg){ px.fillStyle='#9fb0d9'; px.font=`26px ${FONT}`; for(const l of wrapLines(px,T.leg,P.PW-80)){ px.fillText(l,40,y+30); y+=36; } }
+  y+=16;
   px.fillStyle='#fff'; px.font=`700 40px ${FONT}`; px.fillText(T.head,40,y+36); y+=50;
   px.fillStyle='#9fb0d9'; px.font=`28px ${FONT}`; px.fillText(T.sub,40,y+28); y+=44;
   px.fillStyle='#eef2ff'; px.font=`30px ${FONT}`;
@@ -398,7 +822,7 @@ async function start(mode){ if(session){session.end();return;}
   try{ session = await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
     renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(session);
     scene.background = mode==='immersive-ar' ? null : BG; LP.mesh.visible=RP.mesh.visible=true; root.position.copy(HOME); renderAll();
-    session.addEventListener('end',()=>{session=null; scene.background=BG; LP.mesh.visible=RP.mesh.visible=false; scene.attach(root);});
+    session.addEventListener('end',()=>{session=null; scene.background=BG; LP.mesh.visible=RP.mesh.visible=CP.mesh.visible=false; scene.attach(root);});
   }catch(e){ session=null; bvr.textContent='XR 시작 실패'; console.error(e); } }
 bvr.onclick=()=>start('immersive-vr'); bar.onclick=()=>start('immersive-ar');
 
@@ -413,7 +837,7 @@ for(let i=0;i<2;i++){
   c.addEventListener('connected',e=>{c.userData.gp=e.data.gamepad;});
   c.addEventListener('disconnected',()=>{c.userData.gp=null;});
   c.addEventListener('select',()=>{ tmp.identity().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
-    const h=ray.intersectObjects([LP.mesh,RP.mesh])[0]; if(!h) return; const P=h.object===LP.mesh?LP:RP;
+    const h=ray.intersectObjects([LP.mesh,RP.mesh,CP.mesh].filter(m=>m.visible))[0]; if(!h) return; const P=h.object===LP.mesh?LP:h.object===RP.mesh?RP:CP;
     const X=h.uv.x*P.PW, Y=(1-h.uv.y)*P.PH; const b=P.hits.find(b=>X>=b.x&&X<=b.x+b.w&&Y>=b.y&&Y<=b.y+b.h); if(b) press(b.id); });
   c.addEventListener('squeezestart',()=>{ c.attach(root); c.userData.grab=true; });
   c.addEventListener('squeezeend',()=>{ if(c.userData.grab){ scene.attach(root); c.userData.grab=false; } });
@@ -425,7 +849,8 @@ const clock=new THREE.Clock();
 let pttWas=false;
 renderer.setAnimationLoop(()=>{ const dt=clock.getDelta();
   const grabbed=ctrls.some(c=>c.userData.grab);
-  if(S.spin && !grabbed) root.rotateY(dt*0.35);
+  if(S.spin && !grabbed){ pivA.rotateY(dt*0.35); pivB.rotateY(dt*0.35); }
+  if(S.proc && PR.o){ if(PR.play) PR.t+=dt; if(updateProc(PR.t)) renderAll(); }
   if(session){
     let ptt=false;
     for(const c of ctrls){ const gp=c.userData.gp; if(!gp) continue;
@@ -440,7 +865,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 build(); renderAll(); setupXR(); document.fonts?.ready.then(renderAll);
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__S=S; window.__A=A; window.__press=press; window.__ask=ask; window.__DATA=DATA; window.__LP=LP.c; window.__RP=RP.c;
+window.__PR=PR; window.__startProcess=p=>{startProcess(p); build(); renderAll();}; window.__S=S; window.__A=A; window.__press=press; window.__ask=ask; window.__DATA=DATA; window.__LP=LP.c; window.__RP=RP.c; window.__MS=MS; window.__CP=CP.c;
 }
 </script>
 </body>
