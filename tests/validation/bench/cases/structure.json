@@ -10,20 +10,21 @@
   ["TiO2", {"Ti": "Sn"}, "SnO2"], ["TiO2", {"Ti": "Ge"}, "GeO2"], ["TiO2", {"Ti": "Ru"}, "RuO2"],
   ["MgO", {"Mg": "Ca"}, "CaO"], ["NaCl", {"Na": "K"}, "KCl"], ["SrTiO3", {"Sr": "Ba"}, "BaTiO3"]
  ],
+ "_출처확인": "2026-12-05 리서치: verified=true는 출처 페이지에서 숫자를 직접 확인한 것. false는 기억에 따른 대표값(원 논문 미확인)으로 따로 점수를 낸다.",
  "local_sub": [
-  ["Si", "Si", "C", 2.01, 0.04, "C–Si DFT 1.98–2.05"],
-  ["Si", "Si", "B", 2.07, 0.05, "B–Si DFT 2.02–2.12"],
-  ["Si", "Si", "P", 2.35, 0.03, "P–Si ≈ Si–Si"],
-  ["Si", "Si", "Ge", 2.38, 0.02, "Ge–Si EXAFS 2.37–2.39"],
-  ["Si", "Si", "As", 2.41, 0.03, "As–Si ~2.40–2.43"],
-  ["Si", "Si", "Sb", 2.56, 0.05, "Sb–Si ~2.52–2.60"],
-  ["GaAs", "Ga", "In", 2.59, 0.02, "In–As EXAFS (Mikkelsen & Boyce 1982)"],
-  ["GaAs", "Ga", "Al", 2.45, 0.02, "Al–As EXAFS"]
+  ["Si", "Si", "Ge", 2.38, 0.02, "Ge–Si 2.38±0.01 Å EXAFS, Wei et al. JAP 82, 4810 (1997) doi:10.1063/1.366340", true],
+  ["Si", "Si", "As", 2.41, 0.03, "As–Si 2.41±0.02 Å EXAFS, Erbil et al. PRB 34, 1392 (1986); 더 묽으면 2.44 (Wei 1997)", true],
+  ["Si", "Si", "P", 2.33, 0.03, "P–Si ≈ Si–Si보다 약 1% 짧음, SCC-DFTB 512원자, Huebl et al. arXiv cond-mat/0607737", true],
+  ["Si", "Si", "C", 2.01, 0.04, "C–Si DFT 대표값 (미확인)", false],
+  ["Si", "Si", "B", 2.07, 0.05, "B–Si 2.08 DFT (Santos et al. PRB 81 033203, 검색 요약만, 미확인)", false],
+  ["Si", "Si", "Sb", 2.56, 0.05, "Sb–Si 대표값 (미확인)", false],
+  ["GaAs", "Ga", "In", 2.59, 0.02, "In–As 묽은 극한 (Mikkelsen & Boyce 1982: 절대값은 초록에 없음, 미확인)", false],
+  ["GaAs", "Ga", "Al", 2.45, 0.02, "Al–As (AlAs 격자상수에서 나온 값, 미확인)", false]
  ],
  "exp_host_bond": {"Si": 2.352, "GaAs": 2.448},
  "local_vac": [
-  ["Si", "Si", -1, "V_Si 중성: 이웃 안쪽 (DFT)"],
-  ["ZnO", "O", -1, "V_O 중성: Zn 이웃 ~−12% 안쪽 (Janotti & Van de Walle 2005)"],
-  ["TiO2", "O", 1, "V_O 중성 루타일: Ti 이웃 밖으로 (DFT)"]
+  ["Si", "Si", -1, "V_Si⁰ 안쪽 (D2d, 이웃끼리 거리 −25/−25/−12%, LDA 1000원자, Corsetti & Mostofi arXiv 1010.3921). 작은 셀은 Td로 남기 쉬움"],
+  ["ZnO", "O", -1, "V_O⁰ Zn 이웃 −10% 안쪽 (HSE, Frodason et al. PRB 99, 174106 (2019)); V_O⁺ +6%, V_O²⁺ +24% 바깥"],
+  ["TiO2", "O", 1, "V_O⁰ 루타일 Ti 이웃 바깥 (sX 혼성, Lee, Clark & Robertson PRB 86, 075209 (2012)), 크기는 범함수 의존"]
  ]
 }

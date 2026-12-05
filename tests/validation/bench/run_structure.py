@@ -96,7 +96,7 @@ if args.only in ("", "endmember"):
 
 if args.only in ("", "local"):
     print("## local (2×2×2, 셀 고정, 문헌 대비. 결합은 모체 실험/모델 결합 비로 보정)")
-    for host, fr, to, ref, tol, why in C["local_sub"]:
+    for host, fr, to, ref, tol, why, verified in C["local_sub"]:
         base, cell = base_of(S[host])
         r = edit.apply_ops(base, [dict(op="supercell", scale=[2, 2, 2]), dict(op="sub", site=site_of(base, fr), root=True, to=to)])
         st, i = r["structure"], r["highlight"][0]
@@ -107,7 +107,8 @@ if args.only in ("", "local"):
         corr = b1 * C["exp_host_bond"][host] / host_b
         err = corr - ref
         res["local"].append(dict(kind="sub", case=f"{host}:{to}", after=round(float(b1), 4), corrected=round(float(corr), 4),
-                                 ref=ref, tol=tol, err=round(float(err), 4), ok=bool(abs(err) <= tol), steps=n, sec=round(dt, 1)))
+                                 ref=ref, tol=tol, err=round(float(err), 4), ok=bool(abs(err) <= tol), steps=n, sec=round(dt, 1),
+                                 verified=verified))
         print(f"  {host}:{to:3s} 완화 {b1:.3f} 보정 {corr:.3f} 문헌 {ref:.2f} 오차 {err:+.3f} {'OK' if abs(err) <= tol else 'NG'}  {n}걸음 {dt:.1f}s")
     for host, el, sgn, why in C["local_vac"]:
         base, cell = base_of(S[host])
@@ -125,13 +126,18 @@ if args.only in ("", "local"):
         rel = 100 * (b1 / b0 - 1)
         ok = bool(np.sign(rel) == sgn and abs(rel) > 0.5)
         res["local"].append(dict(kind="vac", case=f"{host}:V_{el}", before=round(float(b0), 4), after=round(float(b1), 4),
-                                 rel_pct=round(float(rel), 2), expect_sign=sgn, ok=ok, steps=n, sec=round(dt, 1)))
+                                 rel_pct=round(float(rel), 2), expect_sign=sgn, ok=ok, steps=n, sec=round(dt, 1), verified=True))
         print(f"  {host}:V_{el:2s} 이웃 {b0:.3f} → {b1:.3f} ({rel:+.1f}%) 기대 {'안' if sgn < 0 else '밖'} {'OK' if ok else 'NG'}  {n}걸음 {dt:.1f}s")
     loc = res["local"]
     subs = [x for x in loc if x["kind"] == "sub"]
+    ver = [x for x in loc if x["verified"]]
     res["local_summary"] = dict(pass_=sum(x["ok"] for x in loc), n=len(loc),
-                                sub_mae=round(float(np.mean([abs(x["err"]) for x in subs])), 4))
-    print(f"  → 통과 {res['local_summary']['pass_']}/{len(loc)}  치환 결합 MAE {res['local_summary']['sub_mae']} Å")
+                                verified_pass=sum(x["ok"] for x in ver), verified_n=len(ver),
+                                sub_mae=round(float(np.mean([abs(x["err"]) for x in subs])), 4),
+                                verified_sub_mae=round(float(np.mean([abs(x["err"]) for x in subs if x["verified"]])), 4))
+    s_ = res["local_summary"]
+    print(f"  → 출처 확인된 시험 {s_['verified_pass']}/{s_['verified_n']} (치환 MAE {s_['verified_sub_mae']} Å)   "
+          f"전체 {s_['pass_']}/{s_['n']} (치환 MAE {s_['sub_mae']} Å)")
 
 tag = args.model + (f"_r{args.rattle}" if args.rattle else "") + (f"_{args.only}" if args.only else "")
 save(f"structure_{tag}", res)
