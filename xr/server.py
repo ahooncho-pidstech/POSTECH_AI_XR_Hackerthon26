@@ -73,7 +73,7 @@ XR 화면 규칙 (이 답변은 Meta Quest·휴대폰의 XR 결정구조·분자
   예) "Si에 P 도핑" → make_defect(base=Si의 mp-id, substitutions=[{from:Si,to:P}]) / "Pt(111) 표면에 CO" → make_slab(miller=[1,1,1], adsorbate=CO)
   base 물질을 아직 조회하지 않았으면 먼저 search_materials → get_material로 가져온다.
 - 만든 구조는 원자를 기하학적으로 놓기만 한 모델이다. 구조 완화(DFT relaxation)를 하지 않았으므로 실제 결함·표면에서는 원자 위치가 달라진다고 한 번 밝힌다.
-  "원자 위치 풀어줘", "완화해줘", "원자가 어떻게 움직여?" → relax_structure. 결과는 CHGNet(머신러닝 퍼텐셜) 값이지 DFT가 아니고 셀은 고정했다고 밝힌다. 화면에는 크게 움직인 원자에 파란 화살표(6배)가 그려진다.
+  "원자 위치 풀어줘", "완화해줘", "원자가 어떻게 움직여?" → relax_structure. 결과는 머신러닝 퍼텐셜(결과의 model 이름) 값이지 DFT가 아니고 셀은 고정했다고 밝힌다. 화면에는 크게 움직인 원자에 파란 화살표(6배)가 그려진다.
   농도·원자 수·층 수 같은 숫자는 도구 결과에서만 말한다.
 - xrd_pattern은 Cu Kα 분말 XRD 피크와 (hkl)을 계산하고 화면에 패턴을 띄운다. 피크를 설명할 때 set_view(plane=[h,k,l])로 그 면을 함께 보여 준다.
 - make_moire는 꼬인 이중층(그래핀·hBN·MoS₂)을 띄운다. 학생이 각도를 직접 돌려 보며 무늬 주기가 바뀌는 것을 보게 한다.
@@ -120,7 +120,7 @@ XR_TOOLS = front.TOOLS + [{
              "required": ["from", "to"]}}},
          "required": ["base"]}},
     {"name": "relax_structure",
-     "description": "결함·표면 모델의 원자 위치를 CHGNet(범용 머신러닝 퍼텐셜)으로 풀어(구조 완화, 셀은 고정) 새 구조로 띄운다. "
+     "description": "결함·표면 모델의 원자 위치를 범용 머신러닝 퍼텐셜로 풀어(구조 완화, 셀은 고정) 새 구조로 띄운다. "
                     "원자가 얼마나 움직였는지, 결함 둘레 거리 전후, 낮아진 에너지를 돌려준다. 원자 100개 안팎이면 10~30초.",
      "input_schema": {"type": "object", "properties": {
          "base": {"type": "string", "description": "완화할 구조 id (make_defect 등으로 만든 것)"}},
@@ -274,7 +274,7 @@ class XRAgent(front.Agent):
             self.mol_analysis[sid] = an
             return self._show(p), an
         order = None
-        if not s.is_ordered:     # 부분 점유 CIF → 질서 배치 후보를 만들고 (CHGNet이 있으면) 에너지로 골라 가장 낮은 것을 띄운다
+        if not s.is_ordered:     # 부분 점유 CIF → 질서 배치 후보를 만들고 (완화 모델이 있으면) 에너지로 골라 가장 낮은 것을 띄운다
             import configs
             try:
                 cands, info = configs.order_disordered(s, k=8)
@@ -283,7 +283,7 @@ class XRAgent(front.Agent):
             ranked = configs.rank([c["structure"] for c in cands]) if len(cands) > 1 else None
             if ranked:
                 e0 = ranked[0][1]
-                order = dict(info, method="CHGNet (셀 고정 완화 뒤 원자당 에너지)",
+                order = dict(info, method=f"{__import__('relax').model_name()} (셀 고정 완화 뒤 원자당 에너지)",
                              candidates=[dict(i=i, ewald=round(cands[i]["ewald"], 3), e_meV_atom=round((e - e0) * 1000, 1)) for i, e, _ in ranked])
                 s = ranked[0][2]
             else:
@@ -371,13 +371,13 @@ class XRAgent(front.Agent):
         if name == "relax_structure":
             import relax
             if not relax.available():
-                return None, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않다."
+                return None, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않다."
             base, s = self._obj(args.get("base"))
             try:
                 p, info = self.relax_payload(self.structures.get(base, {}), s)
             except ValueError as e:
                 return None, str(e)
-            return dict(id=p["mp"], model="CHGNet (머신러닝 퍼텐셜, DFT 아님)", fixed_cell=True, steps=info["steps"],
+            return dict(id=p["mp"], model=f"{relax.model_name()} (머신러닝 퍼텐셜, DFT 아님)", fixed_cell=True, steps=info["steps"],
                         max_displacement_A=info["max_disp"], max_displaced_element=info["max_el"],
                         energy_drop_eV=round(-info["de"], 3),
                         defect_neighbor_distance_A=[{k: q[k] for k in ("label", "n", "before", "after")} for q in info["pairs"]]), None
@@ -713,11 +713,11 @@ class RelaxReq(BaseModel):
 
 @app.post("/api/relax")
 def relax_structure(req: RelaxReq):
-    """원자 위치 풀기: CHGNet으로 셀은 고정하고 원자 위치만 완화. 새 구조로 돌려준다 (원본은 그대로)."""
+    """원자 위치 풀기: 머신러닝 퍼텐셜(relax.MODEL)로 셀은 고정하고 원자 위치만 완화. 새 구조로 돌려준다 (원본은 그대로)."""
     import edit
     import relax
     if not relax.available():
-        raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+        raise HTTPException(503, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않습니다.")
     sid = req.session or uuid.uuid4().hex
     ag, lock = session(sid)
     if not lock.acquire(timeout=120):
@@ -765,12 +765,12 @@ class ConfigsReq(BaseModel):
     sel: dict                  # 바꿀 후보 자리 (atomsel 형식, 예: {"el": "Si"})
     to: str                    # 바꿀 원소
     n: int = 2                 # 몇 개
-    rank: bool = False         # CHGNet으로 완화해 에너지 순위 (후보 수만큼 시간이 걸림)
+    rank: bool = False         # 머신러닝 퍼텐셜로 완화해 에너지 순위 (후보 수만큼 시간이 걸림)
 
 
 @app.post("/api/configs")
 def configs_api(req: ConfigsReq):
-    """대칭으로 서로 다른 치환 배치 나열 (+ 선택: CHGNet 에너지 순위). 배치를 열려면 /api/edit에 {op: sub, sel: {idx: sites}}."""
+    """대칭으로 서로 다른 치환 배치 나열 (+ 선택: 머신러닝 퍼텐셜 에너지 순위). 배치를 열려면 /api/edit에 {op: sub, sel: {idx: sites}}."""
     import atomsel
     import configs
     import edit
@@ -784,7 +784,7 @@ def configs_api(req: ConfigsReq):
     if req.rank:
         import relax
         if not relax.available():
-            raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+            raise HTTPException(503, f"이 서버에는 구조 완화 모델({relax.model_name()})이 설치되어 있지 않습니다.")
         if len(r["configs"]) > 20:
             raise HTTPException(400, f"배치가 {len(r['configs'])}개라 순위를 매기기엔 많습니다 (최대 20개).")
         t0 = time.time()
@@ -794,7 +794,7 @@ def configs_api(req: ConfigsReq):
             r["configs"][i]["e_meV_atom"] = round((e - e0) * 1000, 2)
             r["configs"][i]["e_meV_cell"] = round((e - e0) * 1000 * len(s), 1)
         r["configs"].sort(key=lambda c: c["e_meV_atom"])
-        r["rank"] = dict(model="CHGNet", fixed_cell=True, fmax=0.05, seconds=round(time.time() - t0, 1))
+        r["rank"] = dict(model=relax.model_name(), fixed_cell=True, fmax=0.05, seconds=round(time.time() - t0, 1))
     return r
 
 
