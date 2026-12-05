@@ -715,15 +715,17 @@ function renderAI() {
   for (const m of A.thread) h += `<div class="msg-q">${esc(m.q)}</div><div class="msg-a">${esc(m.a)}</div>`
     + (m.changes?.length ? `<ul class="rcpt">${m.changes.map(c => `<li>${ic('check', 14)}${esc(c)}</li>`).join('')}</ul>` : '');
   if (A.busy) h += (A.heard && !A.thread.some(m => m.q === A.heard && m === A.thread[A.thread.length - 1]) ? `<div class="msg-q">${esc(A.heard)}</div>` : '') +
+    (agent.liveText() ? `<div class="msg-a">${esc(agent.liveText())}</div>` : '') +
     `<div class="busy-line">${ic('loader-circle', 14, 'spin')}${esc(A.busy)}</div>`;
   if (A.err) h += `<p class="err">${esc(A.err)}</p>`;
   h += `</div>`;
   const qs = A.followups.length && !A.busy ? A.followups : !A.thread.length && !A.busy ? EXAMPLES.slice(0, 3) : [];
   if (qs.length) h += `<div class="qlist">${qs.map((f, j) => `<button data-act="${A.followups.length ? 'fup' : 'ex'}:${j}">${esc(f)}</button>`).join('')}</div>`;
+  const sc0 = $('aiScroll'), stick = !A.live || sc0.scrollHeight - sc0.scrollTop - sc0.clientHeight < 60;   // 쓰는 중에 위로 올려 읽고 있으면 끌어내리지 않는다
   $('aiBody').innerHTML = h;
   $('lvl').innerHTML = `<span>답변</span><div class="seg" role="tablist" aria-label="답 수준">${[['easy', '쉽게'], ['deep', '자세히']]
     .map(([l, t]) => `<button role="tab" aria-selected="${S.level === l}" class="${S.level === l ? 'on' : ''}" data-act="lvl:${l}">${t}</button>`).join('')}</div>`;
-  const sc = $('aiScroll'); if (A.thread.length || A.busy || A.err) sc.scrollTop = sc.scrollHeight; else sc.scrollTop = 0;
+  const sc = $('aiScroll'); if (!stick) { } else if (A.thread.length || A.busy || A.err) sc.scrollTop = sc.scrollHeight; else sc.scrollTop = 0;
   const mic = $('mic');
   mic.classList.toggle('rec', !!A.rec);
   mic.disabled = !!A.busy && !A.rec;

@@ -74,7 +74,7 @@
 - 완화 속도: GPU(A100)에서 64–71원자 1–2초 (첫 호출은 모델 불러오기로 약 12초). CPU에서는 MF-ompa·ORB가 수십 초~100초, 같은 기기에서 headless Chrome 테스트를 같이 돌리면 더 느려짐.
 - `xr/server.py`는 `MP_API_KEY`가 없어도 경고만 띄우고 정상 시작되며, 분석/선택/편집/배치비교/완화/포논 API가 키 없이 모두 동작함.
 - **MP id 형식 변경**: MP가 새 형식 id(`mp-aaaaaaft` = mp-149)를 내기 시작. 정규식은 전부 `mp-[0-9a-z]+`로 바꿈 (`measure.py`, `server.py`, `agent.js`, `library.js`, `state.js`, `ui-vr.js`, `ui-web.js`). 새 코드도 이 형식을 따를 것.
-- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v22`.
+- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v23`.
 - 계산 탭 검사: `cd tests/xr && node calc_check.js http://localhost:8000` (구조 전부 × 입력 약 6만 8천 가지 규칙 검사, 카드 넷 × 화면 폭 셋에서 넘침과 값 확인, 서버 배치 나열로 초격자 번호 규칙 확인, 서버 꺼짐 흉내). 화면을 바꾸면 이것과 `quest3.js`를 같이 돌린다.
 - 서버 실행 (Mac): `.venv/bin/python xr/server.py` → http://localhost:8000
 - Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000` → 마지막 결과 **13/13 통과**. 편집 검사는 서버가 켜져 있어야 함.

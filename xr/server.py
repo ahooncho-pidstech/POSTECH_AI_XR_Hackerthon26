@@ -25,7 +25,7 @@ import molecule                                 # noqa: E402
 from pymatgen.core import Molecule              # noqa: E402
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
@@ -494,7 +494,7 @@ class XRAgent(front.Agent):
             return {"error": f"{type(e).__name__}: {e}"}
         return {"error": "method는 ald 또는 sputter"}
 
-    def ask_xr(self, text, context=None):
+    def ask_xr(self, text, context=None, on_event=None):
         self.turn_structs, self.turn_view, self.turn_process = [], {}, None
         prefix = ""
         if context:
@@ -508,7 +508,7 @@ class XRAgent(front.Agent):
             lv = context.get("level") or {"class": "easy", "research": "deep"}.get(context.get("mode"))
             if lv in ("easy", "deep"):
                 prefix = f"[답 수준: {'쉽게' if lv == 'easy' else '자세히'}]" + prefix
-        out = self.ask(prefix + text)
+        out = self.ask(prefix + text, on_event=on_event)
         show = self.turn_view.get("mp_id") or (self.turn_structs[-1]["mp"] if self.turn_structs else None)
         return dict(answer=out["answer"], followups=out["followups"], structures=self.turn_structs,
                     show=show, view={k: v for k, v in self.turn_view.items() if k != "mp_id"},
@@ -614,6 +614,52 @@ def ask(body: AskBody):
         raise HTTPException(502, f"{type(e).__name__}: {e}")
     finally:
         lock.release()
+
+
+@app.post("/api/ask/stream")
+def ask_stream(body: AskBody):
+    """/api/ask와 같은 일을 하되 한 줄에 JSON 하나씩(NDJSON) 흘려 보낸다.
+    {"t":"text","s":단계,"d":조각} 답 글자, {"t":"tool","name":...} 도구 시작,
+    {"t":"structs","structures":[...]} 도구가 만든 새 구조 (답보다 먼저 3D를 띄우려고),
+    마지막에 {"t":"done", ...ask 결과} 또는 {"t":"error","status":코드,"detail":...}."""
+    import queue
+    sid = body.session or uuid.uuid4().hex
+    ag, lock = session(sid)
+    if not lock.acquire(timeout=120):
+        raise HTTPException(429, "이전 질문을 처리 중입니다.")
+    q = queue.Queue()
+    sent = [0]
+
+    def on_event(kind, step, val):
+        if kind == "text":
+            q.put({"t": "text", "s": step, "d": val})
+        elif kind == "tool":
+            q.put({"t": "tool", "s": step, "name": val})
+        elif kind == "tooldone" and len(ag.turn_structs) > sent[0]:
+            q.put({"t": "structs", "structures": ag.turn_structs[sent[0]:]})
+            sent[0] = len(ag.turn_structs)
+
+    def work():
+        try:
+            t0 = time.time()
+            res = ag.ask_xr(body.text.strip(), body.context, on_event=on_event)
+            print(f"[ask] {sid[:6]} {time.time() - t0:.1f}s (stream) {body.text[:40]!r} → show={res['show']} view={res['view']}")
+            q.put(dict(res, t="done", session=sid))
+        except ValueError as e:
+            q.put({"t": "error", "status": 400, "detail": str(e)})
+        except Exception as e:
+            q.put({"t": "error", "status": 502, "detail": f"{type(e).__name__}: {e}"})
+        finally:
+            lock.release()
+            q.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def gen():
+        while (m := q.get()) is not None:
+            yield json.dumps(m, ensure_ascii=False, default=front.to_jsonable) + "\n"
+    return StreamingResponse(gen(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/stt")

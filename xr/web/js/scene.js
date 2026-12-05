@@ -508,7 +508,7 @@ function xrInput(dt) {
   for (const c of ctrls) {
     const gp = c.userData.gp; if (!gp) continue;
     if (gp.buttons[4]?.pressed) ptt = true;                      // A(오른손) / X(왼손)
-    if (gp.axes.length < 4) continue;
+    if (gp.axes.length < 4 || c.userData.uiScroll) continue;      // 광선이 스크롤 칸 위면 스틱은 그 칸을 넘긴다 (ui-vr.js)
     const x = gp.axes[2], y = gp.axes[3];
     if (Math.abs(x) > .2) { if (moireTop) { S.twist = Math.round(Math.max(0, Math.min(30, S.twist + x * dt * 4)) * 100) / 100; setTwistVisual(); twistLive(); } else root.rotateY(x * dt * 2); }
     if (Math.abs(y) > .2) root.scale.setScalar(Math.max(.3, Math.min(4, root.scale.x * (1 - y * dt))));

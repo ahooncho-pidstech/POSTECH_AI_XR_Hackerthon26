@@ -261,9 +261,10 @@ class Agent:
         except Exception as e:  # 네트워크·키 오류도 Claude가 설명할 수 있게 돌려준다
             return {"error": f"{type(e).__name__}: {e}"}, None
 
-    def ask(self, text, max_steps=8):
+    def ask(self, text, max_steps=8, on_event=None):
         """한 턴 실행. 실패하면 history를 이 턴 이전으로 되돌리고 예외를 올린다
-        (짝 없는 tool_use가 남아 다음 질문부터 400이 나는 것을 막는다)."""
+        (짝 없는 tool_use가 남아 다음 질문부터 400이 나는 것을 막는다).
+        on_event가 있으면 스트리밍으로 받으며 on_event("text", 단계, 조각), on_event("tool", 단계, 이름)을 부른다."""
         if not text.strip():
             raise ValueError("빈 질문입니다.")
         if self.client is None:
@@ -280,11 +281,17 @@ class Agent:
                 # prompt caching: 고정된 tools+system 끝에 명시적 지점 하나 + 늘어나는 대화는 자동 캐싱.
                 # SYSTEM·TOOLS는 프로세스 동안 바뀌지 않아야 캐시가 맞는다 (시각·세션 값 등을 넣지 말 것).
                 # 마지막 단계의 tool_choice 변경은 대화 캐시만 무효화하고 tools+system 캐시는 유지된다.
-                r = self.client.messages.create(
-                    model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": EFFORT},
-                    system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-                    tools=TOOLS, tool_choice={"type": "none" if last else "auto"}, messages=self.history,
-                    cache_control={"type": "ephemeral"})
+                kw = dict(model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": EFFORT},
+                          system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+                          tools=TOOLS, tool_choice={"type": "none" if last else "auto"}, messages=self.history,
+                          cache_control={"type": "ephemeral"})
+                if on_event:
+                    with self.client.messages.stream(**kw) as st:
+                        for piece in st.text_stream:
+                            on_event("text", step, piece)
+                        r = st.get_final_message()
+                else:
+                    r = self.client.messages.create(**kw)
                 u = r.usage
                 print(f"  · {r.stop_reason} 입력 {u.input_tokens} 캐시읽기 {u.cache_read_input_tokens or 0} "
                       f"캐시쓰기 {u.cache_creation_input_tokens or 0} 출력 {u.output_tokens}")
@@ -294,8 +301,12 @@ class Agent:
                 results = []
                 for b in r.content:
                     if b.type == "tool_use":
+                        if on_event:
+                            on_event("tool", step, b.name)
                         print(f"  ↳ {b.name}({json.dumps(b.input, ensure_ascii=False)})")
                         res, mp_id = self.tool(b.name, b.input)
+                        if on_event:
+                            on_event("tooldone", step, b.name)
                         if mp_id and mp_id not in fetched:
                             fetched.append(mp_id)
                         results.append({"type": "tool_result", "tool_use_id": b.id,

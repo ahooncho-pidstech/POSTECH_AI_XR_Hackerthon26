@@ -25,7 +25,9 @@ if (QS.get('token')) store.set('cx.token', QS.get('token'));
 async function api(path, opts = {}) {
   const headers = Object.assign({ 'ngrok-skip-browser-warning': '1' }, opts.headers);
   if (TOKEN) headers['X-App-Token'] = TOKEN;
-  const r = await fetch(API + path, { ...opts, headers });
+  return handle(await fetch(API + path, { ...opts, headers }));
+}
+async function handle(r) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) {
     const t = prompt('서버 접속 토큰(APP_TOKEN)을 입력하세요');
@@ -75,17 +77,59 @@ function applyResponse(r, q) {
   speak(answer);
 }
 
+// 도구 이름 → 기다리는 동안 보일 말
+const TOOL_SAY = { search_materials: '물질 찾는 중…', get_material: '구조 불러오는 중…', get_molecule: '분자 불러오는 중…', set_view: '화면 바꾸는 중…',
+  make_defect: '결함 만드는 중…', make_slab: '표면 만드는 중…', make_supercell: '초격자 만드는 중…', make_moire: '모아레 만드는 중…',
+  relax_structure: '원자 위치 푸는 중…', analyze_structure: '셀 분석 중…', xrd_pattern: 'XRD 계산 중…', simulate_measurement: '측정 흉내 내는 중…',
+  search_recipes: '합성법 찾는 중…', show_process: '공정 준비 중…' };
+// 답은 /api/ask/stream으로 글자가 오는 대로 보여 준다 (A.live). 스트리밍이 안 되는 서버면 /api/ask로.
+let liveT = 0;
+const liveEmit = (force) => { const n = performance.now(); if (force || n - liveT > 80) { liveT = n; emit('agent'); } };
 export async function ask(text) {
   text = (text || '').trim(); if (!text || A.busy) return;
   if (A.online === false) { await health(); if (!A.online) { A.err = 'AI에 연결되지 않았습니다.'; return emit('agent'); } }
-  stopSpeak(); A.heard = text; busy('생각하는 중…');
+  stopSpeak(); A.heard = text; A.live = null; busy('생각하는 중…');
   const d = cur();
+  const body = JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...cmpCtx() } });
+  const fail = e => { A.busy = ''; A.live = null; A.err = /fetch|NetworkError|network/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message; emit('agent'); };
   try {
-    const r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...cmpCtx() } }) });
-    A.busy = ''; applyResponse(r, text);
-  } catch (e) { A.busy = ''; A.err = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message; emit('agent'); }
+    const headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
+    if (TOKEN) headers['X-App-Token'] = TOKEN;
+    const r = await fetch(API + '/api/ask/stream', { method: 'POST', headers, body });
+    if (r.status === 404 || r.status === 405 || !r.body) {      // 예전 서버
+      const j = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      A.busy = ''; return applyResponse(j, text);
+    }
+    if (!r.ok) return void await handle(r);      // 401(토큰)·429 등은 api()와 같게 처리 (오류를 던진다)
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', step = -1, done = null;
+    A.live = { q: text, a: '' };
+    for (;;) {
+      const { value, done: end } = await rd.read();
+      if (value) buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let m; try { m = JSON.parse(line); } catch { continue; }
+        if (m.t === 'text') {
+          if (m.s !== step) { step = m.s; A.live.a = ''; }       // 도구를 부른 뒤 새로 쓰는 답이면 앞 글은 지운다
+          A.live.a += m.d; if (A.busy !== '답하는 중…') A.busy = '답하는 중…';
+          liveEmit();
+        } else if (m.t === 'tool') { A.busy = TOOL_SAY[m.name] || '자료 찾는 중…'; liveEmit(true); }
+        else if (m.t === 'structs') {           // 답보다 먼저 3D에 띄운다
+          if (m.structures?.length) { addStructures(m.structures); selectId(m.structures[m.structures.length - 1].mp, { quiet: true }); emit('struct'); }
+        } else if (m.t === 'done') done = m;
+        else if (m.t === 'error') throw new Error(friendly(m.detail || `서버 오류 (HTTP ${m.status})`));
+      }
+      if (end) break;
+    }
+    if (!done) throw new Error('답이 중간에 끊겼습니다. 다시 시도하세요.');
+    A.busy = ''; A.live = null; applyResponse(done, text);
+  } catch (e) { fail(e); }
 }
+// 쓰는 중인 답에서 '다음 질문:' 줄은 감춘다
+export const liveText = () => (A.live?.a || '').split('\n').filter(l => !/^\W*다음\s*질/.test(l.trim())).join('\n').trim();
 
 export async function upload(file, explain = true) {
   if (!file || A.busy) return;
@@ -293,10 +337,23 @@ export function resetChat() {
 let micStream = null, rec = null, chunks = [];
 export let onHaptic = () => { };
 export const setHaptic = f => { onHaptic = f; };
+// 마이크는 한 번 열면 계속 쓴다 (누를 때마다 열면 기기가 매번 권한을 묻고, VR 안에서 뜬 권한 창은 VR과 부딪친다).
+// 트랙이 끝났으면(기기가 잠들었다 깨는 등) 다시 연다.
+const liveMic = s => !!s && s.getAudioTracks().some(t => t.readyState === 'live');
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+export async function micPermission() {
+  try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'unknown'; }
+}
+// VR에 들어가기 전에 부른다: 권한 창은 VR 밖에서 한 번만
+export async function micWarm(quiet = false) {
+  if (liveMic(micStream)) return true;
+  try { micStream = await openMic(); return true; }
+  catch (e) { if (quiet) return false; A.err = e?.name === 'NotAllowedError' ? '마이크가 막혀 있습니다. 브라우저 사이트 설정에서 마이크를 허용하세요.' : '마이크를 열 수 없습니다.'; emit('agent'); return false; }
+}
 export async function micStart() {
   if (rec || A.busy) return; A.want = true; stopSpeak();
   try {
-    micStream ??= await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    if (!liveMic(micStream)) micStream = await openMic();
     if (!A.want) return;                                   // 버튼을 이미 뗐다
     const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => window.MediaRecorder?.isTypeSupported(t)) || '';
     rec = new MediaRecorder(micStream, mt ? { mimeType: mt } : {}); chunks = [];

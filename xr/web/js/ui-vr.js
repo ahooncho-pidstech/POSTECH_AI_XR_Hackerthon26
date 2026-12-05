@@ -37,10 +37,10 @@ export function initVR(api) {
     stix: { normal: 'fonts/stix-regular.json', 'semi-bold': 'fonts/stix-semibold.json' }, stixi: { normal: 'fonts/stix-italic.json' } };
   base = { pixelSize: PX, fontFamilies, fontFamily: 'pretendard', color: 'rgba(255,255,255,0.93)', flexDirection: 'column' };
   // 양옆 패널은 눈(약 1.6 m)을 향해 돌려 둔다: 비스듬히 읽지 않게. 결정(가운데, 0.78 m 앞)을 가리지 않는 만큼만 바깥으로.
-  panels.left = place('left', new H.Panel({ ...base, width: 600, padding: 24, gap: 16 }), [-0.62, 1.44, -0.64], 0, 0.77);
-  panels.right = place('right', new H.Panel({ ...base, width: 540, padding: 24, gap: 14 }), [0.62, 1.44, -0.64], 0, -0.77);
+  panels.left = place('left', new H.Panel({ ...base, width: 600, padding: 24, gap: 16 }), [-0.62, 1.44, -0.64], 0, 0.77, 16);
+  panels.right = place('right', new H.Panel({ ...base, width: 540, padding: 24, gap: 14 }), [0.62, 1.44, -0.64], 0, -0.77, 14);
   // 도구 막대: 결정 바로 아래, 책상처럼 기울임. 내용이 늘 같아 크기가 변하지 않는다 (더 보기만 한 줄 늘어남)
-  panels.strip = place('strip', new H.Panel({ ...base, width: 820, padding: 20, gap: 14, anchorY: 'top' }), [0, 1.1, -0.5], -0.5, 0);
+  panels.strip = place('strip', new H.Panel({ ...base, width: 820, padding: 20, gap: 14, anchorY: 'top' }), [0, 1.1, -0.5], -0.5, 0, 14);
   // 물질 고르기: 누를 때만 결정 앞에
   panels.picker = place('picker', new H.Panel({ ...base, width: 900, padding: 26, gap: 16 }), [0, 1.43, -0.62], 0, 0);
   // 처음 들어왔을 때 컨트롤러 사용법 (잡거나 스틱을 쓰면, 또는 30초 뒤 사라짐)
@@ -50,7 +50,7 @@ export function initVR(api) {
     const p = createRayPointer(() => api.camera, { current: c }, {}, { minDistance: 0, clickThresholdMs: 1200 });
     pointers.push({ p, c });
     c.addEventListener('selectstart', () => { if (!c.userData.atomFirst) p.down({ button: 0, timeStamp: performance.now() }); });
-    c.addEventListener('selectend', () => p.up({ button: 0, timeStamp: performance.now() }));
+    c.addEventListener('selectend', () => { p.up({ button: 0, timeStamp: performance.now() }); if (drag?.c === c) endDrag(); });
   }
   initHover(api);
   api.onFrame(dt => {
@@ -64,13 +64,18 @@ export function initVR(api) {
       const at0 = picking ? null : scene3d.atomUnderRay?.(c);
       const at = at0 && (!hit?.object || at0.hit.distance < hit.distance) ? at0 : null;
       c.userData.uiHit = !!hit?.object && !at; c.userData.atomFirst = !!at;
+      const sc = c.userData.uiHit ? scrollerOf(hit.object) : null;
+      c.userData.uiScroll = !!sc;
+      const ay = c.userData.gp?.axes?.[3] || 0;
+      if (sc && Math.abs(ay) > .15) scrollBy(sc, ay * dt * 600);
       if (at && !atom) atom = at;
       // 광선은 닿은 곳(원자 또는 패널)까지만 그린다
       c.userData.line && (c.userData.line.scale.z = at ? Math.max(.05, at.hit.distance) : hit?.object ? Math.max(.05, hit.distance) : 2);
     }
     hover(atom, dt);
     if (hintOn && (ts - hintT > 30000 || api.ctrls.some(c => c.userData.grab || (c.userData.gp?.axes || []).some(v => Math.abs(v) > .5)))) showHint(false);
-    for (const k in panels) if (groups[k].parent) panels[k].update(dt * 1000);
+    dragFrame();
+    for (const k in frames) if (groups[k].parent) frames[k].update(dt * 1000);
   });
   api.onXR('xrstart', () => {
     root.visible = true;
@@ -89,8 +94,51 @@ export function initVR(api) {
   });
   if (root.visible) renderAll();
 }
-function place(key, panel, pos, rx, ry) {
-  const g = new THREE.Group(); g.position.set(...pos); g.rotation.set(rx, ry, 0, 'YXZ'); g.add(panel); root.add(g); groups[key] = g; return panel;
+// 패널 하나 = 무리(group) + uikit 뿌리(frame). gap을 주면 내용 칸 아래에 끌어 옮기는 손잡이를 단다.
+// 돌려주는 것은 내용 칸이다 (render 함수들이 비우고 다시 채우는 곳). 옮긴 자리는 기기에 기억한다.
+const HOME_POS = {}, frames = {};
+const savedPos = (() => { try { return JSON.parse(localStorage.getItem('cx.vrpos') || '{}'); } catch { return {}; } })();
+function place(key, panel, pos, rx, ry, gap) {
+  const g = new THREE.Group(); g.position.set(...pos); g.rotation.set(rx, ry, 0, 'YXZ'); g.add(panel); root.add(g); groups[key] = g; frames[key] = panel;
+  HOME_POS[key] = [pos, rx, ry];
+  const sp = savedPos[key]; if (sp) { g.position.set(sp[0], sp[1], sp[2]); g.rotation.set(rx, sp[3], 0, 'YXZ'); }
+  if (gap == null) return panel;
+  const content = new UI.Container({ flexDirection: 'column', gap });
+  const bar = new UI.Container({ width: 180, height: 14, borderRadius: 7, alignSelf: 'center', marginTop: 4, backgroundColor: 'rgba(255,255,255,0.28)', cursor: 'grab',
+    hover: { backgroundColor: 'rgba(255,255,255,0.75)', width: 220 }, onPointerDown: e => startDrag(key, bar, e) });
+  panel.add(content, bar);
+  return content;
+}
+// ---------- 패널 끌어 옮기기: 손잡이를 트리거로 잡고 움직이면 따라오고, 늘 머리 쪽을 본다 ----------
+let drag = null;
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _h = new THREE.Vector3(), _q = new THREE.Quaternion();
+function startDrag(key, bar, e) {
+  const hit = pointers.find(({ p }) => { for (let o = p.getIntersection()?.object; o; o = o.parent) if (o === bar) return true; return false; });
+  if (!hit) return;
+  const c = hit.c, g = groups[key];
+  c.getWorldPosition(_o);
+  const point = e.point ? e.point.clone() : g.getWorldPosition(new THREE.Vector3());
+  drag = { key, c, dist: _o.distanceTo(point), off: g.getWorldPosition(new THREE.Vector3()).sub(point) };
+  scene3d.haptic?.(.3, 20);
+}
+function dragFrame() {
+  if (!drag) return;
+  const { c, key, dist, off } = drag, g = groups[key];
+  c.getWorldPosition(_o); c.getWorldQuaternion(_q); _d.set(0, 0, -1).applyQuaternion(_q);
+  const w = _o.clone().addScaledVector(_d, dist).add(off);
+  g.position.copy(root.worldToLocal(w));
+  scene3d.camera.getWorldPosition(_h); root.worldToLocal(_h);
+  g.rotation.set(HOME_POS[key][1], Math.atan2(_h.x - g.position.x, _h.z - g.position.z), 0, 'YXZ');
+}
+function endDrag() {
+  const g = groups[drag.key]; savedPos[drag.key] = [g.position.x, g.position.y, g.position.z, g.rotation.y];
+  try { localStorage.setItem('cx.vrpos', JSON.stringify(savedPos)); } catch { }
+  drag = null;
+}
+// 제자리 버튼: 결정과 함께 패널도 처음 자리로
+function resetPanels() {
+  for (const k in HOME_POS) { const [p, rx, ry] = HOME_POS[k]; groups[k].position.set(...p); groups[k].rotation.set(rx, ry, 0, 'YXZ'); delete savedPos[k]; }
+  try { localStorage.removeItem('cx.vrpos'); } catch { }
 }
 // 숨긴 패널은 무리에서 떼어 낸다 (보이지 않는 패널이 광선을 받지 않게)
 const show = (key, v) => { const g = groups[key]; if (v && !g.parent) root.add(g); if (!v && g.parent) root.remove(g); };
@@ -98,7 +146,16 @@ function renderAll() { built = true; renderLeft(); renderAI(); renderStrip(); re
 function showHint(v) { hintOn = v; hintT = performance.now(); show('hint', v); if (v) renderHint(); }
 
 // ---------- 작은 부품 ----------
-const clear = c => { for (const ch of [...c.children]) if (ch instanceof UI.Component) { c.remove(ch); ch.dispose(); } };
+// 스크롤 칸: 광선이 닿은 채 스틱을 위아래로 밀면 이 칸이 움직인다 (결정 확대 대신)
+const scrollers = new Set();
+const scroller = (o = {}) => { const c = new UI.Container({ overflow: 'scroll', flexShrink: 0, flexDirection: 'column', scrollbarWidth: 8, scrollbarColor: 'rgba(255,255,255,0.35)', scrollbarBorderRadius: 4, ...o }); scrollers.add(c); return c; };
+function scrollerOf(o) { for (; o; o = o.parent) if (scrollers.has(o)) return o; return null; }
+function scrollBy(c, dy) {
+  if (dy < 0 && c === ai.liveSc) ai.follow = false;     // 쓰는 중에 위로 올리면 따라 내려가지 않는다
+  const max = c.maxScrollPosition?.peek?.()?.[1] || 0, cur_ = c.scrollPosition.peek() || [0, 0];
+  c.scrollPosition.value = [cur_[0], Math.max(0, Math.min(max, (cur_[1] || 0) + dy))];
+}
+const clear = c => { for (const ch of [...c.children]) if (ch instanceof UI.Component) { c.remove(ch); ch.traverse?.(o => scrollers.delete(o)); ch.dispose(); } };
 const txt = (text, o = {}) => new UI.Text({ text: vrText(text), fontSize: 20, lineHeight: 1.45, ...o });
 const row = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 10, ...o }); kids.forEach(k => k && r.add(k)); return r; };
 const col = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: 'column', gap: 8, ...o }); kids.forEach(k => k && r.add(k)); return r; };
@@ -162,7 +219,7 @@ function renderStrip() {
     row({ gap: 14, alignItems: 'flex-end', flexShrink: 1 },
       k === 'moire' ? txt('그래핀 이중층', { fontSize: 32, fontWeight: 'semi-bold' }) : chem(k === 'slab' ? shortName(d) : d.formula, 40, 'semi-bold'),
       symVR(d, 26), name ? txt(name, { fontSize: 20, color: T3, marginBottom: 6, wordBreak: 'keep-all', flexShrink: 1 }) : null),
-    row({ gap: 8 }, btn('다른 물질', () => openPicker(true), { Icon: ArrowLeftRight }), iconBtn(RotateCcw, () => scene3d.recenter?.(), false))));
+    row({ gap: 8 }, btn('다른 물질', () => openPicker(true), { Icon: ArrowLeftRight }), iconBtn(RotateCcw, () => { scene3d.recenter?.(); resetPanels(); }, false))));
   const pulse = new Set(A.changed?.keys || []);
   const user = f => () => { A.changed = null; f(); };
   const tool = (label, Icon, key, on, f) => new UI.Container({ borderWidth: 3, borderRadius: 999, borderColor: pulse.has(key) ? ACC : 'rgba(0,0,0,0)' })
@@ -450,19 +507,40 @@ function renderAI() {
   clear(ai.icon); ai.icon.add(new (A.rec ? Square : busy ? LoaderCircle : Mic)({ width: 28, height: 28, color: fg }));
   ai.label.setProperties({ text: A.rec ? '듣는 중' : busy ? vrText(A.busy) : '말하기', color: fg });
   ai.key.setProperties({ display: A.rec || busy ? 'none' : 'flex' });
+  // 쓰는 중인 답: 글자만 바꾼다 (매번 새로 만들면 깜빡이고 스크롤이 처음으로 돌아간다)
+  const live = A.busy ? agent.liveText() : '';
+  if (live && ai.liveTxt && ai.liveQ === A.live?.q) {
+    ai.liveTxt.setProperties({ text: vrText(live) }); ai.liveSay.setProperties({ text: vrText(A.busy) });
+    // 맨 아래 따라가기: 글자 배치는 다음 프레임에 끝나므로 그때 끝으로 (위로 올려 읽고 있으면 그대로)
+    requestAnimationFrame(() => { const sc = ai.liveSc; if (!sc) return;
+      const max = sc.maxScrollPosition?.peek?.()?.[1] || 0, y = sc.scrollPosition.peek()?.[1] || 0;
+      if (ai.follow) sc.scrollPosition.value = [0, max]; else if (max - y < 30) ai.follow = true; });
+    return;
+  }
+  ai.liveTxt = null;
   const B = ai.body; clear(B);
   if (A.online === false) B.add(txt('AI에 연결되지 않았습니다.', { fontSize: 17, color: '#ffd98a' }));
   if (A.err) B.add(row({ gap: 8, alignItems: 'flex-start' }, new TriangleAlert({ width: 20, height: 20, color: '#ff5a5f' }), txt(A.err, { fontSize: 17, color: '#ffb3b6', flexShrink: 1 })));
   const last = A.thread[A.thread.length - 1];
-  if (A.busy && A.heard) { B.add(bubble(A.heard)); return; }
+  if (A.busy && A.heard) {
+    B.add(bubble(A.heard));
+    if (live) {
+      ai.liveQ = A.live?.q; ai.follow = true;
+      ai.liveTxt = txt(live, { fontSize: 22, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 });
+      ai.liveSay = txt(A.busy, { fontSize: 17, color: T3 });
+      ai.liveSc = scroller({ maxHeight: 420, onScroll: (x, y, pos, e) => { if (e || y < (pos.peek()?.[1] ?? 0)) ai.follow = false; } }).add(ai.liveTxt);
+      B.add(ai.liveSc); B.add(ai.liveSay);
+    }
+    return;
+  }
   if (!last) {
     B.add(sec('제안'));
     for (const f of EXAMPLES.slice(0, 3)) B.add(chip(f));
     return;
   }
   B.add(bubble(last.q));
-  B.add(new UI.Container({ maxHeight: 330, overflow: 'scroll', flexDirection: 'column', scrollbarWidth: 6, scrollbarColor: 'rgba(255,255,255,0.3)', scrollbarBorderRadius: 3 })
-    .add(txt(last.a, { fontSize: 21, lineHeight: 1.6 })));
+  B.add(scroller({ maxHeight: 420 }).add(txt(last.a, { fontSize: 22, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 })));
+  if (last.a.length > 160) B.add(txt('스틱을 위아래로 밀면 넘겨 볼 수 있습니다', { fontSize: 15, color: T3 }));
   if (last.changes?.length) B.add(box({ gap: 6, padding: 14 }, ...last.changes.slice(0, 4).map(c => row({ gap: 10 }, new Check({ width: 20, height: 20, color: OK }), txt(c, { fontSize: 18, color: 'rgba(255,255,255,0.8)' })))));
   for (const f of A.followups) B.add(chip(f));
 }
@@ -486,7 +564,7 @@ function renderPicker() {
     row({ gap: 8 }, btn('말하기', () => { openPicker(false); agent.micToggle(); }, { Icon: Mic }), iconBtn(X, () => openPicker(false)))));
   P.add(row({ gap: 4, backgroundColor: S2, borderRadius: 16, padding: 4, alignSelf: 'flex-start' },
     ...tabs.map(([t]) => btn(t, () => { pickTab = t; renderPicker(); }, { on: t === pickTab, width: 140 }))));
-  const list = new UI.Container({ maxHeight: 460, overflow: 'scroll', flexDirection: 'row', flexWrap: 'wrap', gap: 10, scrollbarWidth: 6, scrollbarColor: 'rgba(255,255,255,0.3)', scrollbarBorderRadius: 3 });
+  const list = scroller({ maxHeight: 460, flexDirection: 'row', flexWrap: 'wrap', gap: 10 });
   for (const [x, i] of tabs.find(t => t[0] === pickTab)[1]) {
     const on = S.i === i, k = kindOf(x), fg = on ? '#15181d' : 'rgba(255,255,255,0.93)', fg2 = on ? 'rgba(21,24,29,0.6)' : T3;
     const it = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingX: 20, width: 418, height: 72, borderRadius: 16, flexShrink: 0, cursor: 'pointer',
@@ -596,4 +674,4 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ root, panels, groups, pointers, openPicker, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
+export const vrDebug = () => ({ root, panels, groups, pointers, ai, openPicker, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });

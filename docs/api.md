@@ -78,6 +78,9 @@ ops:
 ### `POST /api/carriers` — 캐리어 농도 (AI 없이, JSON)
 요청 `{host (Si, Ge, GaAs, InP, GaP, GaN, AlN, ZnO, ZnSe, CdTe), dopants: [{el, z (+1 도너 / −1 억셉터), conc (cm⁻³), Ei? (eV)}] (최대 16), T (1–2000 K, 기본 300)}` → `{EF, Eg, n, p, ni, Nc, Nv, type, degenerate, dopants: [{el, Ei, Ei0, src, mott, metallic, ionized}], src}`. 전하 중성식을 페르미-디랙(F½)으로 풀고, 이온화 에너지는 출처가 확인된 표(없으면 수소 모형), 농도가 높으면 차폐로 낮추고 Mott 농도를 넘으면 금속적(완전 이온화)으로 본다. 표에 없는 모체는 `400`. 결함 모델의 `extra.delta.estimate`도 같은 계산 (공공은 깊은 준위라 생략).
 
+### `POST /api/ask/stream` — `/api/ask`와 같은 요청, 답을 흘려 보냄 (NDJSON)
+한 줄에 JSON 하나: `{"t":"text","s":단계,"d":"조각"}` (단계가 바뀌면 앞 글은 버림), `{"t":"tool","s":단계,"name":"get_material"}`, `{"t":"structs","structures":[...]}` (도구가 만든 구조, 답보다 먼저 3D에), 마지막 `{"t":"done", ...ask 결과}` 또는 `{"t":"error","status":502,"detail":"..."}`. 화면(`agent.js` `ask`)은 이것을 먼저 쓰고, 404면 `/api/ask`로.
+
 ### `POST /api/stt` — 음성 → 텍스트
 multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/ask`를 다시 부른다.
 
