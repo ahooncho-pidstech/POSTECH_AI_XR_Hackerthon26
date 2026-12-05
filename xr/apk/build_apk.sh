@@ -76,7 +76,7 @@ cat > "$work/twa-manifest.json" <<JSON
   "appVersionName": "1.0.$version",
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "$base/quest/manifest.webmanifest",
+  "webManifestUrl": "$ibase/quest/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "enableSiteSettingsShortcut": false,
