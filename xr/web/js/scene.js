@@ -321,8 +321,11 @@ function drawStructure(d, tg, { primary = true, fit = 0.34, orient = null } = {}
     });
     if (d.inversion) { const s = new THREE.Mesh(new THREE.SphereGeometry(span * .025, 16, 12), new THREE.MeshBasicMaterial({ color: 0x15181d })); s.position.copy(centre); tg.add(s); }
   }
+  // 거울면: 반투명 판 + 테두리 (패스스루 AR에서는 옅은 판만으로는 거의 안 보였다)
   if (S.mirrors && hasSymmetry(d)) d.mirrors.forEach(nv => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(span * 1.25, span * 1.25), new THREE.MeshBasicMaterial({ color: 0x339af0, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
+    const g = new THREE.PlaneGeometry(span * 1.25, span * 1.25);
+    const p = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x339af0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false }));
+    p.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0x74c0fc })));
     p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(nv).normalize()); p.position.copy(centre); tg.add(p);
   });
   if (primary && S.plane && hasPlanes(d) && S.hkl.some(x => x)) drawPlanes(L, n);
@@ -517,7 +520,8 @@ function setupControllers() {
     const c = renderer.xr.getController(i); scene.add(c); ctrls.push(c);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
       new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6 }));
-    line.scale.z = 2; if (!ext) { c.add(line); c.userData.line = line; }
+    // 광선은 IWSDK 앱에서도 그린다: IWSDK는 자기 물체를 가리킬 때만 광선을 보여 줘서 패널·원자를 겨누기 어려웠다
+    line.scale.z = 2; c.add(line); c.userData.line = line;
     c.addEventListener('connected', e => { c.userData.gp = e.data.gamepad; c.userData.hand = e.data.handedness; });
     c.addEventListener('disconnected', () => { c.userData.gp = null; });
     c.addEventListener('squeezestart', () => { c.attach(root); c.userData.grab = true; });

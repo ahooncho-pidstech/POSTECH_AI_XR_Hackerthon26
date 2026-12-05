@@ -28,10 +28,12 @@ step('3D 준비 중');
 const container = document.getElementById('scene-container');
 const world = await World.create(container, projectOptions);
 // 화질: three.js 기본값은 해상도 배율 1.0, 시야 가장자리 해상도 낮추기(foveation) 1.0(최대)이라 글자와 결정 가장자리가 흐리다.
-// 장면이 가벼우니 해상도를 1.5배로 올리고 가장자리 낮추기는 약하게 (세션을 열기 전에 정해야 적용된다)
-world.renderer.xr.setFramebufferScaleFactor(1.5);
-world.renderer.xr.setFoveation(0.2);
-world.visibilityState.subscribe(v => { if (v === VisibilityState.Visible) world.renderer.xr.setFoveation(0.2); });
+// Quest 3에서 배율 1.0은 패널 원래 해상도보다 낮다 (getNativeFramebufferScaleFactor가 1을 돌려주지만 실제로는 1.35 이상이어야 또렷하다는
+// three.js 포럼 보고). 1.5는 사용자가 아직 흐리다고 해서 1.8. 장면이 가벼워 72 Hz는 버틸 것으로 본다 (끊기면 내린다)
+const RES = 1.8;
+world.renderer.xr.setFramebufferScaleFactor(RES);
+world.renderer.xr.setFoveation(0);
+world.visibilityState.subscribe(v => { if (v === VisibilityState.Visible) world.renderer.xr.setFoveation(0); });
 scene.init(container, { renderer: world.renderer, scene: world.scene, camera: world.camera, parent: world.scene, home: new THREE.Vector3(0, 1.4, -0.9) });
 vr.initVR(Object.assign(Object.create(scene), { fontBase: '../' }));
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));

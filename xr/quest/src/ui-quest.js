@@ -76,6 +76,8 @@ export function initVR(api) {
       const at0 = picking ? null : scene3d.atomUnderRay?.(c);
       const at = at0 && (!hit?.object || at0.hit.distance < hit.distance) ? at0 : null;
       c.userData.uiHit = !!hit?.object && !at; c.userData.atomFirst = !!at;
+      // 광선 길이: 닿은 패널·원자까지, 아무것도 없으면 2 m
+      if (c.userData.line) { const L = at ? at.hit.distance : hit?.object ? hit.distance : 2; c.userData.line.scale.z = L > 0.02 && L < 4 ? L : 2; }   // 포인터는 아무 데도 안 닿으면 아주 먼 거리를 준다
       const sc = c.userData.uiHit ? scrollerOf(hit.object) : null;
       c.userData.uiScroll = !!sc;
       const ay = c.userData.gp?.axes?.[3] || 0;
