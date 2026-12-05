@@ -29,8 +29,9 @@ const container = document.getElementById('scene-container');
 const world = await World.create(container, projectOptions);
 // 화질: three.js 기본값은 해상도 배율 1.0, 시야 가장자리 해상도 낮추기(foveation) 1.0(최대)이라 글자와 결정 가장자리가 흐리다.
 // Quest 3에서 배율 1.0은 패널 원래 해상도보다 낮다 (getNativeFramebufferScaleFactor가 1을 돌려주지만 실제로는 1.35 이상이어야 또렷하다는
-// three.js 포럼 보고). 1.5는 사용자가 아직 흐리다고 해서 1.8. 장면이 가벼워 72 Hz는 버틸 것으로 본다 (끊기면 내린다)
-const RES = 1.8;
+// three.js 포럼 보고). 1.5, 1.8도 사용자가 아직 흐리다고 해서 2.2. 브라우저가 최대 크기로 알아서 줄인다. 끊기면 내린다.
+// 시험용: 주소에 ?res=1.6 처럼 주면 그 값 (0.5~3)
+const RES = Math.min(3, Math.max(0.5, Number(new URLSearchParams(location.search).get('res')) || 2.2));
 world.renderer.xr.setFramebufferScaleFactor(RES);
 world.renderer.xr.setFoveation(0);
 world.visibilityState.subscribe(v => { if (v === VisibilityState.Visible) world.renderer.xr.setFoveation(0); });
