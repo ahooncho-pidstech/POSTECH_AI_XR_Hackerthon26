@@ -18,7 +18,8 @@ def check(name, got, lo, hi, note):
 
 
 print("## 진성 캐리어 농도 n_i (300 K, cm⁻³)")
-for h, lo, hi, note in [("Si", 0.9e10, 1.6e10, "인용 9.65e9~1.5e10"), ("GaAs", 1.5e6, 3e6, "2.1e6"), ("Ge", 1.5e13, 2.6e13, "2.0e13")]:
+for h, lo, hi, note in [("Si", 0.9e10, 1.6e10, "Ioffe 1e10, 인용 9.65e9~1.5e10"), ("GaAs", 1.5e6, 3e6, "Ioffe 2.1e6"),
+                        ("Ge", 1.5e13, 2.6e13, "Ioffe 2.0e13"), ("InP", 0.9e7, 1.8e7, "Ioffe 1.3e7 (2026-12-05 추가)")]:
     check(f"{h} n_i", carriers.solve(h, [])["ni"], lo, hi, note)
 
 print("## 얕은 도핑·보상 (300 K)")
@@ -33,7 +34,9 @@ check("GaAs:Si 1e17 → n", r["n"], 0.97e17, 1.01e17, "E_i 6 meV")
 
 print("## 깊은 억셉터·저온")
 r = carriers.solve("GaN", [dict(el="Mg", z=-1, conc=1e19)])
-check("GaN:Mg 1e19 → p/N_A (300 K)", r["p"] / 1e19, 0.003, 0.03, "교과서적 '약 1%' (활성화)")
+rows.append(dict(case="GaN:Mg 1e19 → p/N_A (참고, 점수 제외)", got=r["p"] / 1e19,
+                 note="'약 1%'는 출처 미확인(리서치 2026-12-05). 실제 시료는 H 패시베이션·보상으로 낮다. 모델은 무보상 상한"))
+print(f"  참고 GaN:Mg 1e19 → p/N_A {r['p'] / 1e19:.3f} (기준 '약 1%' 출처 미확인 → 점수 제외; 무보상 상한)")
 r = carriers.solve("Si", [dict(el="P", z=1, conc=1e16)], T=30)
 check("Si:P 1e16 30 K → 이온화율", r["dopants"][0]["ionized"], 0.0, 0.5, "동결(freeze-out)")
 r = carriers.solve("Si", [dict(el="P", z=1, conc=1e15)], T=600)

@@ -686,6 +686,26 @@ def edit_structure(req: EditReq):
         lock.release()
 
 
+class CarriersReq(BaseModel):
+    host: str                  # 모체 화학식 (carriers.HOST 키: Si, GaAs, GaN …)
+    dopants: list              # [{el, z (+도너/−억셉터 전자 수), conc (cm⁻³), Ei? (eV)}]
+    T: float = 300.0
+
+
+@app.post("/api/carriers")
+def carriers_api(req: CarriersReq):
+    """캐리어 농도 (AI 없이): 원하는 도핑 농도·온도에서 전하 중성 풀이 → n, p, E_F, 도펀트별 이온화율."""
+    import carriers
+    if req.host not in carriers.HOST:
+        raise HTTPException(400, f"{req.host}의 밴드 매개변수 표가 없습니다. 지원: {', '.join(carriers.HOST)}")
+    if not 1 <= req.T <= 2000:
+        raise HTTPException(400, "온도는 1~2000 K 범위로 넣어 주세요.")
+    try:
+        return carriers.solve(req.host, [dict(d) for d in req.dopants][:16], T=req.T)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"계산할 수 없습니다: {e}")
+
+
 class RelaxReq(BaseModel):
     base: dict                 # 화면의 구조 payload (lattice, species, frac, bonds, highlight, extra.vacancies/changes/delta, mp, name)
     session: str = ""

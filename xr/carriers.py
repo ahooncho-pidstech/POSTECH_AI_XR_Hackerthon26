@@ -1,4 +1,4 @@
-"""캐리어 농도 (반도체 통계): 도펀트 농도·이온화 에너지·온도 → 페르미 준위, 전자·정공 농도, 이온화율.
+﻿"""캐리어 농도 (반도체 통계): 도펀트 농도·이온화 에너지·온도 → 페르미 준위, 전자·정공 농도, 이온화율.
 
 물리:
   n = N_c·F½((E_F − E_c)/kT),  p = N_v·F½((E_v − E_F)/kT)    (F½: 페르미-디랙 적분, 축퇴까지)
@@ -19,33 +19,43 @@ H = 6.62607015e-34
 M0 = 9.1093837015e-31
 KB_J = 1.380649e-23
 
-# 실험값 (300 K): Eg eV, 상태밀도 유효질량 me·mh (m0), 전도 유효질량 mc (수소 모형용), 정적 유전상수 eps
-# 출처 확인 전 값은 src="기억"으로 둔다 (tests/validation/bench/cases/carriers.json 참고)
+# 300 K 값: Eg eV, 상태밀도 Nc·Nv (cm⁻³, 300 K; 온도는 T^1.5로 늘린다) 또는 상태밀도 유효질량 me·mh (m0),
+# 전도 유효질량 mc (수소 모형·궤도 반지름용), 정적 유전상수 eps. src: 출처 (2026-12-05 확인).
+# Ioffe = http://www.ioffe.ru/SVA/NSM/Semicond/<물질>/bandstr.html, basic.html
 HOST = {
-    "Si":   dict(Eg=1.12,  me=1.08,  mh=0.81, mc=0.26,  eps=11.7, src="기억"),
-    "Ge":   dict(Eg=0.66,  me=0.56,  mh=0.29, mc=0.12,  eps=16.2, src="기억"),
-    "GaAs": dict(Eg=1.424, me=0.067, mh=0.48, mc=0.067, eps=12.9, src="기억"),
-    "InP":  dict(Eg=1.344, me=0.08,  mh=0.6,  mc=0.08,  eps=12.5, src="기억"),
-    "GaP":  dict(Eg=2.26,  me=0.79,  mh=0.83, mc=0.35,  eps=11.1, src="기억"),
-    "GaN":  dict(Eg=3.4,   me=0.2,   mh=1.4,  mc=0.2,   eps=8.9,  src="기억"),
-    "AlN":  dict(Eg=6.1,   me=0.4,   mh=3.5,  mc=0.4,   eps=8.5,  src="기억"),
-    "ZnO":  dict(Eg=3.37,  me=0.28,  mh=0.59, mc=0.28,  eps=8.5,  src="기억"),
-    "ZnSe": dict(Eg=2.7,   me=0.16,  mh=0.6,  mc=0.16,  eps=9.1,  src="기억"),
-    "CdTe": dict(Eg=1.5,   me=0.1,   mh=0.4,  mc=0.1,   eps=10.2, src="기억"),
+    "Si":   dict(Eg=1.12,  Nc=3.2e19, Nv=1.8e19, mc=0.26,  eps=11.7, src="Ioffe (mc는 기억)"),
+    "Ge":   dict(Eg=0.661, Nc=1.0e19, Nv=5.0e18, mc=0.12,  eps=16.2, src="Ioffe (mc는 기억)"),
+    "GaAs": dict(Eg=1.424, Nc=4.7e17, Nv=9.0e18, mc=0.063, eps=12.9, src="Ioffe"),
+    "InP":  dict(Eg=1.344, Nc=5.7e17, Nv=1.1e19, mc=0.08,  eps=12.5, src="Ioffe"),
+    "GaP":  dict(Eg=2.26,  Nc=1.8e19, Nv=1.9e19, mc=0.35,  eps=11.1, src="Ioffe (mc는 기억)"),
+    "GaN":  dict(Eg=3.39,  Nc=2.3e18, Nv=4.6e19, mc=0.20,  eps=8.9,  src="Ioffe (wurtzite)"),
+    "AlN":  dict(Eg=6.026, Nc=6.3e18, Nv=4.8e20, mc=0.40,  eps=9.14, src="Ioffe"),
+    "ZnO":  dict(Eg=3.37,  me=0.27,  mh=0.59, mc=0.27,  eps=8.5,  src="Rodnyi & Khodyuk arXiv:1203.4366; ε 7.8⊥/8.75∥ 평균"),
+    "ZnSe": dict(Eg=2.7,   me=0.16,  mh=0.75, mc=0.16,  eps=8.6,  src="pveducation (질량·ε), Eg는 기억(2.7; 페이지 2.81은 온도 미기재)"),
+    "CdTe": dict(Eg=1.44,  me=0.1,   mh=0.4,  mc=0.1,   eps=10.2, src="Eg Kittel(hyperphysics), 나머지 기억"),
 }
 
-# 도펀트 이온화 에너지 (eV): (모체, 원소) → 값. 출처 확인 전 값.
+# 도펀트 이온화 에너지 (eV), 묽은 극한: (모체, 원소) → (값, 출처)
+_I = "Ioffe bandstr"
 LEVELS = {
-    ("Si", "P"): 0.045, ("Si", "As"): 0.054, ("Si", "Sb"): 0.039, ("Si", "Bi"): 0.069,
-    ("Si", "B"): 0.045, ("Si", "Al"): 0.057, ("Si", "Ga"): 0.065, ("Si", "In"): 0.157,
-    ("Ge", "P"): 0.012, ("Ge", "As"): 0.014, ("Ge", "Sb"): 0.010, ("Ge", "B"): 0.010, ("Ge", "Al"): 0.010,
-    ("Ge", "Ga"): 0.011, ("Ge", "In"): 0.011,
-    ("GaAs", "Si"): 0.0058, ("GaAs", "Te"): 0.0058, ("GaAs", "Se"): 0.0059, ("GaAs", "S"): 0.006,
-    ("GaAs", "Zn"): 0.031, ("GaAs", "Be"): 0.028, ("GaAs", "Mg"): 0.028, ("GaAs", "C"): 0.027,
-    ("GaAs", "Cd"): 0.035, ("GaAs", "Mn"): 0.113,
-    ("GaN", "Si"): 0.02, ("GaN", "O"): 0.03, ("GaN", "Mg"): 0.2, ("GaN", "Zn"): 0.34,
-    ("InP", "S"): 0.006, ("InP", "Sn"): 0.006, ("InP", "Zn"): 0.035, ("InP", "Be"): 0.03,
-    ("ZnO", "Ga"): 0.054, ("ZnO", "In"): 0.063, ("ZnO", "Al"): 0.053, ("ZnO", "H"): 0.035,
+    ("Si", "P"): (0.045, _I), ("Si", "As"): (0.054, _I), ("Si", "Sb"): (0.043, _I), ("Si", "Bi"): (0.069, "기억"),
+    ("Si", "B"): (0.045, _I), ("Si", "Al"): (0.072, _I), ("Si", "Ga"): (0.074, _I), ("Si", "In"): (0.157, _I),
+    ("Ge", "P"): (0.013, _I), ("Ge", "As"): (0.014, _I), ("Ge", "Sb"): (0.010, _I), ("Ge", "Bi"): (0.013, _I),
+    ("Ge", "B"): (0.011, _I), ("Ge", "Al"): (0.011, _I), ("Ge", "Ga"): (0.011, _I), ("Ge", "In"): (0.012, _I),
+    ("GaAs", "Si"): (0.006, _I), ("GaAs", "Se"): (0.006, _I), ("GaAs", "S"): (0.006, _I), ("GaAs", "Sn"): (0.006, _I),
+    ("GaAs", "Ge"): (0.006, _I), ("GaAs", "Te"): (0.006, "기억 (Ioffe 30 meV는 오기로 봄)"),
+    ("GaAs", "C"): (0.0263, "Binggeli & Baldereschi PRB 43 14734"), ("GaAs", "Be"): (0.0278, "Binggeli 1991"),
+    ("GaAs", "Mg"): (0.0282, "Binggeli 1991"), ("GaAs", "Zn"): (0.0301, "Binggeli 1991"), ("GaAs", "Cd"): (0.0343, "Binggeli 1991"),
+    ("GaAs", "Mn"): (0.113, "기억"),
+    ("InP", "S"): (0.0057, _I), ("InP", "Si"): (0.0057, _I), ("InP", "Sn"): (0.0057, _I), ("InP", "Ge"): (0.0057, _I),
+    ("InP", "Zn"): (0.035, _I), ("InP", "Be"): (0.030, _I), ("InP", "Mg"): (0.030, _I), ("InP", "C"): (0.040, _I),
+    ("InP", "Cd"): (0.057, _I),
+    ("GaN", "Si"): (0.015, "Ioffe (12–20 meV)"), ("GaN", "O"): (0.03, "기억"),
+    ("GaN", "Mg"): (0.20, "Ioffe 140–210, 고립 약 220 (Kamiyama arXiv:2510.04381)"), ("GaN", "Zn"): (0.34, "Ioffe 210–340"),
+    ("GaN", "Be"): (0.70, _I), ("GaN", "C"): (0.89, _I),
+    ("AlN", "Mg"): (0.10, "Ioffe (약 0.1)"), ("AlN", "Zn"): (0.20, _I), ("AlN", "C"): (0.40, _I),
+    ("ZnO", "Al"): (0.0515, "Meyer 2004 via arXiv:2307.12566"), ("ZnO", "Ga"): (0.0546, "Meyer 2004"),
+    ("ZnO", "In"): (0.0632, "Meyer 2004"), ("ZnO", "H"): (0.035, "기억"),
 }
 
 
@@ -62,6 +72,14 @@ def eff_dos(m, T):
     return 2 * (2 * math.pi * m * M0 * KB_J * T / H ** 2) ** 1.5 * 1e-6      # cm⁻³
 
 
+def dos(hp, T):
+    """(Nc, Nv) at T: 표에 300 K 값이 있으면 T^1.5로, 없으면 상태밀도 질량으로."""
+    if "Nc" in hp:
+        f = (T / 300.0) ** 1.5
+        return hp["Nc"] * f, hp["Nv"] * f
+    return eff_dos(hp["me"], T), eff_dos(hp["mh"], T)
+
+
 # Varshni 밴드갭 온도 의존 E_g(T) = Eg0 − αT²/(T + β) (eV, eV/K, K). 없으면 300 K 값 고정
 VARSHNI = {
     "Si": (1.17, 4.73e-4, 636), "Ge": (0.7437, 4.774e-4, 235), "GaAs": (1.519, 5.405e-4, 204),
@@ -70,9 +88,11 @@ VARSHNI = {
 
 
 def gap(host, hp, T):
+    """300 K 표 값 + Varshni 식의 온도 변화분 (300 K에서 표 값과 정확히 같게)."""
     if host in VARSHNI:
         e0, a, b = VARSHNI[host]
-        return e0 - a * T * T / (T + b)
+        v = lambda t: e0 - a * t * t / (t + b)          # noqa: E731
+        return hp["Eg"] + v(T) - v(300.0)
     return hp["Eg"]
 
 
@@ -92,7 +112,8 @@ def mott_density(hp, Ei=None):
 def level(host, el, hp=None):
     """(이온화 에너지 eV, 출처: '표' | '수소 모형'). 묽은 극한 값."""
     if (host, el) in LEVELS:
-        return LEVELS[(host, el)], "표"
+        e, src = LEVELS[(host, el)]
+        return e, f"표 ({src})"
     hp = hp or HOST.get(host)
     if not hp:
         return None, None
@@ -111,7 +132,7 @@ def solve(host, dopants, T=300.0, hp=None):
     반환: dict(EF (E_v 기준 eV), n, p, ni, Nc, Nv, dopants=[{…, Ei, src, ionized(0~1)}], type, degenerate)."""
     hp = hp or HOST[host]
     Eg, kT = gap(host, hp, T), K_B * T
-    Nc, Nv = eff_dos(hp["me"], T), eff_dos(hp["mh"], T)
+    Nc, Nv = dos(hp, T)
     Nd_tot = sum(abs(d["z"]) * d["conc"] for d in dopants if d["z"] > 0)
     Na_tot = sum(abs(d["z"]) * d["conc"] for d in dopants if d["z"] < 0)
     D = []

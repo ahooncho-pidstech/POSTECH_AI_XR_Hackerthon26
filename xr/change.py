@@ -120,4 +120,30 @@ def summary(root, s, changes):
         density=[round(float(root.density), 3), round(float(s.density), 3)],
         items=kinds,
     )
+    out["estimate"] = carrier_estimate(root.composition.reduced_formula, kinds, vol_cm3)
     return out
+
+
+def carrier_estimate(host, kinds, vol_cm3, T=300.0):
+    """이 모델 농도에서 반도체 통계로 본 실제 캐리어 (carriers.py). 재료 값 표에 없는 모체이거나 준위를 모르는
+    결함(공공 등)이 있으면 None과 이유. 모델 셀 농도는 대개 10²⁰ cm⁻³ 이상이라 Mott 전이를 넘어 '모두 이온화'가 된다."""
+    import carriers
+    if host not in carriers.HOST:
+        return dict(skipped=f"{host}의 밴드 매개변수(밴드갭·유효질량·유전상수) 표가 없어 계산하지 않음")
+    ds = []
+    for x in kinds:
+        if not x["electrons"]:
+            continue
+        if x["kind"] == "공공":
+            return dict(skipped="공공의 전자 준위는 깊고 물질마다 달라 표가 없음 (형식 전자 수만 보임)")
+        ds.append(dict(el=x["new"], z=x["electrons"], conc=x["count"] / vol_cm3))
+    if not ds:
+        return None
+    try:
+        r = carriers.solve(host, ds, T=T)
+    except ValueError as e:
+        return dict(skipped=str(e))
+    return dict(T=T, n=float(f"{r['n']:.3g}"), p=float(f"{r['p']:.3g}"), EF=round(r["EF"], 3), Eg=round(r["Eg"], 3),
+                degenerate=r["degenerate"], params=r["src"],
+                dopants=[dict(el=d["el"], conc=float(f"{d['conc']:.3g}"), Ei0=round(d["Ei0"], 4), level_src=d["src"],
+                              ionized=round(d["ionized"], 4), metallic=d["metallic"]) for d in r["dopants"]])
