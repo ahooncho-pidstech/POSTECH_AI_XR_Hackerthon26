@@ -32,6 +32,8 @@ const PX = 0.001;                      // uikit 1단위 = 1 mm (약 0.8 m 거리
 const FS = { title: 24, h: 16, body: 16, small: 13, big: 30 };
 const vrText = s => String(s ?? '').replace(/−/g, '-').replace(/[\u{1F300}-\u{1FAFF}]/gu, '');
 
+const spinners = new Set(), renderMs = {};
+const spinner = (o = {}) => { const i = new LoaderCircle(o); spinners.add(i); return i; };
 let scene3d, root, pointers = [], panels = {}, groups = {}, built = false, base;
 let tab = 'struct', picking = false, pickTab = null, hintOn = false, hintT = 0;
 let vrCalc = false;   // 왼쪽 창이 계산 탭인지 (펼친 카드는 S.calc, 웹과 같다)
@@ -89,6 +91,8 @@ export function initVR(api) {
     hover(atom, dt);
     if (hintOn && (ts - hintT > 30000 || api.ctrls.some(c => c.userData.grab || (c.userData.gp?.axes || []).some(v => Math.abs(v) > .5)))) showHint(false);
     dragFrame();
+    // 기다림 표시(LoaderCircle)를 돌린다. 창에서 빠진 것은 목록에서 지운다
+    for (const sp of spinners) { if (!sp.parent) { spinners.delete(sp); continue; } sp.rotation.z -= dt * 5; }
     for (const k in frames) if (groups[k].parent) frames[k].update(dt * 1000);
   });
   api.onXR('xrstart', () => {
@@ -98,13 +102,28 @@ export function initVR(api) {
     tab = 'struct'; picking = false; vrCalc = false; seen = { xrd: S.xrd, plane: S.plane, orb: S.orb }; showHint(true); renderAll();
   });
   api.onXR('xrend', () => { root.visible = false; hover(null, 0); if (picking) openPicker(false); });
+  // 다시 그리기는 모아서 한 번에: 한 동작에서 알림이 여러 번 와도(답 적용 = agent + struct + view …) 창마다 한 번만 새로 만든다.
+  // AI 알림(글자가 올 때마다 80 ms마다 온다)은 AI 창만 고치고, 왼쪽 창과 도구 막대는 그쪽이 쓰는 상태가 바뀔 때만 (예전엔 매번
+  // 왼쪽 창 전체를 새로 만들어서 답을 쓰는 동안 버벅이고, 답을 적용할 때 화면이 멈췄다)
+  let dirty = null, agentKey = '';
+  const flush = () => { const d = dirty; dirty = null; if (!d || (!built && !root.visible)) return;
+    const t = (k, f) => { const t0 = performance.now(); f(); renderMs[k] = Math.round(performance.now() - t0); };   // 시험용 (vrDebug().renderMs)
+    // AI 창은 구조와 상관없다: 구조가 바뀌어도(struct, data) 다시 만들지 않는다
+    if (d.all) { t('left', renderLeft); t('strip', renderStrip); if (picking) t('picker', renderPicker); if (d.ai) t('ai', renderAI); built = true; return; }
+    if (d.ai) t('ai', renderAI); if (d.left) t('left', renderLeft); if (d.strip) t('strip', renderStrip); };
+  const mark = (...ks) => { if (!dirty) { dirty = {}; queueMicrotask(flush); } for (const k of ks) dirty[k] = true; };
   on(kind => {
     if (!built && !root.visible) return;
-    if (kind === 'agent') { renderAI(); renderStrip(); renderLeft(); return; }
+    if (kind === 'agent') {
+      mark('ai');
+      const k = JSON.stringify([A.editing, A.relaxing, A.online, A.relax, !!A.busy, A.rec, A.err, A.thread.length]);
+      if (k !== agentKey) { agentKey = k; mark('left', 'strip'); }
+      return;
+    }
     if (kind === 'twist-live' || kind === 'twist') return updateTwist();
     if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc' || kind === 'relax'
-      || kind === 'calc' || kind === 'anal' || kind === 'sel' || kind === 'cfg' || kind === 'phonon') { renderLeft(); renderStrip(); return; }
-    renderAll();
+      || kind === 'calc' || kind === 'anal' || kind === 'sel' || kind === 'cfg' || kind === 'phonon') return mark('left', 'strip');
+    mark('all');
   });
   if (root.visible) renderAll();
 }
@@ -222,7 +241,7 @@ const row = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: '
 const col = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: 'column', gap: 8, ...o }); kids.forEach(k => k && r.add(k)); return r; };
 // Horizon 버튼: 크기(lg 44, sm 32), 글자(14, 12), 아이콘 칸(24, 16), 둥근 알약, 색은 부품 기본값 그대로.
 // 고른 것 = primary(흰 알약), 나머지 = secondary. 라벨은 ButtonLabel, 아이콘은 ButtonIcon 칸에 넣는다 (Horizon 구조)
-const bIcon = Icon => new H.ButtonIcon().add(new Icon());
+const bIcon = Icon => new H.ButtonIcon().add(Icon === LoaderCircle ? spinner() : new Icon());
 const BTN_FS = { lg: [14, 20], sm: [12, 16] };   // Horizon 버튼 글자 크기와 줄 높이(px)
 const bLabel = (t, o = {}, size = 'lg') => new H.ButtonLabel().add(T({ text: vrText(t), fontSize: BTN_FS[size][0], lineHeight: BTN_FS[size][1] / BTN_FS[size][0], fontWeight: 'semi-bold', wordBreak: 'keep-all', ...o }));
 function btn(label, onClick, { on = false, Icon = null, size = 'lg', grow = false, width, disabled = false, variant, ...rest } = {}) {
@@ -409,7 +428,7 @@ function stepper(name, value, opts, cur_, set) {
     box({ padding: 10, width: 170, alignItems: 'center' }, txt(value, { fontSize: 17, fontWeight: 'semi-bold', lineHeight: 1.2 })),
     iconBtn(Plus, () => set(opts[(i + 1) % n]), false, 52));
 }
-const busyRow = t => row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt(t, { fontSize: 16, color: T2 }));
+const busyRow = t => row({ gap: 10 }, spinner({ width: 18, height: 18, color: T2 }), txt(t, { fontSize: 16, color: T2 }));
 function calcCard(P, d) {
   if (!calc.crystal(d)) { P.add(txt('결정 구조에서만 계산', { color: T2 })); return; }
   const list = calc.tools(d), t = list.find(x => x.key === S.calc && x.ok);
@@ -534,7 +553,7 @@ function atomCard(P, d, a) {
     { t: `(${a.f.map(x => ((x % 1 + 1) % 1).toFixed(3)).join(', ')})`, f: 'stix', fs: 16, color: T3 }]));
   if (!can) return;
   if (off) { P.add(txt('서버 연결 필요', { fontSize: 15, color: T2 })); return; }
-  if (A.editing) { P.add(row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('만드는 중…', { fontSize: 15, color: T2 }))); return; }
+  if (A.editing) { P.add(row({ gap: 10 }, spinner({ width: 18, height: 18, color: T2 }), txt('만드는 중…', { fontSize: 15, color: T2 }))); return; }
   const sc = ed ? 1 : agent.defaultScale(d), go = op => agent.editAtom(d, op, sc);
   P.add(sec('치환'));
   P.add(row({ gap: 8, flexWrap: 'wrap' },
@@ -564,7 +583,7 @@ function renderProc(P) {
   const st = scene3d.procState?.() || {}, pv = st.view;
   P.add(head(pv?.title || '공정', () => { S.proc = null; emitView(); }));
   if (pv?.sub) P.add(txt(pv.sub, { fontSize: 15, color: T3 }));
-  if (!pv) { P.add(row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('그리는 중…', { fontSize: 16, color: T2 }))); return; }
+  if (!pv) { P.add(row({ gap: 10 }, spinner({ width: 18, height: 18, color: T2 }), txt('그리는 중…', { fontSize: 16, color: T2 }))); return; }
   const i = Math.max(0, st.phase);
   P.add(col({ gap: 6 }, ...(pv.phases || []).map((p, j) => new UI.Container({ borderRadius: 12, paddingX: 14, paddingY: 8, backgroundColor: j === i ? 'rgba(255,255,255,0.9)' : S2 })
     .add(txt(`${j + 1}  ${p.name}`, { fontSize: 15, fontWeight: 'semi-bold', color: j === i ? '#15181d' : T2, wordBreak: 'keep-all' })))));
@@ -618,7 +637,8 @@ function renderAI() {
       iconBtn(RotateCcw, () => agent.resetChat()))); }
   const busy = !!A.busy && !A.rec;
   ai.mic.setProperties({ variant: A.rec ? 'negative' : busy ? 'secondary' : 'primary' });
-  clear(ai.icon); ai.icon.add(new (A.rec ? Square : busy ? LoaderCircle : Mic)());
+  const ik = A.rec ? 'rec' : busy ? 'busy' : 'mic';
+  if (ai.iconKind !== ik) { ai.iconKind = ik; clear(ai.icon); ai.icon.add(A.rec ? new Square() : busy ? spinner() : new Mic()); }
   ai.label.setProperties({ text: A.rec ? '듣는 중' : busy ? vrText(A.busy) : '말하기' });
   ai.key.setProperties({ display: A.rec || busy ? 'none' : 'flex' });
   // 쓰는 중인 답: 글자만 바꾼다 (매번 새로 만들면 깜빡이고 스크롤이 처음으로 돌아간다)
@@ -782,7 +802,7 @@ function measCard(d) {
         b.add(T({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 16, lineHeight: 1.2 })); return b; })));
   }
   if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('서버 연결 필요', { fontSize: 16, color: T2, padding: 20 })); return card; }
-  if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('계산하는 중…', { fontSize: 16, color: T2 }))); return card; }
+  if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, spinner({ width: 18, height: 18, color: T2 }), txt('계산하는 중…', { fontSize: 16, color: T2 }))); return card; }
   if (m.error) { card.add(txt(m.error, { fontSize: 15, color: '#ff8ab4', padding: 20 })); return card; }
   // 데이터가 없으면(SEM 표면 에너지 없음 등) 그림 없이 안내 한 줄만
   if (kind === 'sem' && !m.wulff) { card.add(txt(m.note || '', { fontSize: 15, color: T2, padding: 20 })); return card; }
@@ -806,4 +826,4 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
+export const vrDebug = () => ({ renderMs, root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });

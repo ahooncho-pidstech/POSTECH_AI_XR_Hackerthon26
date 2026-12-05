@@ -80,7 +80,10 @@ export function init(el, host3d = null) {
   model = new THREE.Group(); pivA.add(model);                              // Å 단위, 크기 맞춤
   side = new THREE.Group(); pivB.add(side);
   on(kind => {
-    if (kind === 'struct' || kind === 'view' || kind === 'anal' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build();
+    // 한 동작에서 여러 알림이 와도(답 적용 = struct + view …) 결정은 한 번만 새로 만든다
+    if (kind === 'struct' || kind === 'view' || kind === 'anal' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) {
+      if (!buildQ) { buildQ = true; queueMicrotask(() => { buildQ = false; build(); }); }
+    }
     if (kind === 'sel') selMarks();
     if (kind === 'phonon') { if (S.phMode < 0) resetPhonon(); }
     if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks();
@@ -360,6 +363,7 @@ function zoneOrient(d) {
   return new THREE.Quaternion().setFromUnitVectors(z, toCam);
 }
 
+let buildQ = false;
 export function build() {
   if (S.proc && procView?.proc === S.proc) return;            // 공정 애니메이션은 표시 옵션과 무관: 그대로 둔다
   disposeAll(model); disposeAll(side); moireTop = null; pulses = [];
