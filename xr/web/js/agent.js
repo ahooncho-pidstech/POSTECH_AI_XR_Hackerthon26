@@ -85,6 +85,20 @@ const TOOL_SAY = { search_materials: '물질 찾는 중…', get_material: '구�
 // 답은 /api/ask/stream으로 글자가 오는 대로 보여 준다 (A.live). 스트리밍이 안 되는 서버면 /api/ask로.
 let liveT = 0;
 const liveEmit = (force) => { const n = performance.now(); if (force || n - liveT > 80) { liveT = n; emit('agent'); } };
+// 글자 흘려 보이기: AI가 4초쯤 생각한 뒤 답 전체(약 350자)를 1초 안에 몰아 보낸다 (2026-12-05 실측, localhost도 같음).
+// 그래서 받은 글(A.live.full)을 화면 글(A.live.a)로 조금씩 옮긴다: 초당 60자 또는 남은 글의 절반/초 중 빠른 쪽 → 몰려 와도 3~4초 안에 다 보인다.
+let typeTimer = 0, typeLast = 0, typeAcc = 0;
+const typeTick = () => {
+  const L = A.live; if (!L) { clearInterval(typeTimer); typeTimer = 0; return; }
+  const n = performance.now(), dt = (n - typeLast) / 1000; typeLast = n;
+  const left = L.full.length - L.a.length; if (left <= 0) return;
+  typeAcc += Math.max(60, left / 2) * dt;
+  const k = Math.min(left, Math.floor(typeAcc)); if (k < 1) return;
+  typeAcc -= k; L.a = L.full.slice(0, L.a.length + k); emit('agent');
+};
+const typeStart = () => { if (!typeTimer) { typeLast = performance.now(); typeAcc = 0; typeTimer = setInterval(typeTick, 80); } };
+// 남은 글을 다 보일 때까지 기다린다 (최대 4초)
+const typeDrain = async () => { const t0 = performance.now(); while (A.live && A.live.a.length < A.live.full.length && performance.now() - t0 < 4000) await new Promise(r => setTimeout(r, 80)); };
 export async function ask(text) {
   text = (text || '').trim(); if (!text || A.busy) return;
   if (A.online === false) { await health(); if (!A.online) { A.err = 'AI에 연결되지 않았습니다.'; return emit('agent'); } }
@@ -103,7 +117,7 @@ export async function ask(text) {
     if (!r.ok) return void await handle(r);      // 401(토큰)·429 등은 api()와 같게 처리 (오류를 던진다)
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = '', step = -1, done = null;
-    A.live = { q: text, a: '' };
+    A.live = { q: text, a: '', full: '' };
     for (;;) {
       const { value, done: end } = await rd.read();
       if (value) buf += dec.decode(value, { stream: true });
@@ -113,9 +127,9 @@ export async function ask(text) {
         if (!line) continue;
         let m; try { m = JSON.parse(line); } catch { continue; }
         if (m.t === 'text') {
-          if (m.s !== step) { step = m.s; A.live.a = ''; }       // 도구를 부른 뒤 새로 쓰는 답이면 앞 글은 지운다
-          A.live.a += m.d; if (A.busy !== '답하는 중…') A.busy = '답하는 중…';
-          liveEmit();
+          if (m.s !== step) { step = m.s; A.live.a = ''; A.live.full = ''; }       // 도구를 부른 뒤 새로 쓰는 답이면 앞 글은 지운다
+          A.live.full += m.d; if (A.busy !== '답하는 중…') { A.busy = '답하는 중…'; liveEmit(true); }
+          typeStart();
         } else if (m.t === 'tool') { A.busy = TOOL_SAY[m.name] || '자료 찾는 중…'; liveEmit(true); }
         else if (m.t === 'structs') {           // 답보다 먼저 3D에 띄운다
           if (m.structures?.length) { addStructures(m.structures); selectId(m.structures[m.structures.length - 1].mp, { quiet: true }); emit('struct'); }
@@ -125,6 +139,7 @@ export async function ask(text) {
       if (end) break;
     }
     if (!done) throw new Error('답이 중간에 끊겼습니다. 다시 시도하세요.');
+    await typeDrain();
     A.busy = ''; A.live = null; applyResponse(done, text);
   } catch (e) { fail(e); }
 }
