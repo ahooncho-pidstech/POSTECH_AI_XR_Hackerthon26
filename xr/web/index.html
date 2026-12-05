@@ -91,7 +91,7 @@ const DATA = await fetch('presets.json').then(r=>r.json());
 DATA.forEach(d=>d.preset=true);
 const AXC = {2:0x38d39f,3:0xffd23f,4:0xff4d6d,6:0xb388ff};
 const LAMBDA = 1.5406; // Cu Kα, Å
-const S = {i:DATA.findIndex(d=>d.key==='TiO2'), cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1};
+const S = {i:DATA.findIndex(d=>d.key==='TiO2'), cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1, twist:5};
 if (S.i<0) S.i=0;
 const A = {sid:store.get('cx.sid'), busy:'', heard:'', err:'', rec:false, want:false, scroll:0,
   tts: store.get('cx.tts')!=='0', followups:[],
@@ -135,8 +135,27 @@ function textSprite(t, color='#fff'){ const c=document.createElement('canvas'); 
   x.font='700 44px "Red Hat Display",sans-serif'; x.fillStyle=color; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,64,34);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); s.renderOrder=10; return s; }
 
+// ---------- 모아레 (꼬인 이중층): 원판 두 장, 위층만 돌린다 ----------
+let moireTop=null;
+function buildMoire(d){ const m=d.extra.moire, a=m.a, R=m.radius, s3=Math.sqrt(3)/2;
+  const pts={}, N=Math.ceil(R/a*1.2)+2;
+  for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++) for(const [el,f1,f2,z] of m.basis){
+    const x=(i+f1)*a+(j+f2)*a/2, y=(j+f2)*a*s3; if(x*x+y*y>R*R) continue; (pts[el]??=[]).push([x,y,z]); }
+  const geo=new THREE.IcosahedronGeometry(1,0), LAYER=[0x4fc3f7,0xffb74d], els=Object.keys(pts);
+  const sc=0.6/(2*R); model.scale.setScalar(sc); model.position.set(0,0,0);
+  for(let layer=0;layer<2;layer++){ const g=new THREE.Group(); g.position.z=(layer-0.5)*m.interlayer;
+    els.forEach((el,ei)=>{ const list=pts[el], r=Math.min(d.radii?.[el]??.6,.7)*.9, col=new THREE.Color(LAYER[layer]);
+      if(ei>0) col.offsetHSL(0,0,-.2);
+      const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.5}),list.length), mt=new THREE.Matrix4();
+      list.forEach((p,i)=>{mt.makeScale(r,r,r).setPosition(p[0],p[1],p[2]); mesh.setMatrixAt(i,mt);}); g.add(mesh); });
+    if(layer===1){ g.rotation.z=THREE.MathUtils.degToRad(S.twist); moireTop=g; }
+    model.add(g); } }
+function setTwist(t){ S.twist=Math.round(Math.max(0,Math.min(30,t))*100)/100; if(moireTop) moireTop.rotation.z=THREE.MathUtils.degToRad(S.twist); }
+const moirePeriod=(a,t)=> t>1e-3 ? a/(2*Math.sin(THREE.MathUtils.degToRad(t)/2)) : Infinity;
+
 function build(){
-  disposeAll(model);
+  disposeAll(model); moireTop=null;
+  if(DATA[S.i].kind==='moire') return buildMoire(DATA[S.i]);
   const d = DATA[S.i], L = M(d), n = S.sup?2:1, eps=1e-3;
   const atoms=[]; const seen=new Set();
   for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++) d.frac.forEach((f,j)=>{
@@ -216,8 +235,15 @@ function info(){ const d=DATA[S.i], L=M(d), R=recip(L), {h,k,l}=S;
   const s = LAMBDA/(2*dsp); const tth = G && s<=1 ? (2*Math.asin(s)*180/Math.PI).toFixed(2)+'°' : '관측 불가';
   const hex = isHex(d) ? ` = (${h} ${k} ${-(h+k)} ${l})` : '';
   return {d, dsp, F, Fmax, tth, hex, ext: G && F<1e-3*Fmax}; }
-function select(i){ S.i=i; if(isHex(DATA[i])){S.h=0;S.k=0;S.l=1;} }
-const MODEL = () => [
+function select(i){ S.i=i; const d=DATA[i];
+  if(d.kind==='moire'){ S.spin=false; S.twist=d.extra.moire.angle; root.rotation.set(0,0,0); return; }
+  if(isHex(d)){S.h=0;S.k=0;S.l=1;} }
+const MODEL = () => DATA[S.i].kind==='moire' ? [
+  {sec:'물질', grid:4, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,ai:!d.preset,act:()=>select(i)}))},
+  {sec:'꼬임각 θ (Quest: 오른쪽 스틱 좌우)', grid:4, items:[
+    {id:'tw-',label:'θ −0.5°',act:()=>setTwist(S.twist-.5)},{id:'tw+',label:'θ +0.5°',act:()=>setTwist(S.twist+.5)},
+    ...[0,1.1,3,5,10,21.8].map(v=>({id:'tw'+v,label:v+'°',on:Math.abs(S.twist-v)<.01,act:()=>setTwist(v)}))]},
+] : [
   {sec:'물질', grid:4, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,ai:!d.preset,act:()=>select(i)}))},
   {sec:'보기', grid:4, items:[['cell','단위격자'],['bonds','결합'],['sup','2×2×2'],['spin','자동회전']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
   {sec:'대칭 요소 (점군)', grid:4, items:[['axes','회전축'],['mirrors','거울면']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
@@ -225,7 +251,15 @@ const MODEL = () => [
     ...['h','k','l'].flatMap(c=>[{id:c+'-',label:c+'−',act:()=>{S[c]=Math.max(-3,S[c]-1);S.plane=true;}},{id:c+'+',label:c+'+',act:()=>{S[c]=Math.min(3,S[c]+1);S.plane=true;}}])]},
 ];
 const num = (v,dg=2) => (typeof v==='number' ? v.toFixed(dg) : v);
-function infoLines(){ const I=info(), d=I.d, P=d.props||{};
+function moireLines(d){ const m=d.extra.moire, Lm=moirePeriod(m.a,S.twist);
+  const kv=[['재료',m.name],['격자상수 a',`${m.a} Å`],['층간 거리',`${m.interlayer} Å`],['꼬임각 θ',`${S.twist.toFixed(2)}°`],
+    ['모아레 주기',isFinite(Lm)?`L = a / (2 sin(θ/2)) = ${Lm.toFixed(1)} Å`:'θ=0: 무늬 없음 (AA 적층)'],
+    ['그린 범위',`지름 ${2*m.radius} Å`]];
+  if(m.magic_angle) kv.push(['매직각',`약 ${m.magic_angle}° (L ≈ ${moirePeriod(m.a,m.magic_angle).toFixed(0)} Å)`]);
+  return { head:d.name, sub:`${m.source} · 아래층 파랑, 위층 주황`, kv, hkl:'', res: isFinite(Lm)&&Lm>2*m.radius?'주기가 그린 범위보다 커서 무늬 한 칸이 다 보이지 않습니다':'',
+    F:'', desc:'층간 구조 완화(재구성) 없이 두 층을 겹친 모델입니다.', topics:[] }; }
+function infoLines(){ if(DATA[S.i].kind==='moire') return moireLines(DATA[S.i]);
+  const I=info(), d=I.d, P=d.props||{};
   const kv=[['공간군',`${d.spacegroup} (#${d.sg_number})`],['점군',d.pointgroup],['결정계',d.system],
     ['격자상수',`a=${d.abc[0]} b=${d.abc[1]} c=${d.abc[2]} Å`],['각',d.angles.join('°, ')+'°'],
     ['셀',`${d.cell_kind==='primitive'?'primitive':'conventional'} · 원자 ${d.species.length}개`]];
@@ -298,6 +332,7 @@ async function ask(text){
 function applyView(v){
   for(const [k,s] of [['cell','cell'],['bonds','bonds'],['supercell','sup'],['axes','axes'],['mirrors','mirrors'],['spin','spin']])
     if(typeof v[k]==='boolean') S[s]=v[k];
+  if(typeof v.twist==='number') setTwist(v.twist);
   if(Array.isArray(v.plane)){ const [h,k,l]=v.plane; if(h||k||l){Object.assign(S,{h,k,l,plane:true});} else S.plane=false; } }
 
 // 음성: MediaRecorder → 서버 Whisper
@@ -432,7 +467,7 @@ for(let i=0;i<2;i++){
 
 // ---------- loop ----------
 const clock=new THREE.Clock();
-let pttWas=false;
+let pttWas=false, twistMoved=false, lastPanel=0;
 renderer.setAnimationLoop(()=>{ const dt=clock.getDelta();
   const grabbed=ctrls.some(c=>c.userData.grab);
   if(S.spin && !grabbed) root.rotateY(dt*0.35);
@@ -441,7 +476,10 @@ renderer.setAnimationLoop(()=>{ const dt=clock.getDelta();
     for(const c of ctrls){ const gp=c.userData.gp; if(!gp) continue;
       if(gp.buttons[4]?.pressed) ptt=true;                       // A(오른손) / X(왼손)
       if(gp.axes.length<4) continue;
-      const x=gp.axes[2], y=gp.axes[3]; if(Math.abs(x)>.2) root.rotateY(x*dt*2); if(Math.abs(y)>.2) root.scale.multiplyScalar(1-y*dt); }
+      const x=gp.axes[2], y=gp.axes[3];
+      if(Math.abs(x)>.2){ if(moireTop){ setTwist(S.twist+x*dt*4); twistMoved=true; } else root.rotateY(x*dt*2); }
+      if(Math.abs(y)>.2) root.scale.multiplyScalar(1-y*dt); }
+    if(twistMoved && clock.elapsedTime-lastPanel>.25){ renderAll(); lastPanel=clock.elapsedTime; twistMoved=false; }
     if(ptt && !pttWas) micStart(); if(!ptt && pttWas) micStop(); pttWas=ptt;
   } else controls.update();
   renderer.render(scene,camera); });

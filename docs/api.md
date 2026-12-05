@@ -56,6 +56,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `plane` | [h,k,l] | Miller 면 표시. `[0,0,0]`이면 숨김 |
 | `spin` | bool | 자동 회전 |
 | `xrd` | bool | **새로 추가.** XRD 패턴 패널 열기 (데이터는 payload `extra.xrd`) |
+| `twist` | number | **새로 추가.** 모아레 꼬임각(도) |
 
 ## 3. 구조 payload
 기존 필드는 그대로이고, **굵은 필드가 새로 추가**됐다.
@@ -64,7 +65,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 |---|---|---|
 | `mp` | `"mp-149"`, `"upload1"`, `"mp-149/defect1"` | 구조 id (목록·전환·context 키). MP가 아닌 구조도 이 필드를 id로 쓴다 |
 | **`id`** | 위와 같음 | `mp`와 같은 값 (새 화면에서는 이걸 써도 됨) |
-| **`kind`** | `bulk` · `upload` · `supercell` · `defect` · `slab` | 구조 종류. 화면 구성·아이콘·설명에 사용 |
+| **`kind`** | `bulk` · `upload` · `supercell` · `defect` · `slab` · `moire` | 구조 종류. 화면 구성·아이콘·설명에 사용 |
 | `name`, `formula`, `source` | | 이름·화학식·출처 (`"업로드: x.cif"` 등) |
 | `cell_kind` | `conventional` · `primitive` · `as_is` | `as_is`면 받은 셀을 그대로 그림 (결함·슬랩·업로드) |
 | `lattice`, `abc`, `angles`, `species`, `Z`, `frac` | | 셀과 원자 (분수좌표) |
@@ -79,10 +80,14 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | **`extra.changes`** | `[{"kind":"치환","element":"Si","new":"P"}, {"kind":"공공","element":"Si"}]` | 결함 목록 |
 | **`extra.slab`** | `{"miller":[1,1,1],"layers":4,"vacuum":12,"adsorbate":"CO","site":"hollow","polar":false}` | 슬랩 정보 |
 
+| **`extra.moire`** | `{"material":"graphene","a":2.46,"interlayer":3.35,"basis":[["C",0,0,0],["C",0.333,0.333,0]],"angle":5,"period":28.2,"radius":60,"magic_angle":1.08}` | 모아레: 화면이 직접 원판 두 장을 그리고 위층만 돌린다. `basis`는 (원소, f1, f2, z Å), 육방 격자 a1=(a,0), a2=(a/2, a√3/2). 주기 L = a/(2 sin(θ/2)) |
+
 ### 현재 `index.html`이 이미 하는 것 (참고 구현)
 - `highlight` 원자: 노란 반투명 껍질
 - `extra.vacancies`: 빨간 와이어프레임 구
 - `kind: slab`: 진공을 빼고 원자 범위로 크기·중심 맞춤
+- `kind: moire`: `buildMoire()`가 원판 두 장(아래 파랑, 위 주황)을 그리고 `setTwist(θ)`로 위층만 돌린다. Quest 오른쪽 스틱 좌우 = 꼬임각
+- 프리셋(`presets.json`)에도 `extra.xrd`와 모아레(그래핀 5°)가 들어 있어 AI·네트워크 없이 시연 가능
 - XRD 패널은 **아직 없다** → 새 화면에서 만들 것. 피크를 누르면 `plane = peak.hkl`로 면을 띄우는 연동이 핵심 시연 (AMSE208 12–15주차).
 
 ## 4. 시연용 질문 예시 (AI가 쓰는 도구)
@@ -94,5 +99,6 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | "산소 공공 만들어줘" (TiO2 등) | make_defect(vacancies) | 빈 자리 표시 |
 | "Pt(111) 표면에 CO 올려줘" | get_material(Pt) → make_slab | 슬랩 + CO 강조 |
 | 파일 올리기 | analyze_structure | 업로드 구조 + 해석 |
+| "꼬인 이중층 그래핀 보여줘" / "매직각으로 돌려줘" | make_moire / set_view(twist=1.08) | 모아레 원판 |
 
 생성 구조는 구조 완화(DFT)를 하지 않은 기하학적 모델이다. AI는 답변에서 이 점을 한 번 밝힌다.

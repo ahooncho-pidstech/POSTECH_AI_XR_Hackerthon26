@@ -1,6 +1,8 @@
 """강의용 기본 물질 12개를 MP에서 받아 web/presets.json 으로 만든다 (앱 첫 화면·오프라인용).
+각 물질에 XRD 피크(extra.xrd)를 넣고, 마지막에 모아레(꼬인 이중층 그래핀) 프리셋을 붙인다.
 
-    ..\\.venv\\Scripts\\python make_presets.py
+    ..\\.venv\\Scripts\\python make_presets.py            # MP에서 새로 받기 (MP_API_KEY 필요)
+    ..\\.venv\\Scripts\\python make_presets.py --offline  # 지금 presets.json에 XRD·모아레만 다시 계산 (키 불필요)
 설명·강의 토픽은 참고용 crystal-xr/build_data.py 에서 가져온 것.
 """
 import json, sys
@@ -10,6 +12,25 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import front  # noqa: E402
 import crystal  # noqa: E402
+import builder  # noqa: E402
+import numpy as np  # noqa: E402
+from pymatgen.core import Lattice, Structure  # noqa: E402
+
+MOIRE_PRESET = ("graphene", 5.0)
+
+
+def enrich(out):
+    """bulk 프리셋에 XRD를 넣고, 모아레 프리셋을 (다시) 붙인다."""
+    import server
+    out = [p for p in out if p.get("kind") != "moire"]
+    for p in out:
+        s = Structure(Lattice(p["lattice"]), p["species"], p["frac"])
+        p.setdefault("kind", "bulk"); p.setdefault("id", p["mp"]); p.setdefault("highlight", [])
+        p.setdefault("extra", {})["xrd"] = builder.xrd_pattern(s)
+    m = server.moire_payload("moire-graphene", builder.moire_params(*MOIRE_PRESET))
+    m["key"] = "모아레"
+    out.append(m)
+    return out
 
 PRESETS = [
     ("Cu", "구리 (FCC)", "mp-30", "면심입방(FCC). 배위수 12, 충진율 74%. 조밀면 {111}이 ABCABC로 쌓임.",
@@ -40,6 +61,12 @@ PRESETS = [
 
 
 def main():
+    path = HERE / "web" / "presets.json"
+    if "--offline" in sys.argv:
+        out = enrich(json.loads(path.read_text(encoding="utf-8")))
+        path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        print("→", path, f"{path.stat().st_size // 1024}KB, {len(out)}개 (XRD·모아레 갱신)")
+        return
     mp = front.MP()
     out = []
     for key, name, mp_id, desc, topics in PRESETS:
@@ -51,7 +78,7 @@ def main():
         out.append(p)
         print(f"{key:7s} {p['spacegroup']:10s} PG {p['pointgroup']:6s} atoms {len(p['species']):3d} "
               f"abc {p['abc']} gap {p['props'].get('band_gap')}")
-    path = HERE / "web" / "presets.json"
+    out = enrich(out)
     path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print("→", path, f"{path.stat().st_size // 1024}KB")
 

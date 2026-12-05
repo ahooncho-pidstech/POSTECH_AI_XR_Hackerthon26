@@ -44,6 +44,8 @@ XR 화면 규칙 (이 답변은 Meta Quest의 XR 결정구조 뷰어와 함께 �
 - 만든 구조는 원자를 기하학적으로 놓기만 한 모델이다. 구조 완화(DFT relaxation)를 하지 않았으므로 실제 결함·표면에서는 원자 위치가 달라진다고 한 번 밝힌다.
   농도·원자 수·층 수 같은 숫자는 도구 결과에서만 말한다.
 - xrd_pattern은 Cu Kα 분말 XRD 피크와 (hkl)을 계산하고 화면에 패턴을 띄운다. 피크를 설명할 때 set_view(plane=[h,k,l])로 그 면을 함께 보여 준다.
+- make_moire는 꼬인 이중층(그래핀·hBN·MoS₂)을 띄운다. 학생이 각도를 직접 돌려 보며 무늬 주기가 바뀌는 것을 보게 한다.
+  각도를 바꿔 달라고 하면 set_view(twist=각도). 층간 구조 완화(재구성)는 넣지 않은 단순 겹침 모델이라고 한 번 밝힌다.
 - analyze_structure는 업로드·생성 구조의 대칭, 밀도, 배위수, 너무 가까운 원자쌍을 계산한다. 사용자가 파일을 올리면 이 결과로 해석하고, 이상한 점(너무 가까운 원자쌍, 낮은 대칭)이 있으면 짚어 준다."""
 
 XR_TOOLS = front.TOOLS + [{
@@ -59,7 +61,8 @@ XR_TOOLS = front.TOOLS + [{
         "plane": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3,
                   "description": "Miller 지수 [h,k,l] (각 -3~3). 면을 숨기려면 [0,0,0]"},
         "spin": {"type": "boolean", "description": "자동 회전"},
-        "xrd": {"type": "boolean", "description": "XRD 패턴 패널 표시"}}}},
+        "xrd": {"type": "boolean", "description": "XRD 패턴 패널 표시"},
+        "twist": {"type": "number", "description": "모아레 구조의 꼬임각(도)을 바꾼다"}}}},
     {"name": "make_supercell",
      "description": "구조를 na×nb×nc 초격자로 늘려 새 구조로 띄운다.",
      "input_schema": {"type": "object", "properties": {
@@ -92,11 +95,35 @@ XR_TOOLS = front.TOOLS + [{
      "description": "bulk 구조의 Cu Kα 분말 XRD 피크(2θ, 상대세기, d, hkl)를 계산하고 화면에 패턴 패널을 띄운다.",
      "input_schema": {"type": "object", "properties": {
          "id": {"type": "string", "description": "구조 id. 생략하면 현재 구조"}}}},
+    {"name": "make_moire",
+     "description": "두 2D 층을 angle(도)만큼 꼬아 겹친 이중층(모아레)을 띄운다. 사용자는 스틱·버튼으로 각도를 직접 돌려 볼 수 있다. "
+                    "모아레 주기 L = a/(2 sin(θ/2))를 돌려준다.",
+     "input_schema": {"type": "object", "properties": {
+         "material": {"type": "string", "enum": list(builder.MOIRE)},
+         "angle": {"type": "number", "description": "꼬임각(도), 0~30. 그래핀 매직각은 약 1.08°"}},
+         "required": ["material", "angle"]}},
     {"name": "analyze_structure",
      "description": "구조의 공간군, 격자, 밀도, 원소별 배위수, 최단 원자 간 거리, 너무 가까운 원자쌍을 계산한다.",
      "input_schema": {"type": "object", "properties": {
          "id": {"type": "string", "description": "구조 id. 생략하면 현재 구조"}}}},
 ]
+
+
+def moire_payload(sid, m):
+    """모아레는 화면에서 직접 그린다 (원자 수천 개, 각도를 실시간으로 돌림). payload는 재료 정보만 담는다."""
+    import numpy as np
+    a, c = m["a"], m["interlayer"] * 2
+    lattice = [[a, 0, 0], [a / 2, a * np.sqrt(3) / 2, 0], [0, 0, c]]
+    els = sorted({b[0] for b in m["basis"]})
+    from pymatgen.core import Element
+    return dict(id=sid, mp=sid, kind="moire", key=f"{m['material']} 모아레", name=f"꼬인 이중층 {m['name']}",
+                formula=m["material"], source=m["source"], cell_kind="as_is",
+                lattice=[[round(float(x), 5) for x in r] for r in lattice], abc=[a, a, c], angles=[90, 90, 120],
+                species=[b[0] for b in m["basis"]], Z=[Element(b[0]).Z for b in m["basis"]],
+                frac=[[b[1], b[2], 0.5 + b[3] / c] for b in m["basis"]], bonds={},
+                colors={e: crystal.color_hex(e) for e in els}, radii={e: crystal.draw_radius(e) for e in els},
+                **crystal.NO_SYMMETRY, system="육방정", desc="", topics=[], props={}, highlight=[],
+                extra=dict(moire=m))
 
 
 class XRAgent(front.Agent):
@@ -155,7 +182,7 @@ class XRAgent(front.Agent):
 
     def _xr_tool(self, name, args):
         if name == "set_view":
-            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin", "xrd")
+            v = {k: args[k] for k in ("cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin", "xrd", "twist")
                  if k in args}
             sid = args.get("id") or args.get("mp_id")
             if sid:
@@ -210,6 +237,15 @@ class XRAgent(front.Agent):
             return dict(id=sid, nsites=len(st), formula=st.composition.formula, lateral_size_A=[
                 round(x, 2) for x in st.lattice.abc[:2]], adsorption_site_counts=r["ads_sites"],
                 note="기하학적 모델 (구조 완화·표면 재구성 안 함)", **info), None
+
+        if name == "make_moire":
+            m = builder.moire_params(args.get("material", "graphene"), args.get("angle", 5.0))
+            sid = self._new_id(None, "moire")
+            p = moire_payload(sid, m)
+            self._show(p)
+            self.turn_view["twist"] = m["angle"]
+            return dict(id=sid, **{k: v for k, v in m.items() if k != "basis"},
+                        note="단순 겹침 모델 (층간 구조 완화·재구성 없음)"), None
 
         if name == "xrd_pattern":
             sid, s = self._obj(args.get("id"))

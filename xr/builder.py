@@ -244,3 +244,35 @@ def analyze(s, max_cn_sites=60):
         except Exception:
             pass
     return out
+
+
+# ---------------------------------------------------------------- 모아레 (꼬인 이중층)
+# 육방 격자 a1=(a,0), a2=(a/2, a√3/2). basis는 (원소, f1, f2, z[Å]). 격자상수는 실험값 근사.
+MOIRE = {
+    "graphene": dict(name="그래핀", a=2.46, interlayer=3.35, source="그래핀 실험 격자상수 근사",
+                     basis=[("C", 0, 0, 0.0), ("C", 1 / 3, 1 / 3, 0.0)]),
+    "hBN": dict(name="육방정 질화붕소(hBN)", a=2.50, interlayer=3.33, source="hBN 실험 격자상수 근사",
+                basis=[("B", 0, 0, 0.0), ("N", 1 / 3, 1 / 3, 0.0)]),
+    "MoS2": dict(name="이황화몰리브덴(MoS₂)", a=3.16, interlayer=6.15, source="2H-MoS₂ 실험 격자상수 근사",
+                 basis=[("Mo", 0, 0, 0.0), ("S", 1 / 3, 1 / 3, 1.56), ("S", 1 / 3, 1 / 3, -1.56)]),
+}
+MAGIC_ANGLE = 1.08   # 꼬인 이중층 그래핀 매직각(도), 문헌값 근사
+
+
+def moire_period(a, angle_deg):
+    """모아레 주기 L = a / (2 sin(θ/2)) [Å]. θ=0이면 무한대(None)."""
+    t = np.radians(abs(float(angle_deg)))
+    return None if t < 1e-6 else float(a / (2 * np.sin(t / 2)))
+
+
+def moire_params(material="graphene", angle=5.0, radius=None):
+    key = {"그래핀": "graphene", "hbn": "hBN", "mos2": "MoS2"}.get(str(material).lower(), material)
+    if key not in MOIRE:
+        raise BuildError(f"모아레 재료는 {', '.join(MOIRE)} 중 하나만 됩니다.")
+    m = MOIRE[key]
+    angle = max(0.0, min(30.0, float(angle)))
+    radius = float(radius or (50.0 if key == "MoS2" else 60.0))   # 화면에 그릴 원판 반지름(Å), Quest 성능 고려
+    L = moire_period(m["a"], angle)
+    return dict(material=key, name=m["name"], a=m["a"], interlayer=m["interlayer"], basis=m["basis"],
+                angle=round(angle, 2), period=round(L, 2) if L else None, radius=round(radius, 1),
+                magic_angle=MAGIC_ANGLE if key == "graphene" else None, source=m["source"])

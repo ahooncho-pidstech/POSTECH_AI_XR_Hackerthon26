@@ -81,6 +81,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (r.kind !== 'bulk') await page.screenshot({ path: path.join(OUT, `vr_${r.kind}_${i}.png`) });
   }
   check(`구조 ${n}개 VR에서 그리기`, bad.length === 0, bad.join('; '));
+
+  // 모아레: 오른손 스틱 좌우로 꼬임각이 바뀌는지
+  const mi = await page.evaluate(() => window.__DATA.findIndex(d => d.kind === 'moire'));
+  if (mi >= 0) {
+    await page.evaluate(i => window.__select(i), mi); await sleep(500);
+    const t0 = await page.evaluate(() => window.__S.twist);
+    await page.evaluate(() => window.__dev.controllers.right.updateAxes('thumbstick', 1, 0)); await sleep(800);
+    await page.evaluate(() => window.__dev.controllers.right.updateAxes('thumbstick', 0, 0)); await sleep(300);
+    const t1 = await page.evaluate(() => window.__S.twist);
+    check('모아레: 오른손 스틱으로 꼬임각 조절', t1 > t0 + 0.3, `${t0}° → ${t1}°`);
+    await page.screenshot({ path: path.join(OUT, 'vr_moire.png') });
+  }
   await page.screenshot({ path: path.join(OUT, 'vr_end.png') });
   finish();
 
