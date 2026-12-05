@@ -185,7 +185,7 @@ def simulate(kind, raw, mp_id, mpr=None, zone=(0, 0, 1)):
     import crystal
     if kind not in KINDS:
         raise ValueError(f"알 수 없는 측정 {kind} (xrd/saed/eels/sem)")
-    if not re.fullmatch(r"mp-\d+", mp_id):
+    if not re.fullmatch(r"mp-[0-9a-z]+", mp_id):
         raise ValueError(f"잘못된 mp-id {mp_id}")
     zone = tuple(int(z) for z in zone)
     if len(zone) != 3 or not any(zone):

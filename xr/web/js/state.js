@@ -67,7 +67,7 @@ export function select(i, { quiet = false } = {}) {
     if (!d.huckel && S.orb === 'mo') S.orb = 'off';
     S.mo = d.huckel ? d.huckel.homo : 0;
     if (!Array.isArray(d.lattice) || k === 'moire') S.recip = false;
-    if (!/^mp-\d+$/.test(d.mp || '') && S.mtab !== 'xrd') S.mtab = 'xrd';
+    if (!/^mp-[0-9a-z]+$/.test(d.mp || '') && S.mtab !== 'xrd') S.mtab = 'xrd';
     S.msel = null; S.hlEl = null; S.zone = S.mtab === 'saed' ? [0, 0, 1] : null; S.proc = null;
     if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
   }
@@ -313,7 +313,7 @@ function molFacts(d, add, sec, notes, legend) {
 }
 function finish(d, sec, notes, legend) {
   const L = label(d), k = kindOf(d);
-  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' || d.source?.startsWith('업로드') ? '내 파일' : d.source === 'PubChem' ? 'PubChem' : d.preset && d.demo ? '예시' : d.preset ? '' : 'AI가 만듦';
+  const src = d.extra?.edit ? '직접 편집' : /^mp-[0-9a-z]+$/.test(d.mp || '') ? d.mp : k === 'upload' || d.source?.startsWith('업로드') ? '내 파일' : d.source === 'PubChem' ? 'PubChem' : d.preset && d.demo ? '예시' : d.preset ? '' : 'AI가 만듦';
   const rows = sec.flatMap(s => s.rows.map(r => [r[0], r[1]]));
   return { title: L.f, titleHTML: L.fHTML, sub: L.sub, subHTML: L.subHTML, src, sections: sec, rows, notes, legend,
     badges: [KIND[k]?.label || k], desc: d.desc || '', topics: d.topics || [] };

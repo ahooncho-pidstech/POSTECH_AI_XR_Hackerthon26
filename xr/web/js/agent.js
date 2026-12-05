@@ -5,7 +5,7 @@ const cmpCtx = () => { const c = S.cmp && DATA.find(x => x.mp === S.cmp); return
 
 // 측정 시뮬레이션 (MP 결정만): 결과는 MEAS에 캐시, 끝나면 'measure' 알림
 export async function measure(mp, kind, zone) {
-  if (!/^mp-\d+$/.test(mp || '') || kind === 'xrd') return null;
+  if (!/^mp-[0-9a-z]+$/.test(mp || '') || kind === 'xrd') return null;
   const z = kind === 'saed' ? (zone || [0, 0, 1]) : null, key = `${mp}|${kind}|${z ? z.join(',') : ''}`;
   if (MEAS[key] && MEAS[key] !== 'loading' && !MEAS[key].error) return MEAS[key];
   if (MEAS[key] === 'loading') return null;
