@@ -13,7 +13,7 @@ import { MEAS_KINDS, svgSAED, svgEELS, svgSEM, measCaption } from './measure.js'
 import { recipInfo } from './recip.js';
 import { MEAS } from './state.js';
 import * as sc3 from './scene.js';
-const isMP = d => /^mp-\d+$/.test(d?.mp || '');
+const isMP = d => /^mp-[0-9a-z]+$/.test(d?.mp || '');
 const hasMeas = d => hasXRD(d) || (isMP(d) && ['bulk', 'upload'].includes(kindOf(d)));
 const canRecip = d => Array.isArray(d?.lattice) && kindOf(d) !== 'moire';
 
@@ -164,7 +164,7 @@ function renderInfo() {
   const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${r[3] || esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
   const I = (x, v) => `<i class="f">${x}</i> = ${v}`;
   // 머리: 화학식, 이름, 공간군과 번호, 결정계, 출처
-  const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : Fx.src ? `<span>${esc(Fx.src)}</span>` : '';
+  const src = /^mp-[0-9a-z]+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : Fx.src ? `<span>${esc(Fx.src)}</span>` : '';
   const sg = isMol(d) ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span><span>점군</span>` : '')
     : d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)}<span>${d.sg_number}번</span>` : '';
   let h = `<header class="ih"><h2>${F(Fx.titleHTML)}</h2>${Fx.subHTML ? `<p>${Fx.subHTML}</p>` : ''}

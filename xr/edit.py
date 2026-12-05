@@ -13,6 +13,7 @@ ops (순서대로 적용):
 import numpy as np
 from pymatgen.core import Element, Lattice, Structure
 
+import atomsel
 import builder
 
 MAX_OPS = 64
@@ -50,39 +51,90 @@ def apply_ops(base, ops):
     bonds = dict(base.get("bonds") or {})
     changes, vacancies = [], []
     hl = list(base.get("highlight") or [])        # 뿌리 구조에 이미 강조가 있으면(예: 결함 모델) 그대로 따라간다
+    cache = {}
     for k, o in enumerate(ops):
         kind = o.get("op")
         if kind == "supercell":
             if k:
                 raise builder.BuildError("초격자는 편집의 맨 처음에만 만들 수 있습니다.")
-            s, scale = builder.make_supercell(s, o.get("scale") or [2, 2, 2])
-            n_img = int(np.prod(scale))
-            hl = [i * n_img for i in hl]                       # 각 원자의 평행이동 0 이미지
+            if o.get("matrix") is not None:          # 임의 초격자 행렬 (예: √2×√2 회전 셀)
+                M = np.array(o["matrix"], int).reshape(3, 3)
+                if round(abs(np.linalg.det(M))) < 1:
+                    raise builder.BuildError("초격자 행렬의 행렬식이 0입니다.")
+                if abs(np.linalg.det(M)) * n_root > builder.MAX_SITES:
+                    raise builder.BuildError(f"원자가 {builder.MAX_SITES}개를 넘습니다.")
+                s = s.copy(); s.make_supercell(M)
+                scale, n_img = [int(x) for x in np.round(np.abs(np.diag(M)))], int(round(abs(np.linalg.det(M))))
+                hl = [i * n_img for i in hl] if np.allclose(M, np.diag(np.diag(M))) else []
+            else:
+                s, scale = builder.make_supercell(s, o.get("scale") or [2, 2, 2])
+                n_img = int(np.prod(scale))
+                hl = [i * n_img for i in hl]                       # 각 원자의 평행이동 0 이미지
+            cache.clear()
             continue
-        if kind not in ("sub", "vac"):
+        if kind == "strain":                                       # 격자 늘이기/줄이기 (분수좌표는 그대로)
+            e = [float(x) for x in (o.get("e") or [0, 0, 0])]
+            if max(abs(x) for x in e) > 0.3:
+                raise builder.BuildError("변형은 ±30% 안에서만 할 수 있습니다.")
+            s = s.copy(); s.apply_strain(e)
+            changes.append(dict(kind="변형", strain=e))
+            cache.clear()
+            continue
+        if kind == "insert":                                       # 원자 넣기 (틈새 자리 등)
+            to = _element(o.get("el"))
+            f = [float(x) for x in o.get("frac")]
+            s.append(to, f)
+            changes.append(dict(kind="삽입", site=len(s) - 1, new=to, frac=f))
+            hl.append(len(s) - 1)
+            cache.clear()
+            continue
+        if kind not in ("sub", "vac", "move"):
             raise builder.BuildError(f"모르는 편집입니다: {kind}")
-        i = int(o.get("site", -1))
-        if o.get("root"):
-            # pymatgen 초격자는 원래 원자 하나마다 이미지 n개를 연달아 놓고, 그 첫째가 평행이동 0이다
-            if not 0 <= i < n_root:
-                raise builder.BuildError("고른 원자 번호가 구조에 없습니다.")
-            i = i * int(np.prod(scale))
-        if not 0 <= i < len(s):
-            raise builder.BuildError("고른 원자 번호가 구조에 없습니다. 화면을 새로 고친 뒤 다시 골라 주세요.")
-        el = s[i].specie.symbol
+        if o.get("sel") is not None:                               # 규칙으로 여러 원자 한 번에
+            try:
+                idx = atomsel.resolve(s, o["sel"], cache)
+                idx = atomsel.pick(s, idx, o.get("frac"), o.get("count"), o.get("mode", "spread"), o.get("seed", 0))
+            except atomsel.SelectError as e:
+                raise builder.BuildError(str(e))
+            if not idx:
+                raise builder.BuildError("고른 원자가 없습니다.")
+        else:
+            i = int(o.get("site", -1))
+            if o.get("root"):
+                # pymatgen 초격자는 원래 원자 하나마다 이미지 n개를 연달아 놓고, 그 첫째가 평행이동 0이다
+                if not 0 <= i < n_root:
+                    raise builder.BuildError("고른 원자 번호가 구조에 없습니다.")
+                i = i * int(np.prod(scale))
+            if not 0 <= i < len(s):
+                raise builder.BuildError("고른 원자 번호가 구조에 없습니다. 화면을 새로 고친 뒤 다시 골라 주세요.")
+            idx = [i]
         if kind == "sub":
             to = _element(o.get("to"))
-            if to == el:
-                raise builder.BuildError(f"이미 {el}입니다.")
-            s.replace(i, to)
-            changes.append(dict(kind="치환", site=i, element=el, new=to))
-            if i not in hl:
-                hl.append(i)
+            for i in idx:
+                el = s[i].specie.symbol
+                if el == to:
+                    if len(idx) == 1:
+                        raise builder.BuildError(f"이미 {el}입니다.")
+                    continue
+                s.replace(i, to)
+                changes.append(dict(kind="치환", site=i, element=el, new=to))
+                if i not in hl:
+                    hl.append(i)
+        elif kind == "move":
+            by = np.array(o.get("by") or [0, 0, 0], float)
+            if np.linalg.norm(by) > 5:
+                raise builder.BuildError("한 번에 5 Å보다 멀리 옮길 수 없습니다.")
+            for i in idx:
+                s.translate_sites([i], by, frac_coords=False, to_unit_cell=True)
+            changes.append(dict(kind="이동", sites=idx, by=[round(float(x), 4) for x in by]))
         else:
-            vacancies.append(dict(element=el, frac=[round(float(x) % 1.0, 5) for x in s[i].frac_coords]))
-            changes.append(dict(kind="공공", site=i, element=el))
-            s.remove_sites([i])
-            hl = [h - (h > i) for h in hl if h != i]
+            for i in sorted(idx, reverse=True):
+                el = s[i].specie.symbol
+                vacancies.append(dict(element=el, frac=[round(float(x) % 1.0, 5) for x in s[i].frac_coords]))
+                changes.append(dict(kind="공공", site=i, element=el))
+                s.remove_sites([i])
+                hl = [h - (h > i) for h in hl if h != i]
+        cache.clear()
     if not len(s):
         raise builder.BuildError("원자를 모두 지울 수는 없습니다.")
     builder._check_size(s)
@@ -107,7 +159,12 @@ def label(base, r):
     if r["kind"] == "supercell":
         return f"{f} {'×'.join(map(str, r['scale']))} 초격자"
     root = base.get("formula") or f
-    parts = [f"{c['element']}→{c['new']}" if c["kind"] == "치환" else f"{c['element']} 공공" for c in r["changes"]]
+    parts = []
+    for c in r["changes"]:
+        t = {"치환": lambda: f"{c['element']}→{c['new']}", "공공": lambda: f"{c['element']} 공공",
+             "삽입": lambda: f"{c['new']} 삽입", "이동": lambda: "원자 이동", "변형": lambda: "변형"}[c["kind"]]()
+        if t not in parts:
+            parts.append(t)
     if len(parts) > 3:
         parts = parts[:3] + [f"외 {len(parts) - 3}"]
     return f"{root} 편집 ({', '.join(parts)})"

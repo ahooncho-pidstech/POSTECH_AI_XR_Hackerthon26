@@ -273,8 +273,30 @@ class XRAgent(front.Agent):
             p["analysis"] = an
             self.mol_analysis[sid] = an
             return self._show(p), an
+        order = None
+        if not s.is_ordered:     # 부분 점유 CIF → 질서 배치 후보를 만들고 (CHGNet이 있으면) 에너지로 골라 가장 낮은 것을 띄운다
+            import configs
+            try:
+                cands, info = configs.order_disordered(s, k=8)
+            except ValueError as e:
+                raise builder.BuildError(f"{fname}: 부분 점유 자리가 있어 질서 배치를 만들어 봤지만 실패했습니다. {e}")
+            ranked = configs.rank([c["structure"] for c in cands]) if len(cands) > 1 else None
+            if ranked:
+                e0 = ranked[0][1]
+                order = dict(info, method="CHGNet (셀 고정 완화 뒤 원자당 에너지)",
+                             candidates=[dict(i=i, ewald=round(cands[i]["ewald"], 3), e_meV_atom=round((e - e0) * 1000, 1)) for i, e, _ in ranked])
+                s = ranked[0][2]
+            else:
+                order = dict(info, method="Ewald (이온 전하 정전기 에너지)",
+                             candidates=[dict(i=i, ewald=round(c["ewald"], 3)) for i, c in enumerate(cands)])
+                s = cands[0]["structure"]
+            builder._check_size(s)
         p = self._bulk_payload(s, sid, name=fname, source=f"업로드: {fname}", standardize=False, kind="upload", symmetry=True)
-        return self._show(p, s), builder.analyze(s)
+        an = builder.analyze(s)
+        if order:
+            p.setdefault("extra", {})["order"] = order
+            an["ordering"] = dict(order, note="원래 CIF는 부분 점유(무질서) 구조라, 가능한 질서 배치 중 에너지가 가장 낮은 것을 띄웠다.")
+        return self._show(p, s), an
 
     # ---- 도구
     def tool(self, name, args):
@@ -395,7 +417,15 @@ class XRAgent(front.Agent):
             if mid in self.mol_analysis:
                 return dict(id=mid, **self.mol_analysis[mid]), None
             sid, s = self._obj(args.get("id"))
-            return dict(id=sid, **builder.analyze(s)), None
+            out = dict(id=sid, **builder.analyze(s))
+            try:                     # 국소 환경·결합·차원·대칭 정밀도 (analysis.py). g(r)과 원자별 배열은 화면용이라 뺀다
+                import analysis
+                a = analysis.analyze(s, rdf_pairs=False)
+                out.update(symmetry_scan=a["symmetry"]["scan"], primitive_nsites=a["symmetry"]["primitive_nsites"],
+                           sites=a.get("sites"), bonds=a.get("bonds"), units=a.get("units"))
+            except Exception as e:
+                out["local_env_error"] = str(e)
+            return out, None
 
         res, mp_id = super().tool(name, args)
         if name == "get_molecule" and mp_id:
@@ -418,7 +448,7 @@ class XRAgent(front.Agent):
 
     def simulate(self, a):
         mp_id = (a.get("mp_id") or self.current or "").strip().lower()
-        if not re.fullmatch(r"mp-\d+", mp_id):     # 생성 구조(mp-149/defect1)·업로드·분자는 안 됨
+        if not re.fullmatch(r"mp-[0-9a-z]+", mp_id):     # 생성 구조(mp-149/defect1)·업로드·분자는 안 됨
             return {"error": "측정 시뮬레이션은 MP 결정(mp-id)만 됩니다. 먼저 get_material로 결정을 조회하세요."}
         try:
             raw, _ = self.mp.get(mp_id)
@@ -689,6 +719,63 @@ def relax_structure(req: RelaxReq):
         lock.release()
 
 
+class AnalyzeReq(BaseModel):
+    base: dict                 # 화면의 구조 payload (lattice, species, frac)
+
+
+@app.post("/api/analyze")
+def analyze_structure_api(req: AnalyzeReq):
+    """셀 분석 (AI 없이): 대칭 정밀도, 자리별 배위·모양·산화수, 결합 길이, 차원·층, g(r). analysis.py 참고."""
+    import analysis
+    import edit
+    try:
+        s = edit.root_structure(req.base)
+    except builder.BuildError as e:
+        raise HTTPException(400, str(e))
+    try:
+        return analysis.analyze(s)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class ConfigsReq(BaseModel):
+    base: dict                 # 화면의 구조 payload (lattice, species, frac)
+    sel: dict                  # 바꿀 후보 자리 (atomsel 형식, 예: {"el": "Si"})
+    to: str                    # 바꿀 원소
+    n: int = 2                 # 몇 개
+    rank: bool = False         # CHGNet으로 완화해 에너지 순위 (후보 수만큼 시간이 걸림)
+
+
+@app.post("/api/configs")
+def configs_api(req: ConfigsReq):
+    """대칭으로 서로 다른 치환 배치 나열 (+ 선택: CHGNet 에너지 순위). 배치를 열려면 /api/edit에 {op: sub, sel: {idx: sites}}."""
+    import atomsel
+    import configs
+    import edit
+    try:
+        s = edit.root_structure(req.base)
+        sites = atomsel.resolve(s, req.sel)
+        to = edit._element(req.to)
+        r = configs.substitutions(s, sites, to, req.n)
+    except (builder.BuildError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    if req.rank:
+        import relax
+        if not relax.available():
+            raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+        if len(r["configs"]) > 20:
+            raise HTTPException(400, f"배치가 {len(r['configs'])}개라 순위를 매기기엔 많습니다 (최대 20개).")
+        t0 = time.time()
+        rk = configs.rank([configs.apply_sub(s, c["sites"], to) for c in r["configs"]])
+        e0 = rk[0][1]
+        for i, e, _ in rk:
+            r["configs"][i]["e_meV_atom"] = round((e - e0) * 1000, 2)
+            r["configs"][i]["e_meV_cell"] = round((e - e0) * 1000 * len(s), 1)
+        r["configs"].sort(key=lambda c: c["e_meV_atom"])
+        r["rank"] = dict(model="CHGNet", fixed_cell=True, fmax=0.05, seconds=round(time.time() - t0, 1))
+    return r
+
+
 @app.get("/api/structure/{mp_id}")
 def structure(mp_id: str):
     raw, digest = mp().get(mp_id)
@@ -748,7 +835,7 @@ def parse_query(q):
     q = (q or "").strip()
     if not q:
         return None
-    if re.fullmatch(r"(?i)mp-\d+", q):
+    if re.fullmatch(r"(?i)mp-[0-9a-z]+", q):
         return dict(kind="mp", value=q.lower())
     if q in KO_NAMES:
         return dict(kind="formula", value=KO_NAMES[q], via=q)

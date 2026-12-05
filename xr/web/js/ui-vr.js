@@ -13,7 +13,7 @@ import { suggest } from './elements.js';
 import { MEAS, emit } from './state.js';
 import { hasOrb, ORB_NOTE, moLabel, moLevels } from './orbitals.js';
 import { MEAS_KINDS, canvasChart, measCaption } from './measure.js';
-const isMP = d => /^mp-\d+$/.test(d?.mp || '');
+const isMP = d => /^mp-[0-9a-z]+$/.test(d?.mp || '');
 const hasMeas = d => hasXRD(d) || (isMP(d) && ['bulk', 'upload'].includes(kindOf(d)));
 const emitView = () => emit('view');
 

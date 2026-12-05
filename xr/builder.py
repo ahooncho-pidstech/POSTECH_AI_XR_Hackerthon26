@@ -76,7 +76,7 @@ def load_file(filename, data: bytes):
         if s.volume < 1e-3 or not np.isfinite(s.lattice.abc).all():
             raise BuildError(f"{name}의 단위격자 부피가 0입니다. 격자 길이·각도를 확인하세요.")
         if not s.is_ordered:
-            raise BuildError("부분 점유(무질서) 자리가 있는 구조는 아직 그릴 수 없습니다.")
+            return s            # 무질서 구조: 서버가 configs.order_disordered로 질서 배치를 만든다
     return _check_size(s)
 
 

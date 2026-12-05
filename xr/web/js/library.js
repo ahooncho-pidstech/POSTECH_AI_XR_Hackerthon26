@@ -79,7 +79,7 @@ const formulaSum = d => { const { order, n } = groups(d); return order.map(e => 
 export function history(d) {
   const out = [];
   const root = d.extra?.edit?.root || (d.mp?.includes('/') ? d.mp.split('/')[0] : '');
-  const src = /^mp-\d+$/.test(d.mp || '') ? `Materials Project ${d.mp}` : root && /^mp-\d+$/.test(root) ? `Materials Project ${root}` : '';
+  const src = /^mp-[0-9a-z]+$/.test(d.mp || '') ? `Materials Project ${d.mp}` : root && /^mp-[0-9a-z]+$/.test(root) ? `Materials Project ${root}` : '';
   if (src) out.push(`source: ${src}`);
   else if (/^업로드: /.test(d.source || '')) out.push(`source: uploaded file ${d.source.replace(/^업로드: /, '').replace(/[^\x20-\x7e]/g, '?')}`);
   else if (root) out.push(`source: ${root.replace(/[^\x20-\x7e]/g, '?')}`);
