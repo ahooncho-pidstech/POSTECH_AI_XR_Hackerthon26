@@ -53,6 +53,11 @@ ops:
 
 응답: `{"structure": payload, "session": "..."}`. payload의 `kind`는 `defect`(치환·공공 있음) 또는 `supercell`, `extra.edit = {"root": "mp-149", "ops": [...], "scale": [2,2,2]}`가 붙는다 (내보내기·되돌리기·새로고침 뒤 복원에 씀). 잘못된 원소·번호, 원자 400개 초과는 `400` + 한국어 `detail`.
 
+### `POST /api/relax` — 원자 위치 풀기 (CHGNet, 셀 고정, JSON)
+요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. chgnet이 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
+
+결함 payload(`make_defect`, `/api/edit`)의 `extra.delta = {electrons, type: 'n' | 'p' | null, carriers (cm⁻³, 모두 이온화될 때), density: [전, 후], items}` = 속성 탭 '바뀐 점'.
+
 ### `POST /api/stt` — 음성 → 텍스트
 multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/ask`를 다시 부른다.
 
@@ -68,7 +73,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 - `sem`: `{kind, wulff:{tri, facets} | null, note}` (MP 표면에너지가 없으면 `wulff` 없음)
 - hkl은 모두 뷰어 셀(`crystal.viewer_cell`) 기준이라 화면의 Miller 면과 맞는다.
 ### ⏳ `GET /api/molecule/{query}` — 분자 payload (`cid-241` / `241` / 영어 이름). PubChem 접속 실패면 `502`
-### `GET /api/health` — `{"ok": true, "model": "...", "token_required": false}`
+### `GET /api/health` — `{"ok": true, "model": "...", "token_required": false, "relax": true}`
 
 ## 2. 공통 응답 (`/api/ask`, `/api/upload`)
 ```json

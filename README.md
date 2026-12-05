@@ -78,6 +78,12 @@ py -3.11 -m venv .venv
 copy .env.example .env
 ```
 
+결함 모델의 '원자 위치 풀기'(CHGNet 구조 완화)를 쓰려면 하나 더 설치합니다 (torch 포함 1~5 GB, 없으면 그 버튼만 숨겨짐).
+
+```powershell
+.venv\Scripts\pip install -r requirements-relax.txt
+```
+
 `.env`에 키를 채웁니다.
 
 | 변수 | 필수 | 설명 |

@@ -56,6 +56,7 @@ export function initWeb(sceneApi) {
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderDrawer, 120); });
   on(kind => {
     if (kind === 'pick') return renderStatus();
+    if (kind === 'relax') { renderInfo(); return renderStatus(); }
     if (kind === 'agent') { renderAI(); renderServer(); if (A.busy && narrow.matches && document.body.dataset.sheet !== 'ai') { document.body.dataset.sheet = 'ai'; renderPanes(); } return; }
     if (kind === 'twist' || kind === 'twist-live') return updateTwist();
     if (kind === 'view') { renderTools(); renderDrawer(); renderLegend(); renderInfo(); return; }
@@ -160,7 +161,7 @@ function findGroup() {
 function renderInfo() {
   const d = cur(), Fx = facts(d), k = kindOf(d), P = d.props || {};
   const sec = (h, body, aside = '') => `<section class="is"><h3>${h}${aside ? `<span>${aside}</span>` : ''}</h3>${body}</section>`;
-  const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
+  const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${r[3] || esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
   const I = (x, v) => `<i class="f">${x}</i> = ${v}`;
   // 머리: 화학식, 이름, 공간군과 번호, 결정계, 출처
   const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : Fx.src ? `<span>${esc(Fx.src)}</span>` : '';
@@ -171,6 +172,16 @@ function renderInfo() {
   const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|가까운|조각/.test(n));
   if (warn.length) h += `<p class="note">${warn.map(esc).join(' ')}</p>`;
   for (const s of Fx.sections.filter(s => /^(모델|슬랩|모아레)$/.test(s.h))) h += sec(s.h, kv(s.rows));
+  // 바뀐 점 + 원자 위치 풀기 (결함 모델): 편집이 무엇을 바꿨는지 숫자로
+  const chg = Fx.sections.find(s => s.h === '바뀐 점'), rlx = Fx.sections.find(s => s.h === '원자 위치 풀기');
+  if (chg) h += sec('바뀐 점', kv(chg.rows));
+  if (rlx) h += sec('원자 위치 풀기', kv(rlx.rows), 'CHGNet');
+  else if (agent.relaxable(d) || A.relaxing === d.mp) {
+    const on = A.relaxing === d.mp;
+    h += `<section class="is rx"><h3>원자 위치 풀기</h3><p class="lead">원자가 힘을 받는 쪽으로 움직여 자리를 잡습니다. 원자 수에 따라 수십 초 걸립니다.</p>`
+      + `<button class="btn" data-act="relax" ${A.relaxing ? 'disabled' : ''}>${on ? ic('loader-circle', 14, 'spin') + '계산 중…' : ic('move-3d', 14) + '원자 위치 풀기'}</button>`
+      + (A.relaxErr ? `<p class="err">${esc(A.relaxErr)}</p>` : '') + `</section>`;
+  }
   if (k === 'molecule') { $('pg-info').innerHTML = h + molInfo(d, Fx, sec, kv); return; }
   if (k === 'moire') {
     const info = Fx.notes.filter(n => !warn.includes(n));
@@ -653,6 +664,7 @@ function onClick(e) {
     case 'fup': agent.ask(A.followups[+b]); break;
     case 'upload': e.preventDefault(); $('file').click(); break;
     case 'tts': agent.toggleTTS(); renderTools(); break;
+    case 'relax': agent.relaxStructure(cur()); break;
     case 'reset-chat': agent.resetChat(); break;
     case 'vr': scene3d.toggleXR('immersive-vr'); break;
     case 'ar': scene3d.toggleXR('immersive-ar'); break;
