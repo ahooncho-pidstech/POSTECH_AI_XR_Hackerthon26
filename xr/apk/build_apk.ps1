@@ -32,8 +32,8 @@ $manifest = [ordered]@{
   start_url        = $start
   scope            = "$base/"
   display          = "standalone"
-  background_color = "#070f26"
-  theme_color      = "#070f26"
+  background_color = "#0b0c0f"
+  theme_color      = "#0b0c0f"
   icons            = @(@{ src = "$base/icons/icon-512.png"; sizes = "512x512"; type = "image/png" })
 }
 $mf = Join-Path $here "manifest.apk.json"

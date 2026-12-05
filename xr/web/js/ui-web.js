@@ -190,14 +190,14 @@ function updateTwist() {
   document.querySelectorAll('[data-tw]').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.tw - S.twist) < .01));
 }
 function xrdSVG(d, W = 900) {
-  W = Math.round(W); const H = phone.matches ? 150 : 170, P = d.extra.xrd.peaks, x0 = 46, x1 = W - 10, y0 = H - 24, y1 = 14;
+  W = Math.round(W); const H = phone.matches ? 150 : innerHeight < 800 ? 128 : 170, P = d.extra.xrd.peaks, x0 = 52, x1 = W - 10, y0 = H - 24, y1 = 14;
   const X = t => x0 + (t - 10) / 80 * (x1 - x0), Y = I => y0 - I / 100 * (y0 - y1);
   const cur2 = planeView(d)?.info;
   const same = p => S.plane && cur2 && Math.abs(p.d - cur2.d) < 2e-3;   // 같은 면간거리 = 같은 피크 (등가 면 포함)
   let s = `<svg id="xrd" data-w="${W}" viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="XRD 패턴">`;
   const step = W < 640 ? 20 : 10;
-  for (let t = 10; t <= 90; t += step) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${y1}" y2="${y0}" stroke="rgba(255,255,255,.05)"/><text x="${X(t)}" y="${H - 6}" fill="rgba(255,255,255,.42)" font-size="11" text-anchor="${t === 90 ? 'end' : 'middle'}">${t}°</text>`;
-  s += `<text x="${x0 - 8}" y="${H - 6}" fill="rgba(255,255,255,.42)" font-size="11" text-anchor="end">2θ</text>`;
+  for (let t = 10; t <= 90; t += step) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${y1}" y2="${y0}" stroke="rgba(255,255,255,.05)"/><text x="${X(t)}" y="${H - 6}" fill="rgba(255,255,255,.42)" font-size="11" text-anchor="${t === 90 ? 'end' : t === 10 ? 'start' : 'middle'}">${t}°</text>`;
+  s += `<text x="${x0 - 10}" y="${H - 6}" fill="rgba(255,255,255,.55)" font-size="11" font-weight="700" text-anchor="end">2θ</text>`;
   s += `<line x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}" stroke="rgba(255,255,255,.25)"/>`;
   if (S.plane && cur2?.tth) s += `<line x1="${X(cur2.tth)}" x2="${X(cur2.tth)}" y1="${y1 - 4}" y2="${y0}" stroke="#e5246d" stroke-width="1.5" stroke-dasharray="${cur2.extinct ? '4 4' : '0'}"/>` + (cur2.extinct ? `<text x="${X(cur2.tth) + 6}" y="${y1 + 10}" fill="#ff8ab4" font-size="12" font-weight="700">${esc(hklText(S.hkl, d))} 소멸</text>` : '');
   const top = [...P].sort((a, b) => b.intensity - a.intensity).slice(0, 8).map(p => p.two_theta);

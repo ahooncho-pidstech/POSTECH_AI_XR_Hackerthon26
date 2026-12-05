@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
   ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw } from '../vendor/uikit.js';
 import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, facts, planeView, displayName } from './state.js';
-import { EXAMPLES } from './content.js';
+import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
 import * as agent from './agent.js';
 
@@ -153,7 +153,7 @@ function renderAI() {
   const last = A.thread[A.thread.length - 1];
   if (A.busy && A.heard) ai.scroll.add(bubble(A.heard));
   else if (last) { ai.scroll.add(bubble(last.q)); ai.scroll.add(txt(last.a, { fontSize: 21, lineHeight: 1.6 })); }
-  else ai.scroll.add(txt('물질 이름을 말해 보세요. 예: "루타일 알려줘", "이 구조 (110)면 보여줘", "Si에 P 도핑해줘"', { fontSize: 20, color: T2, lineHeight: 1.6 }));
+  else ai.scroll.add(txt(WELCOME[S.mode], { fontSize: 20, color: T2, lineHeight: 1.6 }));
   clear(ai.fups);
   const items = A.followups.length ? A.followups : (!last ? EXAMPLES[S.mode].slice(0, 3) : []);
   if (items.length && !A.busy) {

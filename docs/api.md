@@ -1,6 +1,6 @@
 # Crystal XR API 명세 (화면 ↔ 서버)
 
-화면(`xr/web/index.html`)을 새로 만들 때 이 문서만 보고 서버와 맞출 수 있게 정리했다.
+화면(`xr/web/`, 코드는 `xr/web/js/`)과 서버가 주고받는 형식. 이 문서만 보고 양쪽을 맞출 수 있게 정리했다.
 서버 쪽 코드: `xr/server.py` (에이전트·엔드포인트), `xr/builder.py` (구조 생성·분석), `xr/crystal.py` (payload).
 
 `APP_TOKEN`이 설정돼 있으면 모든 `/api/*` 요청(health 제외)에 `X-App-Token` 헤더나 `?token=`이 필요하다.
@@ -11,9 +11,10 @@
 요청 JSON
 ```json
 {"text": "Si에 P 도핑해서 보여줘", "session": "이전 응답의 session (처음엔 생략)",
- "context": {"id": "mp-149", "formula": "Si", "name": "Si"}}
+ "context": {"id": "mp-149", "formula": "Si", "name": "Si", "mode": "research"}}
 ```
 - `context`는 지금 화면에 떠 있는 구조. `id`는 payload의 `mp` 값을 그대로 넣는다 (예전 필드명 `mp`도 받는다).
+- `context.mode`: `class`(수업) 또는 `research`(연구). 서버가 질문 앞에 `[모드: 수업|연구]`를 붙이고, AI는 수업이면 학부생 눈높이로, 연구면 짧게·숫자와 모델 한계 중심으로 답한다.
 
 응답 JSON (아래 "공통 응답")
 
@@ -25,6 +26,7 @@
 | `explain` | `true`(기본)면 AI 해석까지 한 번에. `false`면 구조만 바로 돌려줌 (빠름) |
 
 응답: 공통 응답 + `analysis` (계산값: 공간군, 격자, 밀도, 배위수, 최단거리, 너무 가까운 원자쌍).
+AI 해석이 실패해도(키 오류 등) 구조와 `analysis`는 200으로 돌려주고, `answer`에 실패 사실을 적는다.
 잘못된 파일이면 `400` + `{"detail": "한국어 오류 메시지"}` → 그대로 화면에 보여주면 된다.
 
 ### `POST /api/stt` — 음성 → 텍스트
@@ -82,13 +84,15 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 
 | **`extra.moire`** | `{"material":"graphene","a":2.46,"interlayer":3.35,"basis":[["C",0,0,0],["C",0.333,0.333,0]],"angle":5,"period":28.2,"radius":60,"magic_angle":1.08}` | 모아레: 화면이 직접 원판 두 장을 그리고 위층만 돌린다. `basis`는 (원소, f1, f2, z Å), 육방 격자 a1=(a,0), a2=(a/2, a√3/2). 주기 L = a/(2 sin(θ/2)) |
 
-### 현재 `index.html`이 이미 하는 것 (참고 구현)
-- `highlight` 원자: 노란 반투명 껍질
+### 화면이 이 필드를 쓰는 방법 (`xr/web/js/`)
+- `highlight` 원자: 노란 후광(깜빡임, 다른 원자에 가려도 보임)
 - `extra.vacancies`: 빨간 와이어프레임 구
-- `kind: slab`: 진공을 빼고 원자 범위로 크기·중심 맞춤
-- `kind: moire`: `buildMoire()`가 원판 두 장(아래 파랑, 위 주황)을 그리고 `setTwist(θ)`로 위층만 돌린다. Quest 오른쪽 스틱 좌우 = 꼬임각
-- 프리셋(`presets.json`)에도 `extra.xrd`와 모아레(그래핀 5°)가 들어 있어 AI·네트워크 없이 시연 가능
-- XRD 패널은 **아직 없다** → 새 화면에서 만들 것. 피크를 누르면 `plane = peak.hkl`로 면을 띄우는 연동이 핵심 시연 (AMSE208 12–15주차).
+- `kind: slab`: 진공을 빼고 원자 범위로 크기·중심을 맞추고, 표면 법선(a×b)이 위를 향하게 세운다. 단위격자 테두리는 그리지 않는다
+- 그 밖의 구조는 c축이 위를 향하게 그린다 (VESTA 기본 보기와 같음)
+- `kind: moire`: 원판 두 장(아래 파랑, 위 주황)을 그리고 위층만 돌린다. 웹은 슬라이더, Quest는 아래 패널 슬라이더나 오른쪽 스틱 좌우
+- `extra.xrd`: 웹은 3D 아래 XRD 판(SVG), VR은 아래 패널 막대그래프. 피크를 누르면 `plane = peak.hkl`, 같은 d 간격의 피크가 강조된다. Miller 면·XRD는 `bulk`·`upload`(면은 `supercell`도)에서만 보인다
+- 정보 탭(웹)·왼쪽 패널(VR)은 `kind`에 따라 결함 목록, 슬랩 정보, 모아레 주기, 업로드 `analysis`를 보여 준다
+- 프리셋(`presets.json`)에는 기본 결정 12개(XRD 포함), 모아레(그래핀 5°), 연구 예시 3개(`demo/...`: Si:P 도핑, TiO₂ 산소 공공, Cu(111)+CO)가 들어 있어 AI·네트워크 없이 시연된다
 
 ## 4. 시연용 질문 예시 (AI가 쓰는 도구)
 | 말하면 | AI가 부르는 도구 | 화면 |

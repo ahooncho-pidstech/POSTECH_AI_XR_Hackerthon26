@@ -157,7 +157,7 @@ h1, h2, h3, p { margin: 0; }
 .readout b { color: var(--t1); font-weight: 650; }
 .readout .ext { color: #ff8ab4; font-weight: 700; }
 .readout .ok { color: #7fe0a8; font-weight: 700; }
-#xrd { display: block; width: 100%; height: 170px; margin-top: 6px; user-select: none; }
+#xrd { display: block; width: 100%; margin-top: 6px; user-select: none; }
 #xrd .pk { cursor: pointer; }
 #xrd .pk:hover line.stick { stroke: #fff; }
 #xrd text { font-family: var(--font); }
@@ -233,14 +233,14 @@ h1, h2, h3, p { margin: 0; }
   .ai-head h2 { visibility: hidden; }
   #drawer { left: 8px; right: 54px; bottom: 8px; padding: 8px 10px 4px; border-radius: 14px; }
   .has-drawer #legend { display: none; }
-  #xrd { height: 104px; }
+
   .dh .hint, .dh h3 .full { display: none; }
   .twist .big { font-size: 22px; min-width: 70px; }
   .mic { height: 48px; }
 }
 /* 휴대폰에서는 XRD·꼬임각 판을 3D 위가 아니라 아래 시트의 탭으로 옮긴다 (ui-web.js) */
 #drawer.in-sheet { position: static; margin: 10px 0 0; max-width: none; background: var(--s2); backdrop-filter: none; box-shadow: none; border-color: var(--line); padding: 12px; }
-#drawer.in-sheet #xrd { height: 180px; }
+
 #drawer.in-sheet .dh .hint { display: block; width: 100%; }
 .cap { display: flex; justify-content: space-between; gap: 10px; color: var(--t3); font-size: 11.5px; padding: 2px 2px 0; }
 .cap span { display: inline-flex; align-items: center; gap: 4px; }

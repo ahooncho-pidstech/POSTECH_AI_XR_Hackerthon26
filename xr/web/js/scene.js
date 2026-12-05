@@ -37,12 +37,12 @@ export function init(el) {
   renderer.setAnimationLoop((t, frame) => {
     clock.update(t); const dt = Math.min(clock.getDelta(), 0.1);
     if (S.spin && !ctrls.some(c => c.userData.grab)) root.rotateY(dt * 0.3);
-    if (pulses.length) { const o = 0.25 + 0.2 * Math.sin(clock.getElapsed() * 4); for (const m of pulses) m.opacity = o; }
+    if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(clock.getElapsed() * 4); for (const m of pulses) m.opacity = o; }
     if (session) xrInput(dt); else controls.update();
     for (const f of hooks.frame) f(dt, frame);
     renderer.render(scene, camera);
   });
-  on(kind => { if (kind === 'struct' || kind === 'view') build(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
+  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode') build(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
 }
 
 let shift = 0;
@@ -52,7 +52,9 @@ function resize() {
   renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
   camera.aspect = w / h;
   // 아래에 XRD 판이 떠 있으면 화면 중심을 위로 옮겨 결정이 판에 가리지 않게
+  // shift = 아래 판 높이의 절반: 중심을 그만큼 올리고, 남은 영역에 맞게 조금 줄인다
   if (shift) camera.setViewOffset(w, h, 0, shift, w, h); else camera.clearViewOffset();
+  camera.zoom = shift ? Math.max(0.55, (h - shift * 1.7) / h) : 1;
   camera.updateProjectionMatrix();
 }
 export function setViewShift(px) { if (Math.abs(px - shift) < 1) return; shift = px; resize(); }
@@ -86,7 +88,7 @@ function buildMoire(d) {
     const x = (i + f1) * a + (j + f2) * a / 2, y = (j + f2) * a * s3; if (x * x + y * y > R * R) continue; (pts[el] ??= []).push([x, y, z]);
   }
   const geo = new THREE.IcosahedronGeometry(1, 1), LAYER = [0x4fc3f7, 0xffb74d], els = Object.keys(pts);
-  const sc = 0.62 / (2 * R); model.scale.setScalar(sc); model.position.set(0, 0, 0);
+  const sc = 0.62 / (2 * R); model.scale.setScalar(sc); model.position.set(0, 0, 0); model.quaternion.identity();
   for (let layer = 0; layer < 2; layer++) {
     const g = new THREE.Group(); g.position.z = (layer - 0.5) * m.interlayer;
     els.forEach((el, ei) => {
@@ -124,7 +126,11 @@ export function build() {
     const bb = new THREE.Box3().setFromPoints(atoms.map(a => a.p)); centre = bb.getCenter(new THREE.Vector3());
     span = Math.max(bb.getSize(new THREE.Vector3()).length() * 0.8, 4);
   }
-  const sc = 0.34 / span; model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
+  // 방향: 결정은 c축을 위로(VESTA와 같은 보기), 슬랩은 표면 법선(a×b)을 위로
+  const up = k === 'slab' ? L[0].clone().cross(L[1]).normalize() : new THREE.Vector3(0, 0, 1);
+  model.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+  const sc = (k === 'slab' ? 0.42 : 0.34) / span; model.scale.setScalar(sc);
+  model.position.copy(centre).applyQuaternion(model.quaternion).multiplyScalar(-sc);
   const sg = new THREE.SphereGeometry(1, 32, 20);
   for (const el of new Set(atoms.map(a => a.el))) {
     const list = atoms.filter(a => a.el === el), r = d.radii?.[el] ?? .6;
@@ -135,9 +141,10 @@ export function build() {
   // 결함·흡착 강조: highlight 원자에 노란 껍질(깜빡임), 공공 자리에 빨간 와이어 구
   const hl = new Set(d.highlight || []);
   if (hl.size) {
-    const hg = new THREE.SphereGeometry(1, 24, 16), hm = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .35, depthWrite: false });
+    // 다른 원자에 가려도 보이도록 깊이 검사 없이 그린다 (엑스레이처럼 비치는 노란 후광)
+    const hg = new THREE.SphereGeometry(1, 24, 16), hm = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .4, depthWrite: false, depthTest: false });
     pulses.push(hm);
-    atoms.filter(a => hl.has(a.j)).forEach(a => { const s = new THREE.Mesh(hg, hm); s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.5); s.position.copy(a.p); model.add(s); });
+    atoms.filter(a => hl.has(a.j)).forEach(a => { const s = new THREE.Mesh(hg, hm); s.renderOrder = 5; s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.8); s.position.copy(a.p); model.add(s); });
   }
   for (const v of d.extra?.vacancies || []) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff6b6b, wireframe: true, transparent: true, opacity: .85 }));

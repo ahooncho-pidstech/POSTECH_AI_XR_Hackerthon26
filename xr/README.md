@@ -17,7 +17,8 @@ API 키(Claude, MP)는 노트북의 `.env`에만 있고 APK에는 들어가지 �
 | `server.py` | FastAPI 서버. front.py 에이전트에 `set_view` 도구와 결정구조 생성을 더함 |
 | `crystal.py` | MP 구조 → 뷰어 데이터 (conventional 셀, 점군 대칭요소, 결합, VESTA 색) |
 | `make_presets.py` | 기본 물질 12개를 MP에서 받아 `web/presets.json` 생성 |
-| `web/` | XR 웹앱 (three.js 0.160 로컬 포함, PWA manifest, service worker) |
+| `web/` | XR 웹앱 (`js/` 모듈, three.js 0.187·Horizon uikit·Pretendard 로컬 포함, PWA manifest, service worker) |
+| `vendor-build/` | `web/vendor/`·`web/fonts/`를 다시 만드는 도구 (결과물이 커밋돼 있어 평소에는 필요 없음) |
 | `run.ps1` | 서버 + ngrok 실행 |
 | `apk/build_apk.ps1` | Meta `ovr-platform-util create-pwa`로 APK 생성 |
 
