@@ -62,6 +62,16 @@ copy .env.example .env
 
 > ⚠️ 저장소가 public입니다. `.env`와 키는 절대 커밋하지 마세요 (`.gitignore`에 등록돼 있음). 코드·HTML에 키를 직접 넣지 마세요.
 
+### Linux · Claude Code 클라우드 세션
+
+```bash
+bash scripts/cloud_setup.sh          # PortAudio + .venv + 의존성 (여러 번 실행해도 안전)
+.venv/bin/python front.py --text "루타일 알려줘"
+.venv/bin/python xr/server.py        # http://localhost:8000
+```
+
+클라우드 세션은 조직 공유 환경 `POSTECH_AI_XR_Hackerthon26`을 쓰면 위 설치가 자동으로 됩니다. API 키는 환경의 네트워크 시크릿으로 들어가 있어 `.env`가 필요 없고, 이 환경에서 나가는 Claude·MP 호출은 모두 팀 공용 키로 과금됩니다. Quest 실기기 테스트는 노트북에서 `xr\run.ps1`로 합니다.
+
 ## 실행
 
 ```powershell
