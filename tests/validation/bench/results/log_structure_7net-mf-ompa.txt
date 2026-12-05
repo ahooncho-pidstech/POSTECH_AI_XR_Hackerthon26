@@ -1,0 +1,130 @@
+﻿
+Downloading checkpoint_sevennet_mf_ompa.pth:   0%|          | 0.00/103M [00:00<?, ?B/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   0%|          | 62.5k/103M [00:00<02:49, 608kB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   0%|          | 488k/103M [00:00<00:40, 2.55MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   1%|▏         | 1.46M/103M [00:00<00:18, 5.51MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   2%|▏         | 2.50M/103M [00:00<00:13, 7.26MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   3%|▎         | 3.60M/103M [00:00<00:11, 8.54MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   4%|▍         | 4.46M/103M [00:00<00:11, 8.50MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   5%|▌         | 5.55M/103M [00:00<00:10, 9.28MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   7%|▋         | 6.81M/103M [00:00<00:09, 10.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   8%|▊         | 7.83M/103M [00:00<00:11, 8.60MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   8%|▊         | 8.73M/103M [00:01<00:14, 6.72MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:   9%|▉         | 9.49M/103M [00:01<00:13, 6.74MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  10%|▉         | 10.2M/103M [00:01<00:14, 6.31MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  11%|█         | 11.2M/103M [00:01<00:12, 7.15MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  12%|█▏        | 12.6M/103M [00:01<00:10, 8.89MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  13%|█▎        | 13.9M/103M [00:01<00:09, 9.86MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  15%|█▍        | 15.3M/103M [00:01<00:08, 10.9MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  16%|█▌        | 16.5M/103M [00:01<00:07, 11.3MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  17%|█▋        | 17.9M/103M [00:02<00:07, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  19%|█▊        | 19.1M/103M [00:02<00:08, 10.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  20%|█▉        | 20.2M/103M [00:02<00:08, 9.91MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  21%|██        | 21.4M/103M [00:02<00:07, 10.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  22%|██▏       | 22.7M/103M [00:02<00:07, 11.0MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  23%|██▎       | 24.0M/103M [00:02<00:06, 11.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  24%|██▍       | 25.2M/103M [00:02<00:08, 9.19MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  25%|██▌       | 26.3M/103M [00:03<00:10, 7.16MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  26%|██▌       | 27.1M/103M [00:03<00:10, 7.05MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  27%|██▋       | 28.3M/103M [00:03<00:09, 7.85MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  29%|██▊       | 29.5M/103M [00:03<00:08, 8.71MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  30%|██▉       | 30.9M/103M [00:03<00:07, 9.99MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  31%|███       | 32.2M/103M [00:03<00:06, 10.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  32%|███▏      | 33.4M/103M [00:03<00:06, 11.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  34%|███▎      | 34.8M/103M [00:03<00:05, 12.0MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  35%|███▍      | 36.1M/103M [00:03<00:05, 12.1MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  36%|███▋      | 37.5M/103M [00:04<00:05, 12.6MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  38%|███▊      | 38.8M/103M [00:04<00:05, 12.6MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  39%|███▉      | 40.0M/103M [00:04<00:04, 12.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  40%|████      | 41.3M/103M [00:04<00:04, 12.6MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  41%|████▏     | 42.7M/103M [00:04<00:04, 12.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  43%|████▎     | 44.2M/103M [00:04<00:04, 13.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  44%|████▍     | 45.5M/103M [00:04<00:07, 7.80MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  45%|████▌     | 46.6M/103M [00:05<00:07, 7.81MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  46%|████▋     | 47.9M/103M [00:05<00:06, 8.83MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  48%|████▊     | 49.2M/103M [00:05<00:05, 9.85MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  49%|████▉     | 50.7M/103M [00:05<00:04, 11.0MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  50%|█████     | 52.0M/103M [00:05<00:04, 11.3MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  52%|█████▏    | 53.2M/103M [00:05<00:04, 11.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  53%|█████▎    | 54.6M/103M [00:05<00:04, 11.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  54%|█████▍    | 55.8M/103M [00:05<00:04, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  55%|█████▌    | 57.1M/103M [00:05<00:03, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  56%|█████▋    | 58.3M/103M [00:05<00:03, 11.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  58%|█████▊    | 59.7M/103M [00:06<00:03, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  59%|█████▉    | 61.0M/103M [00:06<00:03, 12.1MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  60%|██████    | 62.4M/103M [00:06<00:03, 12.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  62%|██████▏   | 63.7M/103M [00:06<00:04, 8.98MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  63%|██████▎   | 64.7M/103M [00:06<00:04, 8.25MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  64%|██████▎   | 65.6M/103M [00:06<00:04, 7.95MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  65%|██████▍   | 66.8M/103M [00:06<00:04, 8.86MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  66%|██████▌   | 68.2M/103M [00:07<00:03, 10.0MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  67%|██████▋   | 69.6M/103M [00:07<00:03, 11.1MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  69%|██████▊   | 70.9M/103M [00:07<00:02, 11.6MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  70%|██████▉   | 72.2M/103M [00:07<00:02, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  71%|███████▏  | 73.7M/103M [00:07<00:02, 12.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  73%|███████▎  | 75.0M/103M [00:07<00:02, 11.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  74%|███████▍  | 76.2M/103M [00:07<00:02, 11.4MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  75%|███████▌  | 77.5M/103M [00:07<00:02, 11.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  76%|███████▋  | 78.9M/103M [00:07<00:02, 11.9MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  78%|███████▊  | 80.3M/103M [00:07<00:01, 12.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  79%|███████▉  | 81.6M/103M [00:08<00:01, 12.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  80%|████████  | 82.8M/103M [00:08<00:01, 12.3MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  82%|████████▏ | 84.2M/103M [00:08<00:01, 12.5MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  83%|████████▎ | 85.4M/103M [00:08<00:02, 8.53MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  84%|████████▎ | 86.5M/103M [00:08<00:02, 7.52MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  85%|████████▍ | 87.8M/103M [00:08<00:01, 8.65MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  86%|████████▌ | 89.1M/103M [00:08<00:01, 9.62MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  87%|████████▋ | 90.2M/103M [00:09<00:01, 9.90MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  89%|████████▊ | 91.5M/103M [00:09<00:01, 10.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  90%|████████▉ | 92.8M/103M [00:09<00:00, 11.1MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  91%|█████████ | 94.2M/103M [00:09<00:00, 11.7MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  92%|█████████▏| 95.4M/103M [00:09<00:00, 11.8MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  94%|█████████▎| 96.7M/103M [00:09<00:00, 12.2MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  95%|█████████▍| 98.0M/103M [00:09<00:00, 12.0MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  96%|█████████▌| 99.3M/103M [00:09<00:00, 12.3MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth:  97%|█████████▋| 101M/103M [00:09<00:00, 12.4MB/s] 
+Downloading checkpoint_sevennet_mf_ompa.pth:  99%|█████████▊| 102M/103M [00:09<00:00, 11.9MB/s]
+Downloading checkpoint_sevennet_mf_ompa.pth: 100%|██████████| 103M/103M [00:10<00:00, 10.2MB/s]
+Checkpoint downloaded: C:\Users\physi\REA\.venv\Lib\site-packages\sevenn\pretrained_potentials/SevenNet_MF_ompa/checkpo
+int_sevennet_mf_ompa.pth
+[7net-mf-ompa] 불러오기 29.2s — SevenNet-MF-ompa, mpa 모달 (MPtrj+sAlex, PBE 맞춤)
+## endmember (셀까지 완화, MP DFT 대비)
+case                V/원자 오차%    완화 안 함%     결합 오차 Å 걸음 시간
+GaAs→AlAs              +3.15       +4.0      +0.026    7  11.0s
+GaAs→InAs              +4.21      -16.5      +0.037    7   8.5s
+GaAs→GaP               +2.91      +17.3      +0.023   20  23.8s
+GaAs→GaSb              +3.81      -17.8      +0.033   21  20.1s
+GaAs→AlP               +1.69      +16.0      +0.013   19  23.3s
+GaAs→InP               +3.18       -7.6      +0.027   20  20.0s
+Si→Ge                  +4.15      -11.7      +0.034   21  21.8s
+Si→C                   +0.92     +257.3      +0.005   34  76.6s
+GaN→AlN                -0.07       +7.5      -0.001   27  29.9s
+GaN→InN                +2.53      -26.9      +0.018   27  42.6s
+ZnS→ZnSe               +3.98      -14.0      +0.032   21  32.5s
+ZnS→ZnTe               +3.25      -31.5      +0.028   10  13.1s
+ZnS→CdTe               +3.36      -44.7      +0.031   23  27.2s
+CdTe→HgTe              +4.57       -0.7      +0.043   20  26.8s
+CdTe→CdSe              +3.84      +22.2      +0.034    9  11.8s
+TiO2→SnO2              +3.98      -14.0      +0.029   43 119.0s
+TiO2→GeO2              +4.70      +11.8      +0.017   44 105.3s
+TiO2→RuO2              +3.40       +0.2      +0.031   22  66.6s
+MgO→CaO                +1.57      -33.6      +0.013   31  79.0s
+NaCl→KCl               +5.41      -29.7      +0.056   25  40.4s
+SrTiO3→BaTiO3          +1.94       -6.9      +0.014   15  27.3s
+  → 부피 MAE 3.17%  결합 MAE 0.0259 Å  (21건)
+## local (2×2×2, 셀 고정, 문헌 대비. 결합은 모체 실험/모델 결합 비로 보정)
+  Si:C   완화 2.013 보정 2.008 문헌 2.01 오차 -0.002 OK  14걸음 119.3s
+  Si:B   완화 2.079 보정 2.074 문헌 2.07 오차 +0.004 OK  12걸음 90.7s
+  Si:P   완화 2.351 보정 2.346 문헌 2.35 오차 -0.004 OK  7걸음 60.3s
+  Si:Ge  완화 2.397 보정 2.392 문헌 2.38 오차 +0.012 OK  6걸음 46.4s
+  Si:As  완화 2.441 보정 2.435 문헌 2.41 오차 +0.025 OK  7걸음 50.8s
+  Si:Sb  완화 2.571 보정 2.565 문헌 2.56 오차 +0.005 OK  11걸음 102.0s
+  GaAs:In  완화 2.622 보정 2.578 문헌 2.59 오차 -0.012 OK  11걸음 112.5s
+  GaAs:Al  완화 2.484 보정 2.442 문헌 2.45 오차 -0.008 OK  2걸음 46.5s
+  Si:V_Si 이웃 2.357 → 2.078 (-11.9%) 기대 안 OK  14걸음 162.3s
+  ZnO:V_O  이웃 1.975 → 1.695 (-14.1%) 기대 안 OK  16걸음 369.3s
+  TiO2:V_O  이웃 1.961 → 2.220 (+13.2%) 기대 밖 OK  20걸음 294.1s
+  → 통과 11/11  치환 결합 MAE 0.009 Å
+전체 2312s
+
+

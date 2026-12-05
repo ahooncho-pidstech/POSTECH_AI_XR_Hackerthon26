@@ -2,7 +2,7 @@
 
 셀 크기와 모양은 고정하고 원자 위치만 움직인다 (묽은 결함 계산의 보통 방식). CPU에서 원자 100개 안팎이면
 수 초~수십 초. 결과는 DFT가 아니라 DFT를 흉내 낸 기계학습 모델의 값이므로 화면과 답에 그렇게 밝힌다.
-모델은 환경변수 RELAX_MODEL로 고른다 (MODELS 키, 기본 chgnet). 모든 모델을 같은 ASE 계산기 + LBFGS로 돌린다.
+모델은 환경변수 RELAX_MODEL로 고른다 (MODELS 키, 기본 7net-0, 패키지가 없으면 chgnet). 모든 모델을 같은 ASE 계산기 + LBFGS로 돌린다.
 모델 패키지가 없으면 available()이 False이고 서버는 버튼을 숨기게 알린다 (requirements-relax.txt).
 모델 선택 근거: tests/validation/bench/run_structure.py (docs/validation/substitution_engine.md)."""
 import importlib.util
@@ -19,9 +19,12 @@ MODELS = {
     "7net-omat": ("sevenn", "SevenNet-omat"),
     "orb-v3": ("orb_models", "ORB v3"),
 }
-MODEL = os.environ.get("RELAX_MODEL", "chgnet")
+DEFAULT = "7net-0"      # 벤치마크(2026-12-05): 공공 이완 방향 3/3 (CHGNet 1/3), 결합·속도는 CHGNet과 비슷
+MODEL = os.environ.get("RELAX_MODEL", DEFAULT)
 if MODEL not in MODELS:
-    MODEL = "chgnet"
+    MODEL = DEFAULT
+if importlib.util.find_spec(MODELS[MODEL][0]) is None and importlib.util.find_spec("chgnet") is not None:
+    MODEL = "chgnet"    # 고른 모델 패키지가 없으면 CHGNet으로 (예전 설치 환경)
 _calc = None
 
 

@@ -1,3 +1,4 @@
 # 선택: '원자 위치 풀기'(구조 완화, xr/relax.py)용. 설치하지 않으면 그 버튼만 숨겨진다.
 # torch를 함께 받으므로 1~5 GB. Mac은 그대로, Linux 서버는 CPU판 torch를 먼저 깔면 작아진다.
-chgnet==0.4.2
+sevenn==0.13.0    # 기본 모델 SevenNet-0 (RELAX_MODEL=7net-0)
+chgnet==0.4.2     # 예전 기본값, RELAX_MODEL=chgnet
