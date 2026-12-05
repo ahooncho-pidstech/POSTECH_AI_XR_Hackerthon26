@@ -57,17 +57,20 @@ ops:
 요청 `{base: 구조 payload (lattice, species, frac)}` → `{symmetry: {scan: [{symprec, symbol, number}], nsites, primitive_nsites}, sites: [{el, wyckoff, n, i, cn, cn_range, shape, dev(°), nbrs: {원소: 개수}, bond, baur, ox}], per_site: {cn, baur, ox, shape}, bonds: [{pair, n, min, mean, max, homo}], units: {dim, label, layers?: {axis, gap, layers}, clusters?}, rdf: {r, g, partial: {"A-B": [...]}}}`. 부분 점유 구조는 `400`.
 
 ### `POST /api/configs` — 대칭으로 다른 치환 배치 (AI 없이, JSON)
-요청 `{base, sel (아래 고르기 형식), to, n (1–4), rank (CHGNet 순위, 배치 20개 이하)}` → `{total, distinct, ops, configs: [{sites, count, distances, e_meV_atom?, e_meV_cell?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub", sel: {idx: sites}, to}`.
+요청 `{base, sel (아래 고르기 형식), to, n (1–4), rank (머신러닝 퍼텐셜 순위, 배치 20개 이하)}` → `{total, distinct, ops, configs: [{sites, count, distances, e_meV_atom?, e_meV_cell?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub", sel: {idx: sites}, to}`.
 
 ### 편집 op (v2, `/api/edit`)
 `supercell` (`scale` 또는 정수 3×3 `matrix`, 맨 앞만) · `sub`/`vac`/`move`(`by` Å) — `site` 하나 또는 `sel` 규칙 (+ `frac`|`count`, `mode`: `spread`|`random`, `seed`) · `strain` (`e: [ea, eb, ec]`, ±30%) · `insert` (`el`, `frac`). 고르기 `sel`: `{idx}`, `{el}`, `{orbit: i}`, `{sphere: {at: i|frac, r}}`, `{slab: {axis, from, to}}`, `{plane: {hkl, k, tol}}`, `{cn: {el?, lt|le|eq|ge|gt}}`, `{all|any: [...]}`, `{not: ...}`.
 
-부분 점유(무질서) CIF를 올리면 질서 배치 후보를 만들어 CHGNet(없으면 Ewald) 에너지가 가장 낮은 것을 띄운다: `extra.order = {supercell, method, candidates: [{i, ewald, e_meV_atom?}]}`.
+부분 점유(무질서) CIF를 올리면 질서 배치 후보를 만들어 머신러닝 퍼텐셜(없으면 Ewald) 에너지가 가장 낮은 것을 띄운다: `extra.order = {supercell, method, candidates: [{i, ewald, e_meV_atom?}]}`.
 
-### `POST /api/relax` — 원자 위치 풀기 (CHGNet, 셀 고정, JSON)
-요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. chgnet이 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
+### `POST /api/relax` — 원자 위치 풀기 (머신러닝 퍼텐셜, 셀 고정, JSON)
+요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. 모델은 서버 환경변수 `RELAX_MODEL` (`chgnet` 기본, `7net-0`, `7net-mf-ompa`, `7net-omat`, `orb-v3`), `extra.relax.model`이 실제 쓴 이름. 모델 패키지가 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
 
 결함 payload(`make_defect`, `/api/edit`)의 `extra.delta = {electrons, type: 'n' | 'p' | null, carriers (cm⁻³, 모두 이온화될 때), density: [전, 후], items}` = 속성 탭 '바뀐 점'.
+
+### `POST /api/carriers` — 캐리어 농도 (AI 없이, JSON)
+요청 `{host (Si, Ge, GaAs, InP, GaP, GaN, AlN, ZnO, ZnSe, CdTe), dopants: [{el, z (+1 도너 / −1 억셉터), conc (cm⁻³), Ei? (eV)}] (최대 16), T (1–2000 K, 기본 300)}` → `{EF, Eg, n, p, ni, Nc, Nv, type, degenerate, dopants: [{el, Ei, Ei0, src, mott, metallic, ionized}], src}`. 전하 중성식을 페르미-디랙(F½)으로 풀고, 이온화 에너지는 출처가 확인된 표(없으면 수소 모형), 농도가 높으면 차폐로 낮추고 Mott 농도를 넘으면 금속적(완전 이온화)으로 본다. 표에 없는 모체는 `400`. 결함 모델의 `extra.delta.estimate`도 같은 계산 (공공은 깊은 준위라 생략).
 
 ### `POST /api/stt` — 음성 → 텍스트
 multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/ask`를 다시 부른다.
