@@ -233,15 +233,15 @@ function xrdSVG(d, W = 900) {
   s += `<path d="M${x0} ${y1 - 8}V${y0}H${x1}" fill="none" stroke="${ink}"/>`;
   s += `<text x="${x1}" y="${H - 2}" fill="${grey}" font-size="12" text-anchor="end" ${sci}>2<tspan font-style="italic">θ</tspan> (°)</text><text x="${x0 + 6}" y="${y1 - 4}" fill="${grey}" font-size="12" ${sci}><tspan font-style="italic">I</tspan> (상대)</text>`;
   if (S.plane && cur2?.tth) s += `<line x1="${X(cur2.tth)}" x2="${X(cur2.tth)}" y1="${y1 - 8}" y2="${y0}" stroke="${acc}" stroke-width="1" stroke-dasharray="${cur2.extinct ? '3 3' : '0'}"/>` + (cur2.extinct ? `<text x="${X(cur2.tth) + 5}" y="${y1 + 6}" fill="${acc}" font-size="12" ${sci}>${esc(hklText(S.hkl, d))} 소멸</text>` : '');
-  // 라벨 자리: 센 피크부터 놓고, 겹치면 조금 위로, 그래도 겹치면 생략
-  const placed = [], labY = new Map();
-  for (const p of [...P].sort((a, b) => b.intensity - a.intensity)) {
-    const x = X(p.two_theta), w = hklText(p.hkl, d).length * 6 + 4, on = same(p);
-    for (let y = Math.max(Y(p.intensity) - 5, y1 - 2), tries = 0; tries < 3; tries++, y -= 12) {
+  // 라벨 자리: 고른 피크 → 센 피크 순으로 놓는다. 다른 라벨이나 더 높은 막대와 겹치면 한 줄씩 위로, 세 번 안에 자리가 없으면 생략
+  const placed = [], labY = new Map(), lw = p => hklText(p.hkl, d).replace(/ /g, '').length * 6.4 + 6;
+  const hitsStick = (x, y, w, self) => P.some(q => q !== self && Math.abs(X(q.two_theta) - x) < w / 2 + 2 && Y(q.intensity) < y + 3);
+  for (const p of [...P].sort((a, b) => same(b) - same(a) || b.intensity - a.intensity)) {
+    const x = X(p.two_theta), w = lw(p);
+    for (let y = Math.max(Y(p.intensity) - 5, y1 - 2), tries = 0; tries < 4; tries++, y -= 12) {
       if (y < 9) break;
-      if (!placed.some(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 11)) { placed.push({ x, y, w }); labY.set(p, y); break; }
+      if (!placed.some(q => Math.abs(q.x - x) < (q.w + w) / 2 + 2 && Math.abs(q.y - y) < 12) && !hitsStick(x, y, w, p)) { placed.push({ x, y, w }); labY.set(p, y); break; }
     }
-    if (on && !labY.has(p)) labY.set(p, Math.max(Y(p.intensity) - 5, y1 - 2));
     if (placed.length >= (W < 640 ? 6 : 12)) break;
   }
   for (const p of P) {

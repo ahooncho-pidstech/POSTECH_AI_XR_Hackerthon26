@@ -55,7 +55,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `bonds` | bool | 결합 막대 |
 | `supercell` | bool | 2×2×2 반복 표시 (화면용. 실제 초격자 구조는 `kind: supercell`) |
 | `axes` / `mirrors` | bool | 점군 회전축 / 거울면 (`kind: bulk`만 데이터 있음) |
-| `polyhedra` | bool | 배위 다면체 (양이온 둘레 음이온 4~8개를 꼭짓점으로 한 다면체, 켜면 양이온–음이온 결합은 숨김). 음이온(O·F·Cl·S 등)이 있는 구조만 |
+| `polyhedra` | bool | 배위 다면체 (중심 원자 둘레 반대 이온 4~8개를 꼭짓점으로 한 다면체, 셀 안에 드는 것만. 켜면 양이온–음이온 결합은 숨김). 음이온(O·F·Cl·S 등)이 있는 구조만 |
 | `plane` | [h,k,l] | Miller 면 표시. `[0,0,0]`이면 숨김 |
 | `spin` | bool | 자동 회전 |
 | `xrd` | bool | **새로 추가.** XRD 패턴 패널 열기 (데이터는 payload `extra.xrd`) |

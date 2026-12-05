@@ -7,7 +7,7 @@ import { S, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state
 const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
 export const ACCENT = 0xd6336c;
 const ABC = ['#e03131', '#2f9e44', '#1c7ed6'];   // a·b·c 축 색 (VESTA와 같은 빨강·초록·파랑)
-export const HOME = new THREE.Vector3(0, 1.35, -0.7);
+export const HOME = new THREE.Vector3(0, 1.42, -0.78);   // 눈높이보다 조금 아래, 아래 패널과 겹치지 않게
 
 export let renderer, scene, camera, controls, root, model, session = null;
 const hooks = { frame: [], xrstart: [], xrend: [] };
@@ -159,10 +159,10 @@ export function build() {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
     s.position.copy(f2c(L, v.frac)); model.add(s);
   }
-  // 배위 다면체: 양이온 둘레 음이온(결합 거리 안)을 꼭짓점으로 한 볼록 다면체. 주기 구조는 셀 밖 이웃까지 찾는다
-  const poly = coordPolyhedra(d, L, atoms, periodic);
+  // 배위 다면체 (셀 안에 드는 것만, 고르는 규칙은 coordPolyhedra)
+  const poly = coordPolyhedra(d, L, atoms, periodic, n);
   d._poly = poly.centers.size > 0;
-  if (S.poly && d._poly) drawPolyhedra(d, poly);
+  if (S.poly && d._poly) drawPolyhedra(d, poly, poly.clip ? cellPlanes(L, n) : null);
   if (S.bonds) {
     const bl = [];
     for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
@@ -349,29 +349,35 @@ function drawTriad() {
 }
 
 // ---------- 배위 다면체 ----------
-// 중심 = 음이온이 아닌 원자 중 결합 거리 안의 음이온 이웃이 4~8개인 것 (사면체·팔면체·입방체 등)
-function coordPolyhedra(d, L, atoms, periodic) {
-  const out = { list: [], centers: new Set() };
-  if (!d.species.some(e => ANION.has(e)) || !d.bonds) return out;
-  const R = periodic ? [-1, 0, 1] : [0];
-  const anions = []; d.frac.forEach((f, j) => { if (ANION.has(d.species[j])) anions.push([f, d.species[j]]); });
-  const seen = new Set();
+// 다면체 = 중심 원자 + 결합 거리 안의 반대 이온(양이온 중심이면 음이온) 4~8개. 셀 밖으로 삐져나오지 않게 고른다:
+//  1) 꼭짓점이 모두 셀 안인 양이온 다면체 (SrTiO₃ TiO₆)  2) 없으면 꼭짓점이 모두 셀 안인 음이온 중심 다면체 (CaF₂ FCa₄, ZnS SZn₄)
+//  3) 그래도 없으면 (원점이 옮겨진 루타일 등) 양이온 다면체를 셀 면에서 잘라 셀 안 부분만 (중심이 셀 안쪽인 것 먼저)
+function coordPolyhedra(d, L, atoms, periodic, n = 1) {
+  const out = { list: [], centers: new Set(), clip: false };
+  if (!d.species.some(e => ANION.has(e)) || !d.species.some(e => !ANION.has(e)) || !d.bonds) return out;
+  const R = periodic ? [-1, 0, 1] : [0], tol = 0.02;
+  const inCell = g => g.every(v => v > -tol && v < n + tol);
+  const cand = [], seen = new Set();
   for (const a of atoms) {
-    if (ANION.has(a.el)) continue;
-    const nb = [];
-    for (const [f, el] of anions) {
-      const cut = d.bonds[[a.el, el].sort().join('-')]; if (!cut) continue;
+    const an = ANION.has(a.el), nb = [];
+    d.frac.forEach((f, j) => {
+      const el = d.species[j]; if (ANION.has(el) === an) return;
+      const cut = d.bonds[[a.el, el].sort().join('-')]; if (!cut) return;
       for (const x of R) for (const y of R) for (const z of R) {
-        // a.f 근처의 이미지만: 분수좌표 차이를 가장 가까운 이미지로 맞춘 뒤 ±1
+        // a.f에 가장 가까운 이미지 ±1
         const g = f.map((v, i) => v + Math.round(a.f[i] - v) + [x, y, z][i]);
-        const p = f2c(L, g); if (p.distanceTo(a.p) < cut && p.distanceTo(a.p) > 0.3) nb.push(p);
+        const p = f2c(L, g), r = p.distanceTo(a.p);
+        if (r < cut && r > 0.3 && !nb.some(q => q.distanceTo(p) < 1e-3)) { p.g = g; nb.push(p); }
       }
-    }
-    const uniq = nb.filter((p, i) => nb.findIndex(q => q.distanceTo(p) < 1e-3) === i);
-    if (uniq.length < 4 || uniq.length > 8) continue;
-    const key = a.p.toArray().map(v => v.toFixed(3)).join(); if (seen.has(key)) continue; seen.add(key);
-    out.list.push({ el: a.el, c: a.p, v: uniq }); out.centers.add(a.el);
+    });
+    if (nb.length < 4 || nb.length > 8) continue;
+    const key = a.el + a.p.toArray().map(v => v.toFixed(3)).join(); if (seen.has(key)) continue; seen.add(key);
+    cand.push({ el: a.el, c: a.p, v: nb, an, inside: !periodic || nb.every(p => inCell(p.g)), core: a.f.every(v => v > tol && v < n - tol) });
   }
+  let pick = cand.filter(c => !c.an && c.inside);
+  if (!pick.length) pick = cand.filter(c => c.an && c.inside);
+  if (!pick.length) { pick = cand.filter(c => !c.an && c.core); if (!pick.length) pick = cand.filter(c => !c.an); out.clip = periodic; }
+  out.list = pick; pick.forEach(c => out.centers.add(c.el));
   return out;
 }
 // 볼록 껍질 (점 8개 이하라 모든 세 점 조합으로 면을 찾는다). 같은 평면의 점은 한 다각형으로 묶어 겹쳐 그리지 않는다
@@ -392,7 +398,18 @@ function hullFaces(P) {
   }
   return faces;
 }
-function drawPolyhedra(d, poly) {
+// 셀(n×n×n)의 여섯 면 = 자르는 평면 (모델 좌표, 안쪽이 +). 그릴 때마다 월드 좌표로 옮긴다 (결정을 잡고 돌려도 맞게)
+function cellPlanes(L, n) {
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const nrm = L[(i + 1) % 3].clone().cross(L[(i + 2) % 3]).normalize(); if (nrm.dot(L[i]) < 0) nrm.negate();
+    out.push(new THREE.Plane(nrm.clone(), 0.02), new THREE.Plane(nrm.clone().negate(), nrm.dot(L[i]) * n + 0.02));
+  }
+  return out;
+}
+function drawPolyhedra(d, poly, local) {
+  const world = local ? local.map(p => p.clone()) : null;
+  const sync = () => { model.updateWorldMatrix(true, false); local.forEach((p, i) => world[i].copy(p).applyMatrix4(model.matrixWorld)); };
   const byEl = {};
   for (const ph of poly.list) (byEl[ph.el] ??= []).push(ph);
   for (const [el, list] of Object.entries(byEl)) {
@@ -403,7 +420,9 @@ function drawPolyhedra(d, poly) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
     const col = new THREE.Color(d.colors?.[el] ?? '#888888');
-    model.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .6, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, flatShading: true })));
-    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edges), new THREE.LineBasicMaterial({ color: col.clone().multiplyScalar(.55) })));
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .6, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, flatShading: true, clippingPlanes: world }));
+    const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edges), new THREE.LineBasicMaterial({ color: col.clone().multiplyScalar(.55), clippingPlanes: world }));
+    if (world) mesh.onBeforeRender = line.onBeforeRender = sync;
+    model.add(mesh, line);
   }
 }

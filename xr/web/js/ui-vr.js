@@ -3,7 +3,7 @@
 // 컨트롤러 광선은 @pmndrs/pointer-events (트리거 = 누르기, 패널 안에서 끌면 스크롤).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
-  ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw } from '../vendor/uikit.js';
+  ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw, Hexagon } from '../vendor/uikit.js';
 import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, displayName, label, sgText } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
@@ -28,7 +28,7 @@ export function initVR(api) {
   // 왼쪽 = 구조 고르기 · 오른쪽 = AI 조교 · 아래(결정 바로 밑, 책상처럼 기울임) = 지금 구조의 정보와 보기 조작
   panels.left = place(new H.Panel({ ...base, width: 480, padding: 24, gap: 14 }), [-0.68, 1.42, -0.52], 0, 0.62);
   panels.right = place(new H.Panel({ ...base, width: 560, padding: 24, gap: 14 }), [0.7, 1.42, -0.5], 0, -0.64);
-  panels.bottom = place(new H.Panel({ ...base, width: 940, padding: 24, gap: 14 }), [0, 0.92, -0.46], -0.62, 0);
+  panels.bottom = place(new H.Panel({ ...base, width: 920, padding: 24, gap: 16 }), [0, 0.93, -0.5], -0.55, 0);
   for (const c of api.ctrls) {
     const p = createRayPointer(() => api.camera, { current: c }, {}, { minDistance: 0 });
     pointers.push({ p, c });
@@ -187,74 +187,89 @@ function renderAI() {
 }
 const bubble = q => row({ justifyContent: 'flex-end' }, new UI.Container({ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingX: 14, paddingY: 8, maxWidth: 440 }).add(txt(q, { fontSize: 18, color: T2 })) );
 
-// ---------- 아래: 지금 구조 (이름·핵심 수치·보기 조작) + XRD·면 / 모아레 ----------
+// ---------- 가운데 아래: 지금 구조 (이름 → 보기 버튼 → 핵심 수치 → Miller 면·XRD) / 모아레 ----------
+// 결정 바로 아래, 책상처럼 살짝 기울인 판. 광선으로 누르기 쉽게 버튼은 모두 높이 56 이상(약 5 cm), 한 줄에 한 가지 일만.
 let tw = {};
 function renderBottom() {
   const P = panels.bottom; clear(P); tw = {};
   const d = cur(), k = kindOf(d), F = facts(d);
-  // 1줄: 이름 · 공간군 · 설명 | 보기 조작
-  const title = row({ gap: 14, alignItems: 'flex-end', flexGrow: 1, flexShrink: 1 },
-    k === 'moire' ? txt('그래핀 이중층', { fontSize: 32, fontWeight: 'semi-bold' }) : chem(k === 'slab' ? shortName(d) : d.formula, 38, 'semi-bold'),
-    d.spacegroup && d.spacegroup !== '-' ? sgVR(d.spacegroup, 26) : null,
-    txt(k === 'bulk' ? F.sub : k === 'moire' ? '' : F.sub.split(' · ').slice(1).join(' · '), { fontSize: 20, color: T3, flexShrink: 0, marginBottom: 5, wordBreak: 'keep-all' }));
-  const tools = row({ gap: 6 });
-  const tg = (label, Icon, key, dis) => tools.add(btn(label, () => { if (key === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(key); }, { on: S[key], size: 'sm', disabled: dis }));
-  if (k !== 'moire') {
-    tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
-    if (hasPoly(d)) tg('다면체', null, 'poly');
-    if (hasSymmetry(d)) { tg('회전축', Axis3d, 'axes'); tg('거울면', FlipHorizontal2, 'mirrors'); }
-    if (hasPlanes(d)) tg('면', Layers, 'plane');
-    if (hasXRD(d)) tg('XRD', ChartColumn, 'xrd');
-  }
-  tools.add(iconBtnTer(S.spin ? Pause : Play, () => toggle('spin')));
-  P.add(row({ justifyContent: 'space-between', alignItems: 'center', gap: 16 }, title, tools));
-  if (k === 'moire') {
-    tw.val = txt('', { fontSize: 40, fontWeight: 'semi-bold', width: 150 });
-    tw.slider = new H.Slider({ min: 0, max: 30, step: 0.1, value: S.twist, size: 'lg', flexGrow: 1, onValueChange: v => setTwist(+v) });
-    tw.period = txt('', { fontSize: 20, color: T2, width: 230 });
-    P.add(row({ gap: 20 }, tw.val, tw.slider, tw.period));
-    P.add(row({ gap: 8 }, ...[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => btn(t, () => setTwist(v), { size: 'sm', on: Math.abs(S.twist - v) < .01 })),
-      txt('오른쪽 스틱 좌우로도 돌릴 수 있습니다', { fontSize: 16, color: T3, marginLeft: 12 })));
-    updateTwist(); return;
-  }
-  // 2줄: 핵심 수치 (왼쪽) | Miller 면·XRD (오른쪽)
-  const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 5);
-  // 같은 값이 반복되면 줄인다 (입방정 a = b = c, 직각)
+  // 1) 이름 줄: 화학식 · 공간군 · 이름 | 자동 회전
+  const name = k === 'bulk' ? F.sub : k === 'moire' ? '' : F.sub.split(' · ').slice(1).join(' · ');
+  P.add(row({ justifyContent: 'space-between', alignItems: 'center', gap: 16 },
+    row({ gap: 16, alignItems: 'flex-end', flexShrink: 1 },
+      k === 'moire' ? txt('그래핀 이중층', { fontSize: 34, fontWeight: 'semi-bold' }) : chem(k === 'slab' ? shortName(d) : d.formula, 42, 'semi-bold'),
+      d.spacegroup && d.spacegroup !== '-' ? sgVR(d.spacegroup, 28) : null,
+      name ? txt(name, { fontSize: 21, color: T3, marginBottom: 6, wordBreak: 'keep-all', flexShrink: 1 }) : null),
+    btn(S.spin ? '회전 멈춤' : '자동 회전', () => toggle('spin'), { Icon: S.spin ? Pause : Play, on: false, size: 'lg' })));
+  if (k === 'moire') return renderMoire(P);
+  // 2) 보기 버튼: 같은 크기, 아이콘 + 이름. 켜진 것만 흰색
+  const tools = row({ gap: 8 });
+  const tg = (label, Icon, key, dis) => tools.add(btn(label, () => { if (key === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(key); },
+    { Icon, on: !!S[key], size: 'lg', disabled: dis, grow: true }));
+  tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
+  if (hasPoly(d)) tg('다면체', Hexagon, 'poly');
+  if (hasSymmetry(d)) { tg('회전축', Axis3d, 'axes'); tg('거울면', FlipHorizontal2, 'mirrors'); }
+  if (hasPlanes(d)) tg('면', Layers, 'plane');
+  if (hasXRD(d)) tg('XRD', ChartColumn, 'xrd');
+  P.add(tools);
+  // 3) 핵심 수치: 작은 이름 위, 큰 값 아래 (계측기 판처럼). 입방정은 a 하나, 직각이면 "90°"
+  const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 4).map(r => [...r]);
   for (const r of keyRows) { const v = r[1].replace(/ Å$/, '').split(', ');
-    if (r[0] === 'a, b, c' && v.every(x => x === v[0])) r[1] = `a = ${v[0]} Å`;
-    if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '모두 90°'; }
-  const facts1 = col({ gap: 8, width: 330, flexShrink: 0 });
-  for (const [a, b] of keyRows) facts1.add(row({ gap: 12, alignItems: 'flex-start' }, txt(a, { width: 96, flexShrink: 0, fontSize: 19, color: T3 }), txt(b, { flexShrink: 1, fontSize: 19 })));
+    if (r[0] === 'a, b, c' && v.every(x => x === v[0])) { r[0] = 'a'; r[1] = `${v[0]} Å`; }
+    if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°'; }
+  const stats = row({ gap: 0, backgroundColor: S2, borderRadius: 16, paddingY: 12 });
+  keyRows.forEach(([a, b], n) => stats.add(col({ gap: 2, flexGrow: 1, flexBasis: 0, paddingX: 20, ...(n ? { borderLeftWidth: 1, borderColor: 'rgba(255,255,255,0.1)' } : {}) },
+    txt(a, { fontSize: 16, color: T3 }), txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 }))));
+  P.add(stats);
   const warn = F.notes.find(n => /모델|짧은/.test(n));
-  if (warn) facts1.add(txt('※ ' + warn, { fontSize: 17, color: '#ffd98a', marginTop: 4 }));
-  const right = col({ gap: 8, flexGrow: 1 });
+  if (warn) P.add(txt('※ ' + warn, { fontSize: 17, color: '#ffd98a' }));
+  // 4) Miller 면·XRD: 켰을 때만. 왼쪽 = 지수 고르기와 계산값, 오른쪽 = XRD (피크 누르면 그 면)
   if (hasPlanes(d) && (S.plane || (hasXRD(d) && S.xrd))) {
     const pv = planeView(d), I = pv.info;
-    const stepper = row({ gap: 2, backgroundColor: S2, borderRadius: 12, paddingX: 6, paddingY: 2 }, txt('(', { fontSize: 24, color: T3, fontFamily: 'stix' }),
-      ...[0, 1, 2].map(j => col({ gap: 0, alignItems: 'center' },
-        iconBtnSm(ChevronUp, () => { const h = [...S.hkl]; h[j] = Math.min(6, h[j] + 1); setPlane(h); }),
-        txt(S.hkl[j] < 0 ? '-' + -S.hkl[j] : String(S.hkl[j]), { fontSize: 24, fontFamily: 'stix' }),
-        iconBtnSm(ChevronDown, () => { const h = [...S.hkl]; h[j] = Math.max(-6, h[j] - 1); setPlane(h); }))),
-      txt(')', { fontSize: 24, color: T3, fontFamily: 'stix' }));
-    right.add(row({ gap: 18 }, stepper, col({ gap: 2, flexShrink: 1 },
-      txt(I ? `d = ${I.d.toFixed(4)} Å   2θ = ${I.tth ? I.tth.toFixed(2) + '°' : '—'}` : pv.line, { fontSize: 21 }),
-      txt(I ? (I.extinct ? '소멸 (|F| ≈ 0)' : `|F| = ${I.F.toFixed(1)} · 회절 허용`) : '', { fontSize: 19, color: I?.extinct ? '#ff8ab4' : '#7fe0a8' }))));
-    if (hasXRD(d) && S.xrd) right.add(xrdChart(d, I));
+    const step = j => col({ gap: 4, alignItems: 'center' },
+      stepBtn(ChevronUp, () => { const h = [...S.hkl]; h[j] = Math.min(6, h[j] + 1); setPlane(h); }),
+      txt(S.hkl[j] < 0 ? '-' + -S.hkl[j] : String(S.hkl[j]), { fontSize: 34, fontFamily: 'stix', lineHeight: 1.1 }),
+      stepBtn(ChevronDown, () => { const h = [...S.hkl]; h[j] = Math.max(-6, h[j] - 1); setPlane(h); }));
+    const paren = c => txt(c, { fontSize: 34, color: T3, fontFamily: 'stix', lineHeight: 1.1 });
+    const left = col({ gap: 14, width: 290, flexShrink: 0, backgroundColor: S2, borderRadius: 16, padding: 16, alignItems: 'center' },
+      txt('Miller 면', { fontSize: 16, color: T3, alignSelf: 'flex-start' }),
+      row({ gap: 6 }, paren('('), step(0), step(1), step(2), paren(')')));
+    if (I) left.add(col({ gap: 4, alignSelf: 'stretch' },
+      kv('d', `${I.d.toFixed(4)} Å`), kv('2θ', I.tth ? `${I.tth.toFixed(2)}°` : '—'),
+      txt(I.extinct ? '소멸 (|F| ≈ 0)' : `회절 허용 · |F| = ${I.F.toFixed(1)}`, { fontSize: 18, color: I.extinct ? '#ff8ab4' : '#7fe0a8', marginTop: 4 })));
+    else left.add(txt(pv.line, { fontSize: 18, color: T2 }));
+    const body = row({ gap: 16, alignItems: 'stretch' }, left);
+    if (hasXRD(d) && S.xrd) body.add(xrdChart(d, I));
+    P.add(body);
   }
-  P.add(row({ gap: 28, alignItems: 'flex-start' }, facts1, right));
 }
-const iconBtnTer = (Icon, onClick) => { const b = new H.Button({ variant: 'tertiary', size: 'sm', icon: true, onClick }); b.add(new Icon({ width: 18, height: 18 })); return b; };
-const iconBtnSm = (Icon, onClick) => { const b = new UI.Container({ width: 44, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', hover: { backgroundColor: 'rgba(255,255,255,0.12)' }, onClick, cursor: 'pointer' }); b.add(new Icon({ width: 20, height: 20, color: T2 })); return b; };
+// 기호 이름: 라틴 글자는 STIX 이탤릭, 그리스 글자(θ)는 STIX 글자판에 없어 Pretendard
+const kv = (a, b) => row({ justifyContent: 'space-between' }, txt(a, { fontSize: 19, color: T3, ...(/^[A-Za-z]+$/.test(a) ? { fontFamily: 'stixi' } : {}) }), txt(b, { fontSize: 21, fontWeight: 'semi-bold' }));
+const stepBtn = (Icon, onClick) => { const b = new UI.Container({ width: 56, height: 40, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center',
+  hover: { backgroundColor: 'rgba(255,255,255,0.2)' }, active: { backgroundColor: 'rgba(255,255,255,0.3)' }, onClick, cursor: 'pointer' }); b.add(new Icon({ width: 24, height: 24, color: 'rgba(255,255,255,0.9)' })); return b; };
+function renderMoire(P) {
+  tw.val = txt('', { fontSize: 44, fontWeight: 'semi-bold', width: 160 });
+  tw.slider = new H.Slider({ min: 0, max: 30, step: 0.1, value: S.twist, size: 'lg', flexGrow: 1, valueFormat: v => `${(+v).toFixed(1)}°`, onValueChange: v => setTwist(+v) });
+  tw.period = txt('', { fontSize: 21, color: T2, width: 230 });
+  P.add(col({ gap: 14, backgroundColor: S2, borderRadius: 16, padding: 20 },
+    txt('꼬임각', { fontSize: 16, color: T3 }),
+    row({ gap: 20 }, tw.val, tw.slider, tw.period),
+    row({ gap: 8 }, ...[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => btn(t, () => setTwist(v), { size: 'lg', on: Math.abs(S.twist - v) < .01 })),
+      txt('오른쪽 스틱 좌우로도 돌릴 수 있습니다', { fontSize: 17, color: T3, marginLeft: 12 }))));
+  updateTwist();
+}
 
 function xrdChart(d, I) {
-  const W = 520, H = 200, base = 28, X = t => (t - 10) / 80 * (W - 40) + 20;
-  const chart = new UI.Container({ width: W, height: H, positionType: 'relative', backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 14 });
+  const W = 562, H = 290, base = 30, X = t => (t - 10) / 80 * (W - 40) + 20;
+  const chart = new UI.Container({ width: W, height: H, positionType: 'relative', backgroundColor: S2, borderRadius: 16 });
+  chart.add(new UI.Text({ text: 'XRD · Cu Kα', fontSize: 16, color: T3, positionType: 'absolute', positionLeft: 16, positionTop: 12 }));
+  chart.add(new UI.Text({ text: '2θ (°)', fontSize: 15, color: T3, positionType: 'absolute', positionRight: 14, positionTop: 12 }));
   for (let t = 10; t <= 90; t += 20) chart.add(new UI.Text({ text: `${t}`, fontSize: 17, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
   chart.add(new UI.Container({ positionType: 'absolute', positionLeft: 20, positionBottom: base, width: W - 40, height: 2, backgroundColor: 'rgba(255,255,255,0.25)' }));
   const top = [...d.extra.xrd.peaks].sort((a, b) => b.intensity - a.intensity).slice(0, 5).map(p => p.two_theta);
   for (const p of d.extra.xrd.peaks) {
-    const on = S.plane && I && Math.abs(p.d - I.d) < 2e-3, h = Math.max(6, p.intensity / 100 * (H - base - 46));
-    const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 13, positionBottom: base, width: 26, height: H - base - 6,
+    const on = S.plane && I && Math.abs(p.d - I.d) < 2e-3, h = Math.max(6, p.intensity / 100 * (H - base - 74));
+    const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 17, positionBottom: base, width: 34, height: H - base - 6,
       flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
       onClick: () => setPlane(p.hkl), cursor: 'pointer' });
     if (top.includes(p.two_theta) || on) hit.add(new UI.Text({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 19, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
@@ -262,7 +277,7 @@ function xrdChart(d, I) {
     chart.add(hit);
   }
   if (S.plane && I?.extinct && I.tth) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(I.tth) - 1, positionBottom: base, width: 3, height: H - base - 10, backgroundColor: 'rgba(229,36,109,0.6)' }));
-  return col({ gap: 4 }, chart, txt('피크를 누르면 그 면이 결정에 표시됩니다', { fontSize: 17, color: T3 }));
+  return chart;
 }
 function updateTwist() {
   if (!tw.val) return;

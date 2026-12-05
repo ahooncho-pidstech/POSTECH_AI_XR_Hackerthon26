@@ -49,6 +49,7 @@ const FONT_SIZE = 36, TEX = [4096, 1536], PADDING = 8;   // 여백이 좁으면 
     try {
       require('child_process').execFileSync('python3', ['-c', 'import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],lossless=True,method=6)', pngPath, pngPath.replace(/png$/, 'webp')]);
       fs.unlinkSync(pngPath); info.pages = [`${name}.webp`];
+      require('child_process').execFileSync('python3', [path.join(__dirname, 'clean_atlas.py'), pngPath.replace(/png$/, 'webp')]);
     } catch { console.log('Pillow 없음: PNG 그대로 사용'); }
     delete info.info.charset;
     fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(info));
