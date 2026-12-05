@@ -60,7 +60,7 @@ ops:
 요청 `{base, sel (아래 고르기 형식), frac?, count?, mode?, seed?}` → `{total, matched, count, sites: [idx, ...], by_el, by_wyckoff}`. 3D 화면에서 편집 전 선택 원자를 미리 강조할 때 쓴다.
 
 ### `POST /api/configs` — 대칭으로 다른 치환/공공 배치 (AI 없이, JSON)
-요청 `{base, sel (아래 고르기 형식), op: "sub"|"vac", to?, n (1–4), rank (MLIP 순위, 배치 20개 이하), temp_k (기본 300)}` → `{total, distinct, ops, op, to, n, configs: [{sites, count, distances, wyckoffs, e_meV_atom?, e_meV_cell?, boltzmann?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub"|"vac", sel: {idx: sites}, to?}`.
+요청 `{base, sel (아래 고르기 형식), op: "sub"|"vac", to?, n (1–4), rank (MLIP 순위, 배치 20개 이하), temp_k (기본 300)}` → `{total, distinct, ops, op, to, n, configs: [{sites, count, distances, wyckoffs, e_meV_atom?, e_meV_cell?, boltzmann?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub"|"vac", sel: {idx: sites}, to?}`. 화면(계산 탭)은 `sel`을 늘 `{idx}`로 보낸다: payload `sites[].idx`를 초격자 번호로 펼친 값 (pymatgen 초격자는 원래 원자 i를 `i*m … i*m+m-1`에 둔다, m = 배수³). `tests/xr/calc_check.js`가 서버가 고른 원자의 원소로 이 규칙을 확인한다.
 
 ### 편집 op (v2, `/api/edit`)
 `supercell` (`scale` 또는 정수 3×3 `matrix`, 맨 앞만), `sub`/`vac`/`move`(`by` Å) — `site` 하나 또는 `sel` 규칙 (+ `frac`|`count`, `mode`: `spread`|`random`, `seed`), `strain` (`e: [ea, eb, ec]`, ±30%), `insert` (`el`, `frac`). 고르기 `sel`: `{idx}`, `{el}`, `{orbit: i}`, `{wyckoff: "8a" | ["8a","16d"]}`, `{sphere: {at: i|frac, r}}`, `{slab: {axis, from, to}}`, `{plane: {hkl, k, tol}}`, `{cn: {el?, lt|le|eq|ge|gt}}`, `{all|any: [...]}`, `{not: ...}`.
@@ -142,7 +142,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `bonds` | `{"Si-Si": 2.54}` | 원소쌍별 결합 차단 거리(Å) |
 | `colors`, `radii` | | VESTA 색, 화면용 반지름 |
 | `axes`, `rotoinv`, `mirrors`, `inversion`, `pointgroup` | | 점군 대칭요소. `as_is` 구조는 빈 값 |
-| `sites` | | 와이코프 자리 `[{el, w: "8a", n, i}]` (`i` = 대표 원자 번호). 표준화 셀이나 `symmetry=True`일 때만. 속성 탭 '원자 자리' |
+| `sites` | | 와이코프 자리 `[{el, w: "8a", n, i, idx}]` (`i` = 대표 원자 번호, `idx` = 그 자리의 원자 번호 전부). 표준화 셀이나 `symmetry=True`일 때만. 속성 탭 '원자 자리', 계산 탭 배치 나열의 자리 선택지 |
 | `spacegroup`, `sg_number`, `system` | | 공간군·결정계 |
 | `props` | `{"band_gap": 0.6, ...}` | MP 물성 (MP 구조만) |
 | **`highlight`** | `[22]` | 강조할 원자 인덱스 (`species`/`frac` 기준): 치환 도펀트, 흡착 분자 |

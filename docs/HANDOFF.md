@@ -44,6 +44,7 @@
 - 속성 탭: 원자 자리(와이코프, 전기음성도 순), 계산값 묶음.
 - 원자 직접 편집(치환, 공공, 초격자, 되돌리기) → **바뀐 점**(n형/p형, 내놓는 전자, 운반자 농도, 밀도 전후) → **원자 위치 풀기**(CHGNet, 파란 이동 화살표 ×6).
 - 측정(XRD, SAED, EELS, SEM/Wulff), 역격자, 비교, 오비탈/MO, 공정 애니메이션, AI 없는 물질 검색.
+- **계산 탭** (웹 오른쪽 AI | 속성 | 계산, 좁은 화면은 시트 탭, VR은 더 보기 → 계산): 셀 분석, 배치 나열, 원자 위치 풀기, 포논 카드 넷 중 하나만 펼친다. 속성 탭은 숫자만 보여 주고 버튼을 두지 않는다. 배치 나열은 `[자리] 중 [n]개를 [원소|빈자리]로` 한 줄, 초격자 배수는 자동. 규칙은 모두 `xr/web/js/calc.js` (웹과 VR 공통): 어떤 입력이 와도 `batch()`가 유효한 값으로 맞추고, 3D 강조와 색칠은 펼친 카드에서만 정해진다 (카드를 닫으면 지움). 못 쓰는 카드는 이유와 함께 잠긴다.
 
 ### 서버 엔진 및 웹/폰/VR UI 연결 (AI 키 없이 돌아감)
 | 파일 | 하는 일 | 엔드포인트 |
@@ -71,7 +72,8 @@
 - Python 3.11 `.venv`. 기본 `requirements-front.txt` + 선택 `requirements-relax.txt` (`ase`, `orb-models`, `phonopy`, CPU판 `torch` 약 200 MB).
 - `xr/server.py`는 `MP_API_KEY`가 없어도 경고만 띄우고 정상 시작되며, 분석/선택/편집/배치비교/완화/포논 API가 키 없이 모두 동작함.
 - **MP id 형식 변경**: 정규식은 전부 `mp-[0-9a-z]+`.
-- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v20`.
+- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v21`.
+- 계산 탭 검사: `cd tests/xr && node calc_check.js http://localhost:8000` (구조 전부 × 입력 약 6만 8천 가지 규칙 검사, 카드 넷 × 화면 폭 셋에서 넘침과 값 확인, 서버 배치 나열로 초격자 번호 규칙 확인, 서버 꺼짐 흉내). 화면을 바꾸면 이것과 `quest3.js`를 같이 돌린다.
 - 서버 실행: `.venv/bin/python xr/server.py` → http://localhost:8000
 - Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000`
 - 빠른 엔진 점검 (키 불필요, 서버 없이):

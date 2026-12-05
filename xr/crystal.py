@@ -105,7 +105,7 @@ def symmetry_elements(conv):
 
 
 def wyckoff_sites(cell):
-    """대칭으로 같은 자리끼리 묶은 목록 (속성 탭 '원자 자리'): [{el, w: '8a', n: 8, i: 대표 원자 번호}].
+    """대칭으로 같은 자리끼리 묶은 목록 (속성 탭 '원자 자리', 계산 탭 배치 나열): [{el, w: '8a', n: 8, i: 대표 원자 번호, idx: 이 자리의 원자 번호 전부}].
     대표는 분수좌표 합이 가장 작은 원자 (0, 0, 0 쪽)."""
     ds = SpacegroupAnalyzer(cell, symprec=SYMPREC).get_symmetry_dataset()
     groups = {}
@@ -116,7 +116,7 @@ def wyckoff_sites(cell):
     out = []
     for g in groups.values():
         i = min(g, key=lambda j: (round(float(f[j].sum()), 4), tuple(np.round(f[j], 4))))
-        out.append(dict(el=cell[i].specie.symbol, w=f"{len(g)}{ds.wyckoffs[i]}", n=len(g), i=int(i)))
+        out.append(dict(el=cell[i].specie.symbol, w=f"{len(g)}{ds.wyckoffs[i]}", n=len(g), i=int(i), idx=[int(j) for j in g]))
     return sorted(out, key=lambda x: (Element(x["el"]).X, x["el"], x["w"]))  # 화학식 순서 (양이온 먼저)
 
 

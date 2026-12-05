@@ -18,7 +18,9 @@ export const S = {
   plane: false, hkl: [1, 1, 1], twist: 5, xrd: true,
   // 팀 기능 이식: 오비탈(off|hybrid|pi|mo)·MO 번호(0부터), 역격자, 비교 상대 id, 측정 탭(xrd|saed|eels|sem)·정대축·고른 항목, 공정 애니메이션
   orb: 'off', mo: 0, recip: false, cmp: null, mtab: 'xrd', zone: null, msel: null, hlEl: null, proc: null,
-  // 연구 고도화: 원자 색칠(el|wyckoff|cn|baur|ox), 다중 선택/미리보기 인덱스, 포논 모드 애니메이션
+  // 계산 탭 (calc.js): 펼친 카드(null|anal|cfg|relax|phonon), 배치 입력 {site, n, to}, 미리 보는 배치 번호, 분석 표에서 고른 자리 번호, 셀까지 풀기
+  calc: null, calcForm: {}, cfgPrev: -1, analRow: -1, relaxCell: false,
+  // 계산 탭이 3D에 그리는 것: 원자 색칠(el|wyckoff|cn|baur|ox), 강조할 원자 번호(calc.js가 정함), 포논 모드 애니메이션
   colorBy: 'el', selSites: [], phMode: -1, phAmp: 0.32, phPlay: true,
 };
 // 측정 결과(서버 /api/measure) 캐시: key `${mp}|${kind}|${zone}` → 결과 | 'loading' | {error}
@@ -76,7 +78,7 @@ export function select(i, { quiet = false } = {}) {
     if (!Array.isArray(d.lattice) || k === 'moire') S.recip = false;
     if (!/^mp-[0-9a-z]+$/.test(d.mp || '') && S.mtab !== 'xrd') S.mtab = 'xrd';
     S.msel = null; S.hlEl = null; S.zone = S.mtab === 'saed' ? [0, 0, 1] : null; S.proc = null;
-    S.colorBy = 'el'; S.selSites = []; S.phMode = -1;
+    S.colorBy = 'el'; S.selSites = []; S.phMode = -1; S.cfgPrev = -1; S.analRow = -1;
     if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
   }
   if (S.cmp === d.mp) S.cmp = null;

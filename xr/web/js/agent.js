@@ -203,10 +203,10 @@ export async function selectAtoms(d, sel, opts = {}) {
   }
 }
 // ---------- 대칭 배치 나열 + MLIP 에너지 순위 (/api/configs, AI 없이) ----------
-export async function enumerateConfigs(d, { sel, op = 'sub', to = '', n = 2, rank = false, scale = 1, temp_k = 300 } = {}) {
+export async function enumerateConfigs(d, { sel, op = 'sub', to = '', n = 2, rank = false, scale = 1, temp_k = 300, key = '' } = {}) {
   if (!editable(d)) return null;
   const prev = CFGS[d.mp];
-  CFGS[d.mp] = { ...(prev && !prev.error ? prev : {}), loading: true, ranking: !!rank, error: '' };
+  CFGS[d.mp] = { ...(prev && !prev.error && prev.key === key ? prev : {}), key, loading: true, ranking: !!rank, error: '' };
   emit('cfg');
   try {
     let target = d, workBase = baseOf(d);
@@ -218,9 +218,9 @@ export async function enumerateConfigs(d, { sel, op = 'sub', to = '', n = 2, ran
     }
     const r = await api('/api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ base: workBase, sel, op, to, n, rank, temp_k }) });
-    CFGS[d.mp] = { ...r, sel, scale, workBase, rootMp: d.mp, loading: false, ranking: false };
+    CFGS[d.mp] = { ...r, key, sel, op, to, n, scale, workBase, rootMp: d.mp, loading: false, ranking: false };
   } catch (e) {
-    CFGS[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message, loading: false };
+    CFGS[d.mp] = { key, error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message, loading: false };
   }
   emit('cfg'); return CFGS[d.mp];
 }
