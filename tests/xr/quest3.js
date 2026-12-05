@@ -36,7 +36,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.addInitScript(IWER + `;
     window.__dev = new IWER.XRDevice(IWER.metaQuest3);
     window.__dev.installRuntime({ forceInstall: true });`);
-  await page.goto(URL); await sleep(2500);
+  // 옛 VR/AR 화면을 시험한다 (AR 버튼은 평소엔 Quest 앱 /quest/ 로 간다: quest_iwsdk.js)
+  const u = new globalThis.URL(URL); u.searchParams.set('oldxr', '1');
+  await page.goto(u.href); await sleep(2500);
 
   // Quest 3는 AR(패스스루)이 기본 버튼, VR 버튼은 AR이 안 되는 기기에서만 보인다
   const btn = await page.evaluate(() => !document.querySelector('#bar').disabled ? '#bar' : '#bvr');

@@ -16,6 +16,15 @@
 - **AI 키 없이도 근본적인 계산이 되어야 합니다.** AI(Claude)는 같은 엔진을 부르는 손잡이일 뿐이고, 분석·편집·완화·배치 나열은 모두 키 없이 돌아갑니다.
 - "모양만 바뀌고 얻을 수 있는 것이 없는" 기능은 싫어합니다. 편집하면 숫자로 된 결과(도핑 종류, 운반자 농도, 완화 뒤 거리, 에너지)가 나와야 합니다.
 
+### Quest 앱은 Meta Immersive Web SDK로 옮겼습니다 (2026-12-05)
+
+- 사용자 판단: 기존 VR 화면은 어둡고 쓸 수 없음, AR이 훨씬 좋음, Meta 디자인 가이드와 Meta 부품을 써야 함.
+- 그래서 Quest는 `xr/quest/` (IWSDK, 패스스루 AR) 앱을 씁니다. 주소 `/quest/`. 웹과 휴대폰은 그대로 `/`.
+- 패널은 Horizon 부품만(Panel, Button, Toggle, Divider). 시안: `docs/mockups/quest_iwsdk_*.png`. Meta 규칙 요약: `docs/research/meta_quest_guidelines.md`.
+- APK는 Meta가 지금 안내하는 Bubblewrap(몰입형 PWA)으로 `xr/apk/build_apk.sh`. 옛 `ovr-platform-util create-pwa` 방식은 지웠습니다.
+- 아직 Quest 앱에 없는 것: 측정 판(XRD, SAED), 계산 탭, 원자 편집, 원자 고르기, 검색칸. 웹 `/`의 옛 VR 패널(`ui-vr.js`)에는 남아 있습니다.
+- 실제 기기와 실제 AI 키로는 아직 시험 못 함(클라우드에 키 없음). 에뮬레이터 시험: `tests/xr/quest_iwsdk.js`.
+
 ## 2. 사용자와 일하는 방식 (계속 유효)
 
 - 사용자에게는 **쉬운 한국어**로 짧게 답합니다.
@@ -74,7 +83,7 @@
 - 완화 속도: GPU(A100)에서 64–71원자 1–2초 (첫 호출은 모델 불러오기로 약 12초). CPU에서는 MF-ompa·ORB가 수십 초~100초, 같은 기기에서 headless Chrome 테스트를 같이 돌리면 더 느려짐.
 - `xr/server.py`는 `MP_API_KEY`가 없어도 경고만 띄우고 정상 시작되며, 분석/선택/편집/배치비교/완화/포논 API가 키 없이 모두 동작함.
 - **MP id 형식 변경**: MP가 새 형식 id(`mp-aaaaaaft` = mp-149)를 내기 시작. 정규식은 전부 `mp-[0-9a-z]+`로 바꿈 (`measure.py`, `server.py`, `agent.js`, `library.js`, `state.js`, `ui-vr.js`, `ui-web.js`). 새 코드도 이 형식을 따를 것.
-- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v23`.
+- 셸 캐시 버전: `xr/web/sw.js` `crystal-xr-v24`.
 - 계산 탭 검사: `cd tests/xr && node calc_check.js http://localhost:8000` (구조 전부 × 입력 약 6만 8천 가지 규칙 검사, 카드 넷 × 화면 폭 셋에서 넘침과 값 확인, 서버 배치 나열로 초격자 번호 규칙 확인, 서버 꺼짐 흉내). 화면을 바꾸면 이것과 `quest3.js`를 같이 돌린다.
 - 서버 실행 (Mac): `.venv/bin/python xr/server.py` → http://localhost:8000
 - Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000` → 마지막 결과 **13/13 통과**. 편집 검사는 서버가 켜져 있어야 함.

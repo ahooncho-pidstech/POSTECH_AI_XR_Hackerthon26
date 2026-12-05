@@ -828,6 +828,7 @@ function onClick(e) {
     }
     case 'reset-chat': agent.resetChat(); break;
     case 'vr': scene3d.toggleXR('immersive-vr'); break;
-    case 'ar': scene3d.toggleXR('immersive-ar'); break;
+    // Quest의 AR은 Meta IWSDK로 만든 Quest 앱(/quest/)에서. 옛 AR 화면은 주소에 ?oldxr=1 (시험용)
+    case 'ar': if (new URLSearchParams(location.search).has('oldxr')) scene3d.toggleXR('immersive-ar'); else location.href = 'quest/' + location.search; break;
   }
 }
