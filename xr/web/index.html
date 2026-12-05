@@ -2,494 +2,65 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crystal XR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crystal XR — AI와 함께 원자 구조를 손으로</title>
+<meta name="description" content="물질 이름을 말하면 AI 조교가 설명하고, 결정구조가 Meta Quest와 휴대폰에 3D로 뜹니다. POSTECH 수업과 연구실을 위한 WebXR 앱.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<meta name="theme-color" content="#070f26">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Red+Hat+Display:wght@700&display=swap" rel="stylesheet">
-<style>
-/* 참고용 crystal-xr 디자인 유지: oxford blue 바탕, 흰 패널, magenta 강조 */
-:root{color-scheme:dark;--bg:#070f26;--card:rgba(11,31,75,.92);--ink:#eef2ff;--mute:#9fb0d9;--acc:#e0115f;--line:rgba(255,255,255,.14)}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
-#stage{position:fixed;inset:0}
-aside{position:fixed;top:16px;bottom:16px;width:340px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 20px;backdrop-filter:blur(6px)}
-#ui{left:16px}
-#agent{right:16px;width:380px;display:flex;flex-direction:column;gap:8px}
-h1{font:700 26px/1.1 "Red Hat Display","Noto Sans KR",sans-serif;margin:0 0 2px}
-h2{font:700 20px/1.2 "Red Hat Display","Noto Sans KR",sans-serif;margin:0}
-.sub{color:var(--mute);font-size:13px;margin:0 0 12px}
-.sec{margin:14px 0 6px;font-weight:700;font-size:13px;color:var(--mute)}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-button{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 8px;cursor:pointer}
-button.on{background:#fff;color:#0b1f4b;border-color:#fff;font-weight:700}
-button.ai{border-color:#ff5c93}
-button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button[disabled]{opacity:.45;cursor:default}
-.hkl{font:700 20px "Red Hat Display",sans-serif;min-width:92px;text-align:center}
-.info{background:rgba(0,0,0,.22);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px}
-.info b{color:#fff}.res{color:#ff5c93;font-weight:700}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
-.kv span:nth-child(odd){color:var(--mute)}
-ul{margin:6px 0 0;padding-left:18px}
-#xr{display:flex;gap:6px;margin-top:6px}
-#xr button{flex:1;min-height:44px;font-weight:700;background:var(--acc);border-color:var(--acc)}
-.hint{font-size:12px;color:var(--mute);margin-top:8px}
-#status{font-size:13px;color:var(--mute);min-height:20px}
-#status.err{color:#ff5c93}
-#heard{font-size:13px;color:var(--mute)}
-#answer{background:rgba(0,0,0,.22);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-wrap;flex:1;overflow:auto;min-height:80px}
-#fups{display:flex;flex-direction:column;gap:6px}
-#fups button{text-align:left;min-height:40px}
-#ask{display:flex;gap:6px}
-#ask input{flex:1;font:inherit;font-size:14px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px}
-#mic{min-width:84px;font-weight:700}
-#mic.rec{background:var(--acc);border-color:var(--acc)}
-@media(max-width:800px){
-  #ui{top:auto;left:8px;right:8px;width:auto;height:42vh;bottom:8px}
-  #agent{top:8px;left:8px;right:8px;width:auto;bottom:auto;max-height:44vh}
-}
-</style>
+<meta name="theme-color" content="#0b0c0f">
+<link rel="stylesheet" href="app.css">
+<link rel="preload" href="presets.json" as="fetch" crossorigin>
 </head>
-<body>
-<div id="stage"></div>
-<aside id="ui">
-  <h1>Crystal XR</h1>
-  <p class="sub">소재구조론(AMSE208) 결정구조를 손에 들고 돌려보기 · 데이터: Materials Project</p>
-  <div id="xr"><button id="bvr" disabled>VR 시작</button><button id="bar" disabled>AR(패스스루)</button></div>
-  <div id="panel"></div>
-  <p class="hint">PC: 드래그 회전 · 휠 확대. Quest: 그립(중지)으로 결정 잡기, 트리거로 패널 클릭, 오른쪽 스틱 좌우 회전·상하 확대, <b>A/X 버튼을 누른 채 말하기</b>.</p>
-</aside>
-<aside id="agent">
-  <div class="row" style="justify-content:space-between"><h2>AI 조교</h2>
-    <div class="row"><button id="tts">읽어주기</button><button id="reset" title="대화 새로 시작">새 대화</button></div></div>
-  <div id="status"></div>
-  <div id="heard"></div>
-  <div id="answer"></div>
-  <div id="fups"></div>
-  <form id="ask"><input id="q" placeholder="예: 루타일 알려줘 / 거울면 보여줘" autocomplete="off"><button id="send">보내기</button><button type="button" id="mic">말하기</button></form>
-</aside>
+<body data-sheet="ai">
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.8 27.4 9.4v13.2L16 29.2 4.6 22.6V9.4z" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" stroke-linejoin="round"/><path d="M16 16 27.4 9.4M16 16v13.2M16 16 4.6 9.4" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/><circle cx="16" cy="16" r="3.6" fill="#e5246d"/><circle cx="16" cy="2.8" r="2.2" fill="#fff"/><circle cx="4.6" cy="22.6" r="2.2" fill="#fff"/><circle cx="27.4" cy="22.6" r="2.2" fill="#fff"/></svg>
+      <div><b>Crystal XR</b><small id="subtitle"></small></div>
+    </div>
+    <div class="seg" id="modeSeg" role="tablist" aria-label="사용 모드"></div>
+    <div class="spacer"></div>
+    <span id="srv" class="pill" title="AI 서버 연결 상태"><span class="dot"></span><span class="txt">연결 확인 중</span></span>
+    <button id="bar" class="btn secondary" data-act="ar" disabled title="휴대폰·Quest 패스스루로 현실 위에 띄우기"><span class="ic"></span><span class="txt">AR</span></button>
+    <button id="bvr" class="btn primary" data-act="vr" disabled><span class="ic"></span><span class="txt">VR로 보기</span></button>
+  </header>
+
+  <nav id="sheetTabs" class="tabs" aria-label="패널"></nav>
+
+  <aside id="left" class="side">
+    <nav class="tabs" id="leftTabs" aria-label="왼쪽 패널"></nav>
+    <div class="scroll">
+      <section class="pg" id="pg-lib"></section>
+      <section class="pg" id="pg-info" hidden></section>
+      <section class="pg" id="pg-xrd" hidden></section>
+    </div>
+  </aside>
+
+  <main id="viewport" aria-label="3D 결정 구조">
+    <div id="stage"><div id="loading">불러오는 중…</div></div>
+    <div id="title" class="ov"></div>
+    <div id="tools" class="ov" role="toolbar" aria-label="보기 옵션"></div>
+    <div id="legend" class="ov" aria-hidden="true"></div>
+    <div id="drawer" class="ov" hidden></div>
+    <div id="toast" role="alert"></div>
+  </main>
+
+  <aside id="right" class="side" aria-label="AI 조교">
+    <div class="ai-head"></div>
+    <div class="scroll" id="aiScroll"><div id="aiBody"></div></div>
+    <div class="composer">
+      <form class="ask" id="askForm" autocomplete="off">
+        <input id="q" enterkeyhint="send" aria-label="질문 입력">
+        <span id="askTools"></span>
+        <button class="ib" id="send" type="submit" aria-label="보내기"></button>
+      </form>
+      <button class="mic" id="mic" type="button"></button>
+    </div>
+  </aside>
+</div>
+<input type="file" id="file" accept=".cif,.vasp,.xyz,.poscar,.contcar,POSCAR,CONTCAR" hidden>
+
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-{
-// ---------- config ----------
-const QS = new URLSearchParams(location.search);
-const store = { get(k){ try{return localStorage.getItem(k);}catch{return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch{} } };
-const API = QS.get('api') || store.get('cx.api') || '';            // 기본: 같은 서버
-if (QS.get('api')) store.set('cx.api', QS.get('api'));
-let TOKEN = QS.get('token') || store.get('cx.token') || '';
-if (QS.get('token')) store.set('cx.token', QS.get('token'));
-
-const DATA = await fetch('presets.json').then(r=>r.json());
-DATA.forEach(d=>d.preset=true);
-const AXC = {2:0x38d39f,3:0xffd23f,4:0xff4d6d,6:0xb388ff};
-const LAMBDA = 1.5406; // Cu Kα, Å
-const S = {i:DATA.findIndex(d=>d.key==='TiO2'), cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1, twist:5};
-if (S.i<0) S.i=0;
-const A = {sid:store.get('cx.sid'), busy:'', heard:'', err:'', rec:false, want:false, scroll:0,
-  tts: store.get('cx.tts')!=='0', followups:[],
-  answer:'물질 이름을 말하거나 입력해 보세요.\n예: "루타일 알려줘", "페로브스카이트 구조 보여줘", "이거 거울면 보여줘"'};
-
-// ---------- three setup ----------
-const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.xr.enabled = true;
-stage.appendChild(renderer.domElement);
-const scene = new THREE.Scene();
-const BG = new THREE.Color(0x070f26);
-scene.background = BG;
-const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.01, 50);
-camera.position.set(0.35, 1.5, 0.25);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.2));
-const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(1,3,2); scene.add(dl);
-const HOME = new THREE.Vector3(0, 1.35, -0.7);
-const root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // grabbed/rotated
-const model = new THREE.Group(); root.add(model);                             // Å units, scaled
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.copy(HOME); controls.enableDamping = true; controls.update();
-
-// ---------- math helpers ----------
-const M = d => d.lattice.map(r=>new THREE.Vector3(...r));
-const f2c = (L,f) => L[0].clone().multiplyScalar(f[0]).add(L[1].clone().multiplyScalar(f[1])).add(L[2].clone().multiplyScalar(f[2]));
-function recip(L){ const V=L[0].dot(L[1].clone().cross(L[2]));
-  return [L[1].clone().cross(L[2]).divideScalar(V), L[2].clone().cross(L[0]).divideScalar(V), L[0].clone().cross(L[1]).divideScalar(V)]; }
-function sfactor(d,h,k,l){ let re=0,im=0;
-  d.frac.forEach((f,j)=>{const p=2*Math.PI*(h*f[0]+k*f[1]+l*f[2]); re+=d.Z[j]*Math.cos(p); im+=d.Z[j]*Math.sin(p);});
-  return Math.hypot(re,im); }
-function axisLabel(d,dir,n){ const r=(d.rotoinv||[]).find(x=>Math.abs(Math.abs(new THREE.Vector3(...x.dir).normalize().dot(new THREE.Vector3(...dir).normalize()))-1)<1e-3);
-  if(r && (r.n>n || r.n===3)) return '-'+r.n; return String(n); }
-const isHex = d => d.system==='육방정' || (d.system==='삼방정' && Math.abs(d.angles[2]-120)<0.5);
-
-// ---------- build crystal ----------
-const disposeAll = g => { g.traverse(o=>{o.geometry?.dispose(); if(o.material){[].concat(o.material).forEach(m=>{m.map?.dispose();m.dispose();});}}); g.clear(); };
-function textSprite(t, color='#fff'){ const c=document.createElement('canvas'); c.width=128;c.height=64; const x=c.getContext('2d');
-  x.font='700 44px "Red Hat Display",sans-serif'; x.fillStyle=color; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,64,34);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); s.renderOrder=10; return s; }
-
-// ---------- 모아레 (꼬인 이중층): 원판 두 장, 위층만 돌린다 ----------
-let moireTop=null;
-function buildMoire(d){ const m=d.extra.moire, a=m.a, R=m.radius, s3=Math.sqrt(3)/2;
-  const pts={}, N=Math.ceil(R/a*1.2)+2;
-  for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++) for(const [el,f1,f2,z] of m.basis){
-    const x=(i+f1)*a+(j+f2)*a/2, y=(j+f2)*a*s3; if(x*x+y*y>R*R) continue; (pts[el]??=[]).push([x,y,z]); }
-  const geo=new THREE.IcosahedronGeometry(1,0), LAYER=[0x4fc3f7,0xffb74d], els=Object.keys(pts);
-  const sc=0.6/(2*R); model.scale.setScalar(sc); model.position.set(0,0,0);
-  for(let layer=0;layer<2;layer++){ const g=new THREE.Group(); g.position.z=(layer-0.5)*m.interlayer;
-    els.forEach((el,ei)=>{ const list=pts[el], r=Math.min(d.radii?.[el]??.6,.7)*.9, col=new THREE.Color(LAYER[layer]);
-      if(ei>0) col.offsetHSL(0,0,-.2);
-      const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.5}),list.length), mt=new THREE.Matrix4();
-      list.forEach((p,i)=>{mt.makeScale(r,r,r).setPosition(p[0],p[1],p[2]); mesh.setMatrixAt(i,mt);}); g.add(mesh); });
-    if(layer===1){ g.rotation.z=THREE.MathUtils.degToRad(S.twist); moireTop=g; }
-    model.add(g); } }
-function setTwist(t){ S.twist=Math.round(Math.max(0,Math.min(30,t))*100)/100; if(moireTop) moireTop.rotation.z=THREE.MathUtils.degToRad(S.twist); }
-const moirePeriod=(a,t)=> t>1e-3 ? a/(2*Math.sin(THREE.MathUtils.degToRad(t)/2)) : Infinity;
-
-function build(){
-  disposeAll(model); moireTop=null;
-  if(DATA[S.i].kind==='moire') return buildMoire(DATA[S.i]);
-  const d = DATA[S.i], L = M(d), n = S.sup?2:1, eps=1e-3;
-  const atoms=[]; const seen=new Set();
-  for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++) d.frac.forEach((f,j)=>{
-    for(let sx=0;sx<2;sx++)for(let sy=0;sy<2;sy++)for(let sz=0;sz<2;sz++){
-      const g=[f[0]+a+sx,f[1]+b+sy,f[2]+c+sz];
-      if(g.some(v=>v>n+eps)) continue;
-      const key=g.map(v=>v.toFixed(3)).join(',')+d.species[j]; if(seen.has(key)) continue; seen.add(key);
-      atoms.push({el:d.species[j], p:f2c(L,g), j}); }});
-  let centre = f2c(L,[n/2,n/2,n/2]);
-  let span = Math.max(...L.map(v=>v.length()))*n;
-  if(d.kind==='slab'){   // 슬랩: 진공을 빼고 원자들이 있는 범위로 크기·중심을 잡는다
-    const bb=new THREE.Box3().setFromPoints(atoms.map(a=>a.p)); centre=bb.getCenter(new THREE.Vector3());
-    span=Math.max(bb.getSize(new THREE.Vector3()).length()*0.8, 4); }
-  const sc = 0.34/span; model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
-  const sg = new THREE.SphereGeometry(1,28,18);
-  for(const el of new Set(atoms.map(a=>a.el))){
-    const list=atoms.filter(a=>a.el===el), r=d.radii?.[el] ?? .6;
-    const mesh=new THREE.InstancedMesh(sg,new THREE.MeshStandardMaterial({color:new THREE.Color(d.colors?.[el] ?? '#cccccc'),roughness:.35,metalness:.1}),list.length);
-    const m=new THREE.Matrix4(); list.forEach((a,i)=>{m.makeScale(r,r,r).setPosition(a.p); mesh.setMatrixAt(i,m);});
-    model.add(mesh);
-  }
-  // 결함·흡착 강조: highlight 원자에 노란 껍질, 공공 자리에 빈 와이어 구
-  const hl=new Set(d.highlight||[]);
-  if(hl.size){ const hg=new THREE.SphereGeometry(1,20,14), hm=new THREE.MeshBasicMaterial({color:0xffd54a,transparent:true,opacity:.35,depthWrite:false});
-    atoms.filter(a=>hl.has(a.j)).forEach(a=>{const r=(d.radii?.[a.el]??.6)*1.45; const s=new THREE.Mesh(hg,hm); s.scale.setScalar(r); s.position.copy(a.p); model.add(s);}); }
-  for(const v of d.extra?.vacancies||[]){ const r=(d.radii?.[v.element]??.6), f=v.frac;
-    const s=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),new THREE.MeshBasicMaterial({color:0xff6b6b,wireframe:true,transparent:true,opacity:.8}));
-    s.position.copy(f2c(L,f)); model.add(s); }
-  if(S.bonds){ const bl=[];
-    for(let i=0;i<atoms.length;i++)for(let j=i+1;j<atoms.length;j++){
-      const k=[atoms[i].el,atoms[j].el].sort().join('-'), cut=d.bonds[k]; if(!cut) continue;
-      if(atoms[i].p.distanceTo(atoms[j].p)<cut) bl.push([atoms[i].p,atoms[j].p]); }
-    if(bl.length){ const cg=new THREE.CylinderGeometry(.11,.11,1,10); const mesh=new THREE.InstancedMesh(cg,new THREE.MeshStandardMaterial({color:0xc9d3ee,roughness:.5}),bl.length);
-      const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
-      bl.forEach(([p,r],i)=>{const v=r.clone().sub(p); q.setFromUnitVectors(up,v.clone().normalize()); m.compose(p.clone().add(r).multiplyScalar(.5),q,new THREE.Vector3(1,v.length(),1)); mesh.setMatrixAt(i,m);});
-      model.add(mesh);} }
-  if(S.cell){ const pts=[];
-    for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++){
-      const o=[a,b,c]; const C=(x,y,z)=>f2c(L,[o[0]+x,o[1]+y,o[2]+z]);
-      [[0,0,0,1,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[1,1,0,0,1,0],[1,1,0,1,0,0],[1,1,0,1,1,1],[1,0,1,0,0,1],[1,0,1,1,1,1],[1,0,1,1,0,0],[0,1,1,1,1,1],[0,1,1,0,0,1],[0,1,1,0,1,0]]
-        .forEach(e=>pts.push(C(e[0],e[1],e[2]),C(e[3],e[4],e[5]))); }
-    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75})));
-    ['a','b','c'].forEach((t,i)=>{const s=textSprite(t,'#9fb0d9'); s.position.copy(L[i].clone().multiplyScalar(1.08)); s.scale.setScalar(span*.07); model.add(s);}); }
-  if(S.axes){ const len=span*1.55;
-    d.axes.forEach(ax=>{ const dir=new THREE.Vector3(...ax.dir).normalize(), lab=axisLabel(d,ax.dir,ax.n);
-      const g=new THREE.Group(); const col=AXC[ax.n]??0xffffff;
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(span*.006,span*.006,len,8),new THREE.MeshBasicMaterial({color:col})));
-      const seg = ax.n===2?24:ax.n; const mk=new THREE.CylinderGeometry(span*.035,span*.035,span*.012,seg);
-      [1,-1].forEach(sg=>{const t=new THREE.Mesh(mk,new THREE.MeshBasicMaterial({color:col})); if(ax.n===2) t.scale.set(1,1,.45); t.position.y=sg*len/2; g.add(t);});
-      const s=textSprite(lab,'#'+col.toString(16).padStart(6,'0')); s.position.y=len/2+span*.07; s.scale.setScalar(span*.09); g.add(s);
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); g.position.copy(centre); model.add(g); });
-    if(d.inversion){ const s=new THREE.Mesh(new THREE.SphereGeometry(span*.025,16,12),new THREE.MeshBasicMaterial({color:0xffffff})); s.position.copy(centre); model.add(s);} }
-  if(S.mirrors){ d.mirrors.forEach(nv=>{ const p=new THREE.Mesh(new THREE.PlaneGeometry(span*1.25,span*1.25),
-      new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
-    p.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...nv).normalize()); p.position.copy(centre); model.add(p); }); }
-  if(S.plane && (S.h||S.k||S.l)){ const hk=[S.h,S.k,S.l];
-    const corners=[]; for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++) corners.push([x*n,y*n,z*n]);
-    const val=f=>hk[0]*f[0]+hk[1]*f[1]+hk[2]*f[2]; const vs=corners.map(val); const lo=Math.min(...vs), hi=Math.max(...vs);
-    const edges=[]; corners.forEach((p,i)=>corners.forEach((q,j)=>{ if(j>i && [0,1,2].filter(t=>p[t]!==q[t]).length===1) edges.push([p,q]); }));
-    for(let m=Math.ceil(lo);m<=Math.floor(hi);m++){
-      const P=[]; edges.forEach(([p,q])=>{const a=val(p)-m,b=val(q)-m; if(a===0)P.push(p); if(a*b<0){const t=a/(a-b); P.push(p.map((v,i)=>v+(q[i]-v)*t));}});
-      const uniq=[]; P.forEach(p=>{if(!uniq.some(u=>u.every((v,i)=>Math.abs(v-p[i])<1e-6)))uniq.push(p);}); if(uniq.length<3) continue;
-      const C=uniq.map(f=>f2c(L,f)); const cen=C.reduce((s,v)=>s.add(v),new THREE.Vector3()).divideScalar(C.length);
-      const nrm=new THREE.Vector3().subVectors(C[1],C[0]).cross(new THREE.Vector3().subVectors(C[2],C[0])).normalize();
-      const u=new THREE.Vector3().subVectors(C[0],cen).normalize(), w=nrm.clone().cross(u);
-      C.sort((A,B)=>Math.atan2(A.clone().sub(cen).dot(w),A.clone().sub(cen).dot(u))-Math.atan2(B.clone().sub(cen).dot(w),B.clone().sub(cen).dot(u)));
-      const pos=[]; for(let i=1;i<C.length-1;i++) pos.push(...C[0].toArray(),...C[i].toArray(),...C[i+1].toArray());
-      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-      model.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xe0115f,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false})));
-      model.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(C),new THREE.LineBasicMaterial({color:0xff5c93}))); } }
-}
-
-// ---------- control panel model (HTML와 VR 패널이 같이 씀) ----------
-function info(){ const d=DATA[S.i], L=M(d), R=recip(L), {h,k,l}=S;
-  const G=R[0].clone().multiplyScalar(h).add(R[1].clone().multiplyScalar(k)).add(R[2].clone().multiplyScalar(l)).length();
-  const dsp = G? 1/G : 0, F = G? sfactor(d,h,k,l):0, Fmax=d.Z.reduce((a,b)=>a+b,0);
-  const s = LAMBDA/(2*dsp); const tth = G && s<=1 ? (2*Math.asin(s)*180/Math.PI).toFixed(2)+'°' : '관측 불가';
-  const hex = isHex(d) ? ` = (${h} ${k} ${-(h+k)} ${l})` : '';
-  return {d, dsp, F, Fmax, tth, hex, ext: G && F<1e-3*Fmax}; }
-function select(i){ S.i=i; const d=DATA[i];
-  if(d.kind==='moire'){ S.spin=false; S.twist=d.extra.moire.angle; root.rotation.set(0,0,0); return; }
-  if(isHex(d)){S.h=0;S.k=0;S.l=1;} }
-const MODEL = () => DATA[S.i].kind==='moire' ? [
-  {sec:'물질', grid:4, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,ai:!d.preset,act:()=>select(i)}))},
-  {sec:'꼬임각 θ (Quest: 오른쪽 스틱 좌우)', grid:4, items:[
-    {id:'tw-',label:'θ −0.5°',act:()=>setTwist(S.twist-.5)},{id:'tw+',label:'θ +0.5°',act:()=>setTwist(S.twist+.5)},
-    ...[0,1.1,3,5,10,21.8].map(v=>({id:'tw'+v,label:v+'°',on:Math.abs(S.twist-v)<.01,act:()=>setTwist(v)}))]},
-] : [
-  {sec:'물질', grid:4, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,ai:!d.preset,act:()=>select(i)}))},
-  {sec:'보기', grid:4, items:[['cell','단위격자'],['bonds','결합'],['sup','2×2×2'],['spin','자동회전']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
-  {sec:'대칭 요소 (점군)', grid:4, items:[['axes','회전축'],['mirrors','거울면']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
-  {sec:'Miller 면 · 구조인자', grid:7, items:[{id:'plane',label:'면 표시',on:S.plane,act:()=>S.plane=!S.plane},
-    ...['h','k','l'].flatMap(c=>[{id:c+'-',label:c+'−',act:()=>{S[c]=Math.max(-3,S[c]-1);S.plane=true;}},{id:c+'+',label:c+'+',act:()=>{S[c]=Math.min(3,S[c]+1);S.plane=true;}}])]},
-];
-const num = (v,dg=2) => (typeof v==='number' ? v.toFixed(dg) : v);
-function moireLines(d){ const m=d.extra.moire, Lm=moirePeriod(m.a,S.twist);
-  const kv=[['재료',m.name],['격자상수 a',`${m.a} Å`],['층간 거리',`${m.interlayer} Å`],['꼬임각 θ',`${S.twist.toFixed(2)}°`],
-    ['모아레 주기',isFinite(Lm)?`L = a / (2 sin(θ/2)) = ${Lm.toFixed(1)} Å`:'θ=0: 무늬 없음 (AA 적층)'],
-    ['그린 범위',`지름 ${2*m.radius} Å`]];
-  if(m.magic_angle) kv.push(['매직각',`약 ${m.magic_angle}° (L ≈ ${moirePeriod(m.a,m.magic_angle).toFixed(0)} Å)`]);
-  return { head:d.name, sub:`${m.source} · 아래층 파랑, 위층 주황`, kv, hkl:'', res: isFinite(Lm)&&Lm>2*m.radius?'주기가 그린 범위보다 커서 무늬 한 칸이 다 보이지 않습니다':'',
-    F:'', desc:'층간 구조 완화(재구성) 없이 두 층을 겹친 모델입니다.', topics:[] }; }
-function infoLines(){ if(DATA[S.i].kind==='moire') return moireLines(DATA[S.i]);
-  const I=info(), d=I.d, P=d.props||{};
-  const kv=[['공간군',`${d.spacegroup} (#${d.sg_number})`],['점군',d.pointgroup],['결정계',d.system],
-    ['격자상수',`a=${d.abc[0]} b=${d.abc[1]} c=${d.abc[2]} Å`],['각',d.angles.join('°, ')+'°'],
-    ['셀',`${d.cell_kind==='primitive'?'primitive':'conventional'} · 원자 ${d.species.length}개`]];
-  if(P.band_gap!=null) kv.push(['밴드갭',`${num(P.band_gap)} eV${P.is_metal?' (금속)':P.is_gap_direct?' (직접)':' (간접)'}`]);
-  if(P.density!=null) kv.push(['밀도',`${num(P.density)} g/cm³`]);
-  if(P.energy_above_hull!=null) kv.push(['E_hull',`${Math.round(P.energy_above_hull*1000)} meV/atom${P.is_stable?' (안정)':''}`]);
-  const ORD={NM:'비자성',FM:'강자성',AFM:'반강자성',FiM:'준강자성'};
-  if(ORD[P.ordering]) kv.push(['자성',ORD[P.ordering]]);
-  return { head:`${d.name}`, sub:`${d.formula} · ${d.mp} · ${d.source}${Object.keys(P).length?' (DFT 계산값)':''}`, kv,
-    hkl:`(${S.h} ${S.k} ${S.l})${I.hex}`,
-    res: I.dsp ? `d = ${I.dsp.toFixed(3)} Å · 2θ(Cu Kα) = ${I.tth}` : '(000)은 면이 아님',
-    F: I.dsp ? (I.ext ? `|F| ≈ 0 → 소멸 (회절 안 됨)` : `|F| = ${I.F.toFixed(1)} → 회절 허용`) : '',
-    desc:d.desc||'', topics:d.topics||[] }; }
-
-// ---------- HTML 렌더 ----------
-const $ = id => document.getElementById(id);
-const panel=$('panel');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function renderHTML(){ const T=infoLines();
-  panel.innerHTML = MODEL().map(s=>`<div class="sec">${s.sec}</div>`+(s.grid===7
-    ? `<div class="row">${s.items.map(b=>`<button data-b="${b.id}" class="${b.on?'on':''}">${esc(b.label)}</button>`).join('')}<span class="hkl">${esc(T.hkl)}</span></div>`
-    : `<div class="grid">${s.items.map(b=>`<button data-b="${b.id}" class="${b.on?'on':''} ${b.ai?'ai':''}">${esc(b.label)}</button>`).join('')}</div>`)).join('')
-  + `<div class="info"><b>${esc(T.head)}</b><div class="sub" style="margin:0 0 6px">${esc(T.sub)}</div>
-     <div class="kv">${T.kv.map(([a,b])=>`<span>${a}</span><span>${esc(b)}</span>`).join('')}</div>
-     <div style="margin-top:8px">${esc(T.res)}<br><span class="res">${esc(T.F)}</span></div>
-     ${T.desc?`<p style="margin:8px 0 0">${esc(T.desc)}</p>`:''}${T.topics.length?`<ul>${T.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
-     <div class="hint">대칭 요소는 점군(거시적 대칭)의 방향을 단위격자 중심에 표시합니다. 구조인자는 원자산란인자를 원자번호 Z로 근사.</div></div>`;
-  // agent card
-  $('status').textContent = A.err || (A.rec ? '● 녹음 중… 다시 누르면 보냅니다' : A.busy);
-  $('status').className = A.err ? 'err' : '';
-  $('heard').textContent = A.heard ? `🗣 ${A.heard}` : '';
-  $('answer').textContent = A.answer;
-  $('fups').innerHTML = A.followups.map((f,i)=>`<button data-b="ag:f${i}">${esc(f)}</button>`).join('');
-  $('mic').textContent = A.rec ? '■ 보내기' : '말하기'; $('mic').className = A.rec ? 'rec' : '';
-  $('mic').disabled = !!A.busy && !A.rec; $('send').disabled = !!A.busy;
-  $('tts').className = A.tts ? 'on' : '';
-}
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-b]'); if(b) press(b.dataset.b);});
-function press(id){
-  if(id.startsWith('ag:')) return agentPress(id);
-  for(const s of MODEL()) for(const b of s.items) if(b.id===id){ b.act(); build(); renderAll(); return; } }
-function renderAll(){ renderHTML(); drawVR(); drawAgentVR(); }
-
-// ---------- AI 조교 ----------
-async function api(path, opts={}){
-  const headers = Object.assign({'ngrok-skip-browser-warning':'1'}, opts.headers); if(TOKEN) headers['X-App-Token']=TOKEN;
-  const r = await fetch(API+path, {...opts, headers});
-  const j = await r.json().catch(()=>({}));
-  if(r.status===401){ const t=prompt('서버 접속 토큰(APP_TOKEN)을 입력하세요'); if(t){TOKEN=t; store.set('cx.token',t);} }
-  if(!r.ok) throw new Error(j.detail || j.error || `HTTP ${r.status}`);
-  return j; }
-const stripFollow = t => t.split('\n').filter(l=>!/^\W*다음\s*질문/.test(l.trim())).join('\n').trim();
-
-async function ask(text){
-  text=(text||'').trim(); if(!text || A.busy) return;
-  stopSpeak(); Object.assign(A,{busy:'생각 중… (MP 조회·설명 작성)', heard:text, err:''}); renderAll();
-  const d=DATA[S.i];
-  try{
-    const r = await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text, session:A.sid, context:{formula:d.formula, name:d.name, mp:d.mp}})});
-    A.sid=r.session; store.set('cx.sid',r.session);
-    for(const s of r.structures||[]) if(!DATA.some(x=>x.mp===s.mp)) DATA.push(s);
-    if(r.show){ const j=DATA.findIndex(x=>x.mp===r.show); if(j>=0) select(j); }
-    applyView(r.view||{});
-    Object.assign(A,{answer:stripFollow(r.answer)||'(빈 답변)', followups:(r.followups||[]).slice(0,3), scroll:0});
-    speak(A.answer);
-  }catch(e){ A.err='오류: '+e.message; }
-  A.busy=''; build(); renderAll(); }
-
-function applyView(v){
-  for(const [k,s] of [['cell','cell'],['bonds','bonds'],['supercell','sup'],['axes','axes'],['mirrors','mirrors'],['spin','spin']])
-    if(typeof v[k]==='boolean') S[s]=v[k];
-  if(typeof v.twist==='number') setTwist(v.twist);
-  if(Array.isArray(v.plane)){ const [h,k,l]=v.plane; if(h||k||l){Object.assign(S,{h,k,l,plane:true});} else S.plane=false; } }
-
-// 음성: MediaRecorder → 서버 Whisper
-let micStream=null, rec=null, chunks=[];
-async function micStart(){
-  if(rec || A.busy) return; A.want=true; stopSpeak();
-  try{
-    micStream ??= await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
-    if(!A.want) return;                                // 버튼을 이미 뗐다
-    const mt=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>window.MediaRecorder?.isTypeSupported(t))||'';
-    rec=new MediaRecorder(micStream, mt?{mimeType:mt}:{}); chunks=[];
-    rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
-    rec.onstop=()=>{ const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'}), dur=performance.now()-A.t0; rec=null; A.rec=false; sendAudio(blob,dur); };
-    rec.start(250); A.rec=true; A.err=''; A.t0=performance.now(); haptic(.6,40); renderAll();
-  }catch(e){ A.err='마이크를 쓸 수 없습니다: '+e.message; renderAll(); } }
-function micStop(){ A.want=false; if(rec?.state==='recording'){ rec.stop(); haptic(.3,30); } }
-async function sendAudio(blob,dur){
-  if(dur<400){ A.err='너무 짧게 녹음됐습니다. 버튼을 누른 채로 말하세요.'; return renderAll(); }
-  A.busy='음성 인식 중…'; renderAll();
-  try{ const fd=new FormData(); fd.append('audio',blob,'rec.'+(blob.type.includes('mp4')?'m4a':'webm'));
-    const r=await api('/api/stt',{method:'POST',body:fd}); A.busy='';
-    if(!r.text){ A.err='인식된 말이 없습니다. 다시 말해 주세요.'; return renderAll(); }
-    ask(r.text);
-  }catch(e){ A.busy=''; A.err='음성 인식 오류: '+e.message; renderAll(); } }
-
-// 답변 읽어주기 (기기에 한국어 음성이 있을 때)
-function speak(t){ if(!A.tts || !window.speechSynthesis) return; speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; const v=speechSynthesis.getVoices().find(v=>v.lang?.startsWith('ko')); if(v) u.voice=v;
-  u.rate=1.05; speechSynthesis.speak(u); }
-function stopSpeak(){ try{ window.speechSynthesis?.cancel(); }catch{} }
-
-function agentPress(id){
-  if(id==='ag:mic') return A.rec ? micStop() : micStart();
-  if(id==='ag:tts'){ A.tts=!A.tts; store.set('cx.tts',A.tts?'1':'0'); if(!A.tts) stopSpeak(); return renderAll(); }
-  if(id==='ag:reset'){ Object.assign(A,{sid:null,heard:'',err:'',followups:[],answer:'새 대화를 시작합니다. 물질 이름을 말해 보세요.'}); store.set('cx.sid',''); return renderAll(); }
-  if(id==='ag:up'){ A.scroll=Math.max(0,A.scroll-6); return drawAgentVR(); }
-  if(id==='ag:down'){ A.scroll+=6; return drawAgentVR(); }
-  const m=id.match(/^ag:f(\d)$/); if(m && A.followups[+m[1]]) ask(A.followups[+m[1]]); }
-
-$('ask').addEventListener('submit',e=>{e.preventDefault(); const q=$('q'); ask(q.value); q.value='';});
-$('mic').onclick=()=>agentPress('ag:mic'); $('tts').onclick=()=>agentPress('ag:tts'); $('reset').onclick=()=>agentPress('ag:reset');
-
-// ---------- VR 캔버스 패널 ----------
-function makePanel(PW,PH,width,pos,rotY){
-  const c=document.createElement('canvas'); c.width=PW; c.height=PH; const x=c.getContext('2d');
-  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width*PH/PW),new THREE.MeshBasicMaterial({map:tex,transparent:true}));
-  mesh.position.copy(pos); mesh.rotation.y=rotY; mesh.visible=false; scene.add(mesh);
-  return {c,x,tex,mesh,PW,PH,hits:[]}; }
-const LP = makePanel(1024,1760,.46,new THREE.Vector3(-.55,1.4,-.55),.55);
-const RP = makePanel(1024,1700,.46,new THREE.Vector3(.55,1.4,-.55),-.55);
-const FONT='"Noto Sans KR",sans-serif';
-function wrapLines(x,t,w){ const out=[]; for(const para of String(t).split('\n')){ let line='';
-    for(const ch of para){ if(x.measureText(line+ch).width>w){ out.push(line); line=ch.trim()?ch:''; } else line+=ch; } out.push(line); } return out; }
-function bg(P){ const x=P.x; x.clearRect(0,0,P.PW,P.PH); x.fillStyle='rgba(11,31,75,.94)'; x.beginPath(); x.roundRect(0,0,P.PW,P.PH,36); x.fill(); P.hits=[]; }
-function btn(P,id,label,X,Y,w,h,{on=false,fill=null,size=32}={}){ const x=P.x;
-  x.fillStyle=fill || (on?'#ffffff':'rgba(255,255,255,.1)'); x.beginPath(); x.roundRect(X,Y,w,h,14); x.fill();
-  x.fillStyle=on&&!fill?'#0b1f4b':'#eef2ff'; x.font=`700 ${size}px ${FONT}`; x.textAlign='center';
-  let t=label; while(x.measureText(t).width>w-20 && t.length>1) t=t.slice(0,-2)+'…';
-  x.fillText(t,X+w/2,Y+h/2+size*.35); x.textAlign='left'; P.hits.push({id,x:X,y:Y,w,h}); }
-
-function drawVR(){ const P=LP, px=P.x; bg(P);
-  px.fillStyle='#fff'; px.font=`700 54px "Red Hat Display",${FONT}`; px.fillText('Crystal XR',40,80);
-  let y=120;
-  for(const s of MODEL()){ px.fillStyle='#9fb0d9'; px.font=`700 30px ${FONT}`; px.fillText(s.sec,40,y+30); y+=46;
-    const cols=s.grid, gap=12, bw=(P.PW-80-gap*(cols-1))/cols, bh=s.grid===7?70:68;
-    s.items.forEach((b,i)=>{ const c=i%cols, r=Math.floor(i/cols);
-      btn(P,b.id,b.label,40+c*(bw+gap),y+r*(bh+gap),bw,bh,{on:b.on,size:s.grid===7?30:30,fill:b.ai&&!b.on?'rgba(224,17,95,.35)':null}); });
-    y += Math.ceil(s.items.length/cols)*(bh+gap)+8; }
-  const T=infoLines(); px.fillStyle='#fff'; px.font=`700 40px ${FONT}`; px.fillText(T.hkl,40,y+40); y+=60;
-  px.font=`32px ${FONT}`; px.fillText(T.res,40,y+30); y+=44; px.fillStyle='#ff5c93'; px.font=`700 34px ${FONT}`; px.fillText(T.F,40,y+30); y+=60;
-  px.fillStyle='#fff'; px.font=`700 40px ${FONT}`; px.fillText(T.head,40,y+36); y+=50;
-  px.fillStyle='#9fb0d9'; px.font=`28px ${FONT}`; px.fillText(T.sub,40,y+28); y+=44;
-  px.fillStyle='#eef2ff'; px.font=`30px ${FONT}`;
-  for(const [a,b] of T.kv){ if(y>P.PH-60) break; px.fillStyle='#9fb0d9'; px.fillText(a,40,y+30); px.fillStyle='#eef2ff'; px.fillText(b,210,y+30); y+=42; }
-  if(T.desc && y<P.PH-120){ px.font=`28px ${FONT}`; for(const l of wrapLines(px,T.desc,P.PW-80)){ if(y>P.PH-50) break; px.fillText(l,40,y+40); y+=38; } }
-  P.tex.needsUpdate=true; }
-
-function drawAgentVR(){ const P=RP, x=P.x; bg(P); const W=P.PW-80;
-  x.fillStyle='#fff'; x.font=`700 50px "Red Hat Display",${FONT}`; x.fillText('AI 조교',40,78);
-  btn(P,'ag:tts','읽어주기',P.PW-420,30,180,64,{on:A.tts,size:28}); btn(P,'ag:reset','새 대화',P.PW-220,30,180,64,{size:28});
-  let y=120;
-  const micLabel = A.rec ? '● 녹음 중 — 눌러서 보내기' : A.busy ? A.busy : '말하기  (A/X 버튼 누른 채 말해도 됨)';
-  btn(P,'ag:mic',micLabel,40,y,W,110,{fill:A.rec?'#e0115f':A.busy?'rgba(255,255,255,.06)':'rgba(224,17,95,.55)',size:36}); y+=134;
-  x.font=`28px ${FONT}`;
-  if(A.heard){ x.fillStyle='#9fb0d9'; for(const l of wrapLines(x,'🗣 '+A.heard,W).slice(0,2)){ x.fillText(l,40,y+28); y+=38; } }
-  if(A.err){ x.fillStyle='#ff5c93'; for(const l of wrapLines(x,A.err,W).slice(0,2)){ x.fillText(l,40,y+28); y+=38; } }
-  y+=10;
-  // 답변 (스크롤)
-  const nF=A.followups.length, fH=96, boxBottom=P.PH-40-nF*(fH+12)-(nF?50:0);
-  x.font=`32px ${FONT}`; const LH=46; const lines=wrapLines(x,A.answer,W-90);
-  const vis=Math.max(1,Math.floor((boxBottom-y-20)/LH)); A.scroll=Math.min(A.scroll,Math.max(0,lines.length-vis));
-  x.fillStyle='rgba(0,0,0,.25)'; x.beginPath(); x.roundRect(30,y,P.PW-60,boxBottom-y,18); x.fill();
-  x.fillStyle='#eef2ff'; lines.slice(A.scroll,A.scroll+vis).forEach((l,i)=>x.fillText(l,50,y+44+i*LH));
-  if(lines.length>vis){ btn(P,'ag:up','▲',P.PW-110,y+12,64,90,{size:34}); btn(P,'ag:down','▼',P.PW-110,boxBottom-102,64,90,{size:34}); }
-  y=boxBottom+16;
-  if(nF){ x.fillStyle='#9fb0d9'; x.font=`700 30px ${FONT}`; x.fillText('이어서 물어보기',40,y+30); y+=46;
-    A.followups.forEach((f,i)=>{ btn(P,'ag:f'+i,f,40,y,W,fH,{size:28}); y+=fH+12; }); }
-  P.tex.needsUpdate=true; }
-
-// ---------- XR ----------
-const bvr=$('bvr'), bar=$('bar');
-let session=null;
-async function setupXR(){ if(!navigator.xr){bvr.textContent='WebXR 미지원'; return;}
-  if(await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false)) bvr.disabled=false;
-  if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)) bar.disabled=false; }
-async function start(mode){ if(session){session.end();return;}
-  try{ session = await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
-    renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(session);
-    scene.background = mode==='immersive-ar' ? null : BG; LP.mesh.visible=RP.mesh.visible=true; root.position.copy(HOME); renderAll();
-    session.addEventListener('end',()=>{session=null; scene.background=BG; LP.mesh.visible=RP.mesh.visible=false; scene.attach(root);});
-  }catch(e){ session=null; bvr.textContent='XR 시작 실패'; console.error(e); } }
-bvr.onclick=()=>start('immersive-vr'); bar.onclick=()=>start('immersive-ar');
-
-const ray=new THREE.Raycaster(); const tmp=new THREE.Matrix4();
-const cmf=new XRControllerModelFactory();
-const ctrls=[];
-function haptic(v,ms){ for(const c of ctrls) c.userData.gp?.hapticActuators?.[0]?.pulse?.(v,ms); }
-for(let i=0;i<2;i++){
-  const c=renderer.xr.getController(i); scene.add(c); ctrls.push(c);
-  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));
-  line.scale.z=2; c.add(line);
-  c.addEventListener('connected',e=>{c.userData.gp=e.data.gamepad;});
-  c.addEventListener('disconnected',()=>{c.userData.gp=null;});
-  c.addEventListener('select',()=>{ tmp.identity().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
-    const h=ray.intersectObjects([LP.mesh,RP.mesh])[0]; if(!h) return; const P=h.object===LP.mesh?LP:RP;
-    const X=h.uv.x*P.PW, Y=(1-h.uv.y)*P.PH; const b=P.hits.find(b=>X>=b.x&&X<=b.x+b.w&&Y>=b.y&&Y<=b.y+b.h); if(b) press(b.id); });
-  c.addEventListener('squeezestart',()=>{ c.attach(root); c.userData.grab=true; });
-  c.addEventListener('squeezeend',()=>{ if(c.userData.grab){ scene.attach(root); c.userData.grab=false; } });
-  const g=renderer.xr.getControllerGrip(i); g.add(cmf.createControllerModel(g)); scene.add(g);
-}
-
-// ---------- loop ----------
-const clock=new THREE.Clock();
-let pttWas=false, twistMoved=false, lastPanel=0;
-renderer.setAnimationLoop(()=>{ const dt=clock.getDelta();
-  const grabbed=ctrls.some(c=>c.userData.grab);
-  if(S.spin && !grabbed) root.rotateY(dt*0.35);
-  if(session){
-    let ptt=false;
-    for(const c of ctrls){ const gp=c.userData.gp; if(!gp) continue;
-      if(gp.buttons[4]?.pressed) ptt=true;                       // A(오른손) / X(왼손)
-      if(gp.axes.length<4) continue;
-      const x=gp.axes[2], y=gp.axes[3];
-      if(Math.abs(x)>.2){ if(moireTop){ setTwist(S.twist+x*dt*4); twistMoved=true; } else root.rotateY(x*dt*2); }
-      if(Math.abs(y)>.2) root.scale.multiplyScalar(1-y*dt); }
-    if(twistMoved && clock.elapsedTime-lastPanel>.25){ renderAll(); lastPanel=clock.elapsedTime; twistMoved=false; }
-    if(ptt && !pttWas) micStart(); if(!ptt && pttWas) micStop(); pttWas=ptt;
-  } else controls.update();
-  renderer.render(scene,camera); });
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-
-build(); renderAll(); setupXR(); document.fonts?.ready.then(renderAll);
-if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__S=S; window.__A=A; window.__R=renderer; window.__root=root; window.__xrSession=()=>session; window.__select=i=>{select(i); build(); renderAll();}; window.__press=press; window.__ask=ask; window.__DATA=DATA; window.__LP=LP.c; window.__RP=RP.c;
-}
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

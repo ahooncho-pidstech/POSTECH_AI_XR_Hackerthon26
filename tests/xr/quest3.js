@@ -93,6 +93,48 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('모아레: 오른손 스틱으로 꼬임각 조절', t1 > t0 + 0.3, `${t0}° → ${t1}°`);
     await page.screenshot({ path: path.join(OUT, 'vr_moire.png') });
   }
+  // VR 패널 (Horizon uikit): 컨트롤러 광선으로 버튼·XRD 피크 누르기
+  await page.evaluate(() => window.__select(window.__DATA.findIndex(d => d.key === 'Si'))); await sleep(800);
+  const panelsOk = await page.evaluate(() => { const v = window.__vr?.(); return !!v && v.root.visible && Object.values(v.panels).every(p => p.children.length > 0); });
+  check('VR 패널 3개 표시 (구조·AI·XRD)', panelsOk);
+  if (panelsOk) {
+    const pressAt = async (findFn) => {
+      const target = await page.evaluate(findFn);
+      if (!target) return false;
+      // 컨트롤러를 목표 앞 0.4 m에 두고 목표를 겨눈 뒤 트리거
+      await page.evaluate(([x, y, z]) => {
+        const c = window.__dev.controllers.right, p = [x, y + 0.05, z + 0.4];
+        const d = [x - p[0], y - p[1], z - p[2]], n = Math.hypot(...d); d.forEach((v, i) => d[i] = v / n);
+        // (0,0,-1) → d 회전 쿼터니언
+        const cx = [0 * d[2] - (-1) * d[1], (-1) * d[0] - 0 * d[2], 0 * d[1] - 0 * d[0]];
+        const w = 1 + (-d[2]); const q = [cx[0], cx[1], cx[2], w]; const qn = Math.hypot(...q);
+        c.position.set(...p); c.quaternion.set(...q.map(v => v / qn));
+      }, target);
+      await sleep(400);
+      await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 1)); await sleep(250);
+      await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 0)); await sleep(500);
+      return true;
+    };
+    // 왼쪽 패널의 'Cu' 버튼
+    const before = await page.evaluate(() => window.__S.i);
+    await pressAt(() => {
+      let hit = null; window.__vr().panels.left.traverse(o => { if (!hit && o.properties?.value?.text === 'Cu') hit = o; });
+      const btn = hit?.parent; if (!btn) return null; btn.updateWorldMatrix(true, false);
+      const e = btn.matrixWorld.elements; return [e[12], e[13], e[14]];
+    });
+    const after = await page.evaluate(() => window.__DATA[window.__S.i].key);
+    check('컨트롤러 광선으로 VR 패널 버튼 누르기 (Si → Cu)', after === 'Cu', `${before} → ${after}`);
+    await page.screenshot({ path: path.join(OUT, 'vr_panel_click.png') });
+    // 아래 XRD 패널에서 두 번째 피크 누르기 → Miller 면이 그 피크로
+    const want = await page.evaluate(() => window.__DATA[window.__S.i].extra.xrd.peaks[1].hkl.join(','));
+    await pressAt(() => {
+      const peaks = []; window.__vr().panels.bottom.traverse(o => { if (o.properties?.value?.onClick && o.properties?.value?.positionType === 'absolute') peaks.push(o); });
+      const pk = peaks[1]; if (!pk) return null; pk.updateWorldMatrix(true, false);
+      const e = pk.matrixWorld.elements; return [e[12], e[13], e[14]];
+    });
+    const got = await page.evaluate(() => window.__S.hkl.join(','));
+    check('VR XRD 피크 누르기 → Miller 면 표시', got === want && await page.evaluate(() => window.__S.plane), `기대 (${want}) · 결과 (${got})`);
+  }
   await page.screenshot({ path: path.join(OUT, 'vr_end.png') });
   finish();
 

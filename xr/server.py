@@ -36,6 +36,7 @@ XR 화면 규칙 (이 답변은 Meta Quest의 XR 결정구조 뷰어와 함께 �
   예) "거울면 보여줘" → set_view(mirrors=true) / "(110)면" → set_view(plane=[1,1,0]) / 소멸규칙 설명 → plane으로 해당 면을 띄운다.
 - 사용자 메시지 앞의 [화면: ...]은 지금 화면에 떠 있는 물질이다. "이거", "이 구조"는 그 물질을 뜻한다. 이미 조회한 물질이면 다시 조회하지 않아도 된다.
 - 표시된 셀이 primitive면(원자가 많은 구조) 그렇다고 한 번 말한다.
+- [모드: 수업]이면 학부생 눈높이로 개념(대칭, 면, 회절 조건)을 화면과 연결해 설명한다. [모드: 연구]면 대학원 연구자 기준으로 짧게, 숫자·모델의 한계·다음에 할 계산(완화, 수렴 확인 등)을 중심으로 답한다.
 
 연구용 구조 도구 (모든 구조는 id로 가리킨다: MP는 mp-id, 업로드는 upload1, 만든 구조는 mp-149/defect1 같은 id):
 - make_supercell / make_defect / make_slab은 기존 구조(base)에서 새 구조를 만들어 화면에 띄운다.
@@ -284,6 +285,8 @@ class XRAgent(front.Agent):
                 self.current = cid
             if context.get("formula"):
                 prefix = f"[화면: {context.get('name') or context['formula']} (id {cid or '-'}) 표시 중]\n"
+            if context.get("mode") in ("class", "research"):
+                prefix = f"[모드: {'수업' if context['mode'] == 'class' else '연구'}]" + prefix
         out = self.ask(prefix + text)
         show = self.turn_view.get("mp_id") or (self.turn_structs[-1]["mp"] if self.turn_structs else None)
         return dict(answer=out["answer"], followups=out["followups"], structures=self.turn_structs,
@@ -403,9 +406,14 @@ def upload(file: UploadFile = File(...), session_id: str = Form("", alias="sessi
         if not explain:
             return dict(answer="", followups=[], structures=[p], show=p["mp"], view={}, analysis=analysis,
                         session=sid)
-        res = ag.ask_xr(f"방금 구조 파일 {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
-                        f"analyze_structure로 확인하고 어떤 구조인지 해석해줘.",
-                        dict(id=p["mp"], formula=p["formula"], name=p["name"]))
+        try:
+            res = ag.ask_xr(f"방금 구조 파일 {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
+                            f"analyze_structure로 확인하고 어떤 구조인지 해석해줘.",
+                            dict(id=p["mp"], formula=p["formula"], name=p["name"], mode="research"))
+        except Exception as e:     # AI가 실패해도 구조와 계산값은 보여 준다
+            print(f"[upload] AI 해석 실패: {type(e).__name__}: {e}")
+            return dict(answer=f"구조는 불러왔지만 AI 해석에 실패했습니다 ({type(e).__name__}). 계산값은 정보 탭에서 볼 수 있습니다.",
+                        followups=[], structures=[p], show=p["mp"], view={}, analysis=analysis, session=sid)
         res["structures"] = [p] + [s for s in res["structures"] if s["mp"] != p["mp"]]
         res["show"] = res["show"] or p["mp"]
         return dict(res, analysis=analysis, session=sid)

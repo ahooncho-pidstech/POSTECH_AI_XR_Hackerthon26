@@ -17,6 +17,12 @@ import numpy as np  # noqa: E402
 from pymatgen.core import Lattice, Structure  # noqa: E402
 
 MOIRE_PRESET = ("graphene", 5.0)
+# 연구 모드 첫 화면 예시 (서버·키 없이도 시연되게 미리 만든다). (기준 프리셋 key, 도구, 인자, 화면 key)
+RESEARCH_DEMOS = [
+    ("Si", "make_defect", dict(supercell=[2, 2, 2], substitutions=[{"from": "Si", "to": "P", "count": 1}]), "Si:P 도핑"),
+    ("TiO2", "make_defect", dict(supercell=[2, 2, 2], vacancies=[{"element": "O", "count": 1}]), "TiO₂ 산소 공공"),
+    ("Cu", "make_slab", dict(miller=[1, 1, 1], layers=4, vacuum=12.0, adsorbate="CO", site="ontop"), "Cu(111)+CO"),
+]
 
 
 def enrich(out):
@@ -27,10 +33,34 @@ def enrich(out):
         s = Structure(Lattice(p["lattice"]), p["species"], p["frac"])
         p.setdefault("kind", "bulk"); p.setdefault("id", p["mp"]); p.setdefault("highlight", [])
         p.setdefault("extra", {})["xrd"] = builder.xrd_pattern(s)
+    out = [p for p in out if not p["mp"].startswith("demo/")]
+    out += research_demos(out, server)
     m = server.moire_payload("moire-graphene", builder.moire_params(*MOIRE_PRESET))
     m["key"] = "모아레"
     out.append(m)
     return out
+
+
+def research_demos(out, server):
+    """서버의 생성 도구(XRAgent.tool)를 그대로 써서 결함·슬랩 예시를 만든다 (Claude·MP 호출 없음)."""
+    import os
+    os.environ.setdefault("ANTHROPIC_API_KEY", "offline-placeholder")
+    ag = server.XRAgent(None)
+    by_key = {p["key"]: p for p in out}
+    demos = []
+    for base_key, tool, args, key in RESEARCH_DEMOS:
+        b = by_key[base_key]
+        ag.objs[b["mp"]] = Structure(Lattice(b["lattice"]), b["species"], b["frac"])
+        ag.structures[b["mp"]] = b
+        res, _ = ag.tool(tool, dict(args, base=b["mp"]))
+        if "error" in res:
+            print("예시 실패", key, res["error"]); continue
+        p = ag.turn_structs[-1]
+        new_id = "demo/" + p["mp"]
+        p.update(mp=new_id, id=new_id, key=key, demo=True)
+        demos.append(p)
+        print(f"예시 {key}: {p['name']} 원자 {len(p['species'])}개")
+    return demos
 
 PRESETS = [
     ("Cu", "구리 (FCC)", "mp-30", "면심입방(FCC). 배위수 12, 충진율 74%. 조밀면 {111}이 ABCABC로 쌓임.",

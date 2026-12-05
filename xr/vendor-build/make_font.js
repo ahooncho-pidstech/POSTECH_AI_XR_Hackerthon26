@@ -11,7 +11,7 @@ catch { ({ chromium } = require('module').createRequire(path.join(require('child
 const OUT = path.join(__dirname, '..', 'web', 'fonts');
 const TTF = path.join(__dirname, 'node_modules/pretendard/dist/public/static/alternative');
 const WEIGHTS = [['regular', 'Pretendard-Regular.ttf'], ['semibold', 'Pretendard-SemiBold.ttf']];
-const FONT_SIZE = 36, TEX = [4096, 1024];
+const FONT_SIZE = 36, TEX = [4096, 1536], PADDING = 8;   // 여백이 좁으면 이웃 글자가 번져 가는 세로줄이 생긴다
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -31,7 +31,7 @@ const FONT_SIZE = 36, TEX = [4096, 1024];
   await page.waitForFunction(() => window.makeFont);
   for (const [name, file] of WEIGHTS) {
     const t0 = Date.now();
-    const info = JSON.parse(await page.evaluate(([u, c, s, t]) => window.makeFont(u, c, s, t), ['/' + file, charset, FONT_SIZE, TEX]));
+    const info = JSON.parse(await page.evaluate(([u, c, s, t, pd]) => window.makeFont(u, c, s, t, pd), ['/' + file, charset, FONT_SIZE, TEX, PADDING]));
     const png = Buffer.from(info.pages[0].split(',')[1], 'base64');
     const pngPath = path.join(OUT, `pretendard-${name}.png`);
     fs.writeFileSync(pngPath, png);
