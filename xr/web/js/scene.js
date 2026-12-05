@@ -55,25 +55,39 @@ export const onXR = (kind, f) => hooks[kind].push(f);
 let host, pulses = [], moireTop = null, pickables = [], lastLattice = null, picks = [], pickId = '', pickGroup = null, selGroup = null;
 let atomMeshes = [], phActive = false;
 
-export function init(el) {
-  host = el;
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.xr.enabled = true;
+// ext = { renderer, scene, camera, parent }: 다른 틀(Meta IWSDK Quest 앱)이 렌더러·장면·입력을 가진 경우.
+// 그때는 결정 그리기와 상태 반영만 맡고, 매 프레임 tick(dt, t)를 그 틀이 부른다.
+export let ext = null;
+export function init(el, host3d = null) {
+  host = el; ext = host3d;
+  if (ext) ({ renderer, scene, camera } = ext);
+  else {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.xr.enabled = true;
+    el.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
+  }
   renderer.localClippingEnabled = true;          // uikit 패널 스크롤 영역
-  el.appendChild(renderer.domElement);
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
   // 조명: 위에서 오는 부드러운 빛 + 주광 하나 + 약한 보조광 (원자 색이 VESTA 색 그대로 읽히도록 색조 없는 흰 빛)
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8d939c, 1.35));
   const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(1.5, 4, 3); scene.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-3, 1, 1); scene.add(fill);
-  setupTriad(); setupPick(el);
-  root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // 잡고 돌리는 것
+  root = new THREE.Group(); root.position.copy(ext?.home || HOME); (ext?.parent || scene).add(root);   // 잡고 돌리는 것
   // 왼쪽(또는 가운데) pivA → model, 오른쪽 pivB → side (비교·역격자·Wulff). 자동 회전은 두 피벗을 각자 제자리에서 돌린다
   pivA = new THREE.Group(); pivB = new THREE.Group(); root.add(pivA, pivB);
   model = new THREE.Group(); pivA.add(model);                              // Å 단위, 크기 맞춤
   side = new THREE.Group(); pivB.add(side);
+  on(kind => {
+    if (kind === 'struct' || kind === 'view' || kind === 'anal' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build();
+    if (kind === 'sel') selMarks();
+    if (kind === 'phonon') { if (S.phMode < 0) resetPhonon(); }
+    if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks();
+    if (kind === 'twist' || kind === 'twist-live') setTwistVisual();
+  });
+  if (ext) { isAR = true; return; }
+  setupTriad(); setupPick(el);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.18; controls.maxDistance = 3;
   resetView();
@@ -82,22 +96,19 @@ export function init(el) {
   const clock = new THREE.Timer();
   renderer.setAnimationLoop((t, frame) => {
     clock.update(t); const dt = Math.min(clock.getDelta(), 0.1);
-    if (S.spin && !S.proc && !zoneLocked() && !ctrls.some(c => c.userData.grab)) { pivA.rotateY(dt * 0.3); pivB.rotateY(dt * 0.3); }
-    if (procView && S.proc) { const r = procView.update(procPaused ? procPausedAt : procClock()); if (r && r.phase !== procPhase) { procPhase = r.phase; emit('proc'); } }
-    if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(clock.getElapsed() * 4); for (const m of pulses) m.opacity = o; }
-    updatePhonon(clock.getElapsed());
-    if (session) xrInput(dt); else controls.update();
-    for (const f of hooks.frame) f(dt, frame);
+    tick(dt, clock.getElapsed(), frame);
     renderer.render(scene, camera);
     if (!session) drawTriad();
   });
-  on(kind => {
-    if (kind === 'struct' || kind === 'view' || kind === 'anal' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build();
-    if (kind === 'sel') selMarks();
-    if (kind === 'phonon') { if (S.phMode < 0) resetPhonon(); }
-    if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks();
-    if (kind === 'twist' || kind === 'twist-live') setTwistVisual();
-  });
+}
+// 매 프레임: 자동 회전, 공정 애니메이션, 깜빡임, 포논 진동, (자체 XR일 때) 컨트롤러 입력
+export function tick(dt, elapsed, frame) {
+  if (S.spin && !S.proc && !zoneLocked() && !ctrls.some(c => c.userData.grab) && !root.userData.held) { pivA.rotateY(dt * 0.3); pivB.rotateY(dt * 0.3); }
+  if (procView && S.proc) { const r = procView.update(procPaused ? procPausedAt : procClock()); if (r && r.phase !== procPhase) { procPhase = r.phase; emit('proc'); } }
+  if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(elapsed * 4); for (const m of pulses) m.opacity = o; }
+  updatePhonon(elapsed);
+  if (!ext) { if (session) xrInput(dt); else controls.update(); }
+  for (const f of hooks.frame) f(dt, frame);
 }
 
 let shift = 0;
@@ -114,6 +125,7 @@ function resize() {
 }
 export function setViewShift(px) { if (Math.abs(px - shift) < 1) return; shift = px; resize(); }
 export function resetView() {
+  if (ext) return recenter();
   const w = host?.clientWidth || innerWidth, h = host?.clientHeight || innerHeight;
   const D = (w / h < 0.9 ? 1.35 : 1.12) * (kindOf(cur() || {}) === 'moire' ? 1.1 : 1);
   camera.position.copy(HOME).add(new THREE.Vector3(0.28, 0.3, 1).normalize().multiplyScalar(D));
@@ -340,7 +352,7 @@ function zoneOrient(d) {
   if (!(S.xrd && S.mtab === 'saed' && S.zone && Array.isArray(d.lattice))) return null;
   const L = d.lattice.map(v3), z = L[0].clone().multiplyScalar(S.zone[0]).add(L[1].clone().multiplyScalar(S.zone[1])).add(L[2].clone().multiplyScalar(S.zone[2])).normalize();
   root.updateWorldMatrix(true, true);
-  const toCam = (session ? camera.getWorldPosition(new THREE.Vector3()) : camera.position.clone()).sub(pivA.getWorldPosition(new THREE.Vector3())).normalize();
+  const toCam = (session || ext ? camera.getWorldPosition(new THREE.Vector3()) : camera.position.clone()).sub(pivA.getWorldPosition(new THREE.Vector3())).normalize();
   toCam.applyQuaternion(pivA.getWorldQuaternion(new THREE.Quaternion()).invert());
   return new THREE.Quaternion().setFromUnitVectors(z, toCam);
 }
@@ -533,9 +545,9 @@ function xrPick(c) {
 export const picked = () => picks;
 // VR "제자리": 잡거나 돌리거나 키운 결정을 처음 자리·크기·방향으로
 export function recenter() {
-  if (root.parent !== scene) scene.attach(root);
+  if (!ext && root.parent !== scene) scene.attach(root);
   for (const c of ctrls) c.userData.grab = false;
-  root.position.copy(HOME); root.scale.setScalar(1); root.rotation.set(0, kindOf(cur() || {}) === 'moire' ? root.rotation.y : 0.5, 0);
+  root.position.copy(ext?.home || HOME); root.scale.setScalar(1); root.rotation.set(0, kindOf(cur() || {}) === 'moire' ? root.rotation.y : 0.5, 0);
   pivA?.rotation.set(0, 0, 0); pivB?.rotation.set(0, 0, 0);
 }
 // VR 원자 강조용: 광선이 닿은 원자의 월드 위치·반지름

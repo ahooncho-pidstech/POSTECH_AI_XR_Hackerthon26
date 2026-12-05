@@ -1075,6 +1075,26 @@ def index():
     return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/quest")
+@app.get("/quest/")
+def quest_index():
+    """Meta Quest 앱 (xr/quest를 빌드한 xr/web/quest/). 시작 화면은 /quest/index.html."""
+    f = WEB / "quest" / "index.html"
+    if not f.exists():
+        raise HTTPException(404, "Quest 앱이 빌드되지 않았습니다. xr/quest에서 npm run build 하세요.")
+    return FileResponse(f, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/.well-known/assetlinks.json")
+def assetlinks():
+    """Quest 앱(APK)이 이 사이트의 주인임을 확인하는 파일. xr/apk/build_apk.sh가 xr/apk/assetlinks.json을 만든다.
+    몰입형 PWA는 이 확인이 실패하면 실행되지 않는다 (Meta PWA 문서)."""
+    f = HERE / "apk" / "assetlinks.json"
+    if not f.exists():
+        raise HTTPException(404, "assetlinks.json이 없습니다. xr/apk/build_apk.sh로 APK를 만들면 생깁니다.")
+    return FileResponse(f, media_type="application/json")
+
+
 app.mount("/", StaticFiles(directory=WEB), name="web")
 
 
