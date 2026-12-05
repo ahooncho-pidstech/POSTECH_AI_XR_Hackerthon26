@@ -51,6 +51,9 @@ XR 화면 규칙 (이 답변은 XR 결정구조·분자 뷰어와 함께 나온�
   공개 레시피가 없으니 조건 수치 없이 원리 애니메이션이라고 말한다. 화면 애니메이션은 개념도이며 시간·크기는 실제 비율이 아니다.
 - 두 물질을 비교하거나 같이 띄워 달라면("루타일이랑 아나타제 같이 보여줘", "벤젠과 피리딘 비교") 둘 다 조회한 뒤
   set_view(mp_id=첫째, compare=둘째)로 나란히 띄운다 (왼쪽 ①=첫째, 오른쪽 ②=둘째). 끄려면 compare="". 표시 옵션은 둘에 같이 적용된다.
+- 역격자를 물으면("역격자 보여줘", "k 공간에서 보면?") set_view(reciprocal=true)로 결정 옆에 역격자를 띄운다. 점 하나가 (hkl) 면 한 묶음이고
+  G_hkl은 그 면에 수직, |G|=1/d임을 실공간 면과 연결해 설명한다 (plane으로 그 면을 함께 고르면 G 벡터가 표시됨). 소멸 점(구조인자 0)은 회색이다.
+  전자회절(saed)과 함께 켜면 정대축에 수직인 0차 라우에 영역이 노랗게 보인다. 역격자 길이는 2π 없는 결정학 관례(1/d)로 말한다.
 - 측정 결과를 물으면("XRD 패턴 보여줘", "[110] 정대축 전자회절", "EELS 스펙트럼", "SEM으로 보면 입자 모양은?") simulate_measurement로
   예상 결과를 계산해 차트로 띄운다 (결정만). 특정 피크·회절점·면을 설명할 때는 select_hkl로 그 면을 결정에 표시하고 그 면 위의 원자를 강조,
   EELS 흡수단을 설명할 때는 select_element로 그 원소 원자를 강조한다. 숫자는 결과에서만 인용한다.
@@ -75,7 +78,8 @@ XR_TOOLS = front.TOOLS + [{
         "compare": {"type": "string", "description": "오른쪽에 나란히 띄울 두 번째 물질 id (이미 조회한 mp-id 또는 cid-…). 비교를 끄려면 \"\""},
         "orbitals": {"type": "string", "enum": ["off", "hybrid", "pi", "mo"],
                      "description": "오비탈 표시: 혼성(σ·비공유쌍·p) / π(p 오비탈) / Hückel π 분자오비탈 / 끄기"},
-        "mo": {"type": "integer", "description": "orbitals='mo'일 때 보여줄 ψ 번호 (1부터, 1=가장 낮은 에너지)"}}}},
+        "mo": {"type": "integer", "description": "orbitals='mo'일 때 보여줄 ψ 번호 (1부터, 1=가장 낮은 에너지)"},
+        "reciprocal": {"type": "boolean", "description": "결정 옆에 역격자(k 공간)를 같은 방향으로 띄우기: 점 = (hkl), 크기 = |F|, 소멸 점은 회색, plane으로 고른 (hkl)의 G 벡터 표시"}}}},
     {"name": "simulate_measurement",
      "description": "결정의 측정 예상 결과를 계산해 XR 화면에 차트로 띄운다. xrd: Cu Kα1 분말 패턴(2θ, d, hkl, 세기). "
                     "saed: TEM 전자회절 점 패턴(zone=[u,v,w] 정대축, 결정도 그 축을 바라보게 돌아간다). "
@@ -117,7 +121,7 @@ class XRAgent(front.Agent):
             return self.simulate(args), None
         if name == "set_view":
             v = {k: args[k] for k in ("mp_id", "cell", "bonds", "supercell", "axes", "mirrors", "plane", "spin",
-                                      "orbitals", "mo", "compare") if k in args}
+                                      "orbitals", "mo", "compare", "reciprocal") if k in args}
             if "mp_id" in v and v["mp_id"] not in self.structures:
                 return {"error": f"{v['mp_id']}는 아직 조회하지 않았습니다. 먼저 get_material."}, None
             try:
