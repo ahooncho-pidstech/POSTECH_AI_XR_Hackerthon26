@@ -16,4 +16,12 @@ PY=$(command -v python3.11 || command -v python3)
 [ -x .venv/bin/python ] || "$PY" -m venv .venv
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements-front.txt
+
+# --cloud: 클라우드 환경 전용. 실제 키는 환경의 네트워크 시크릿으로 프록시가 요청 헤더에 넣어 주므로,
+# SDK가 시작만 할 수 있게 자리표시 키를 .env에 둔다 (MP 클라이언트는 32자 길이를 검사함).
+# 이미 .env가 있으면 건드리지 않는다. 로컬에서는 이 옵션을 쓰지 말고 .env.example을 복사할 것.
+if [ "$1" = "--cloud" ] && [ ! -f .env ]; then
+  printf 'ANTHROPIC_API_KEY=placeholder\nMP_API_KEY=placeholder_mp_api_key_000000000\n' > .env
+  echo ".env 생성 (자리표시 키 — 실제 키는 클라우드 네트워크 시크릿)"
+fi
 echo "설치 완료: .venv ($(.venv/bin/python --version))"
