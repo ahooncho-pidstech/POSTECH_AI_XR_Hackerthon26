@@ -1,0 +1,50 @@
+{
+ "mapping_fail": [],
+ "checks": {
+  "reproducible": true,
+  "undo": true,
+  "highlight_after_vac": true
+ },
+ "ai_path": [
+  {
+   "case": "Si:P",
+   "reported": 1.56,
+   "true": 1.56,
+   "nsites": 64,
+   "screen_nsites": 64,
+   "ok": true
+  },
+  {
+   "case": "GaN:Mg",
+   "reported": 3.12,
+   "true": 3.12,
+   "nsites": 32,
+   "screen_nsites": 32,
+   "ok": true
+  },
+  {
+   "case": "TiO2:Nb",
+   "reported": 2.08,
+   "true": 2.08,
+   "nsites": 48,
+   "screen_nsites": 48,
+   "ok": true
+  },
+  {
+   "case": "ZnO:Al",
+   "reported": 3.12,
+   "true": 3.12,
+   "nsites": 32,
+   "screen_nsites": 32,
+   "ok": true
+  },
+  {
+   "case": "SrTiO3:Nb",
+   "reported": 2.5,
+   "true": 2.5,
+   "nsites": 40,
+   "screen_nsites": 40,
+   "ok": true
+  }
+ ]
+}

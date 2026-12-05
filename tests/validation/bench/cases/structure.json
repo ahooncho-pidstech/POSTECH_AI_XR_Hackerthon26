@@ -1,0 +1,29 @@
+{
+ "_설명": "구조 예측 시험. endmember: 모체 원형 셀의 원소를 모두 바꿔 셀까지 완화 → MP DFT(PBE) 이완 구조와 비교 (기준이 DFT라 신뢰도 높음. 단 모델들이 이 화합물로 학습했을 수 있어 '보간' 성능). local: 묽은 치환·공공(2×2×2, 셀 고정 = 엔진 방식)의 첫 이웃 거리를 문헌 대표값과 비교 (학습 데이터 밖이지만 문헌값은 원 논문 미확인).",
+ "endmember": [
+  ["GaAs", {"Ga": "Al"}, "AlAs"], ["GaAs", {"Ga": "In"}, "InAs"], ["GaAs", {"As": "P"}, "GaP"], ["GaAs", {"As": "Sb"}, "GaSb"],
+  ["GaAs", {"Ga": "Al", "As": "P"}, "AlP"], ["GaAs", {"Ga": "In", "As": "P"}, "InP"],
+  ["Si", {"Si": "Ge"}, "Ge"], ["Si", {"Si": "C"}, "C"],
+  ["GaN", {"Ga": "Al"}, "AlN"], ["GaN", {"Ga": "In"}, "InN"],
+  ["ZnS", {"S": "Se"}, "ZnSe"], ["ZnS", {"S": "Te"}, "ZnTe"], ["ZnS", {"Zn": "Cd", "S": "Te"}, "CdTe"],
+  ["CdTe", {"Cd": "Hg"}, "HgTe"], ["CdTe", {"Te": "Se"}, "CdSe"],
+  ["TiO2", {"Ti": "Sn"}, "SnO2"], ["TiO2", {"Ti": "Ge"}, "GeO2"], ["TiO2", {"Ti": "Ru"}, "RuO2"],
+  ["MgO", {"Mg": "Ca"}, "CaO"], ["NaCl", {"Na": "K"}, "KCl"], ["SrTiO3", {"Sr": "Ba"}, "BaTiO3"]
+ ],
+ "local_sub": [
+  ["Si", "Si", "C", 2.01, 0.04, "C–Si DFT 1.98–2.05"],
+  ["Si", "Si", "B", 2.07, 0.05, "B–Si DFT 2.02–2.12"],
+  ["Si", "Si", "P", 2.35, 0.03, "P–Si ≈ Si–Si"],
+  ["Si", "Si", "Ge", 2.38, 0.02, "Ge–Si EXAFS 2.37–2.39"],
+  ["Si", "Si", "As", 2.41, 0.03, "As–Si ~2.40–2.43"],
+  ["Si", "Si", "Sb", 2.56, 0.05, "Sb–Si ~2.52–2.60"],
+  ["GaAs", "Ga", "In", 2.59, 0.02, "In–As EXAFS (Mikkelsen & Boyce 1982)"],
+  ["GaAs", "Ga", "Al", 2.45, 0.02, "Al–As EXAFS"]
+ ],
+ "exp_host_bond": {"Si": 2.352, "GaAs": 2.448},
+ "local_vac": [
+  ["Si", "Si", -1, "V_Si 중성: 이웃 안쪽 (DFT)"],
+  ["ZnO", "O", -1, "V_O 중성: Zn 이웃 ~−12% 안쪽 (Janotti & Van de Walle 2005)"],
+  ["TiO2", "O", 1, "V_O 중성 루타일: Ti 이웃 밖으로 (DFT)"]
+ ]
+}

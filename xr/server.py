@@ -348,10 +348,12 @@ class XRAgent(front.Agent):
 
         if name == "make_defect":
             base, s = self._obj(args.get("base"))
+            if self.structures.get(base, {}).get("kind") == "bulk":
+                s = crystal.viewer_cell(s)[0]      # 화면 편집(/api/edit)과 같은 셀: 같은 '2×2×2'가 같은 원자 수가 되게
             d = builder.make_defect(s, args.get("supercell") or (2, 2, 2), args.get("vacancies") or (),
                                     args.get("substitutions") or ())
             st, sid = d["structure"], self._new_id(base, "defect")
-            n_parent = len(builder.conventional(s)) * int(__import__("numpy").prod(d["scale"]))
+            n_parent = len(s) * int(__import__("numpy").prod(d["scale"]))   # 실제로 초격자를 만든 셀 기준
             label = ", ".join(f"{c['element']}→{c['new']}" if c["kind"] == "치환" else f"{c['element']} 공공"
                               for c in d["changes"])
             p = crystal.payload(st, sid, name=f"{s.composition.reduced_formula} 결함 ({label})", standardize=False,
