@@ -1,5 +1,5 @@
 // 앱 상태 하나를 웹 화면·VR 패널·3D 장면이 같이 본다. 바뀌면 emit(종류) → 구독자가 다시 그림.
-//   'struct' 구조가 바뀜 · 'view' 표시 옵션 · 'agent' AI 패널 · 'twist' 모아레 각 · 'mode' 수업/연구 · 'data' 목록
+//   'struct' 구조가 바뀜 · 'view' 표시 옵션 · 'agent' AI 패널 · 'twist' 모아레 각 · 'level' 답 수준 · 'data' 목록
 import { planeInfo, hklText, isHex, moirePeriod, fmt } from './science.js';
 
 export const store = {
@@ -13,7 +13,7 @@ export function emit(kind) { for (const f of subs) { try { f(kind); } catch (e) 
 
 export const DATA = [];
 export const S = {
-  i: 0, mode: store.get('cx.mode') === 'research' ? 'research' : 'class',
+  i: 0, level: (store.get('cx.level') || (store.get('cx.mode') === 'research' ? 'deep' : 'easy')) === 'deep' ? 'deep' : 'easy',
   cell: true, bonds: true, sup: false, axes: false, mirrors: false, poly: false, spin: true,
   plane: false, hkl: [1, 1, 1], twist: 5, xrd: true,
   // 팀 기능 이식: 오비탈(off|hybrid|pi|mo)·MO 번호(0부터), 역격자, 비교 상대 id, 측정 탭(xrd|saed|eels|sem)·정대축·고른 항목, 공정 애니메이션
@@ -50,14 +50,8 @@ export const hasSymmetry = d => !!(d.axes?.length || d.mirrors?.length) && ['bul
 export const schText = pg => String(pg || '').replace('*', '∞');
 export const schHTML = pg => { const m = /^([A-Z])(.*)$/.exec(schText(pg)); return m ? `<i>${m[1]}</i>${m[2] ? `<sub>${m[2]}</sub>` : ''}` : ''; };
 
-// 모드에 맞는 첫 구조로: 연구 → 예시 모델, 수업 → 실리콘 (직접 고른 구조·AI가 만든 구조는 그대로 둔다)
-export function setMode(m) {
-  S.mode = m; store.set('cx.mode', m);
-  const d = cur();
-  if (d && m === 'research' && d.preset && kindOf(d) === 'bulk') select(DATA.findIndex(x => x.key === 'Si:P 도핑'), { quiet: true });
-  if (d && m === 'class' && d.demo) select(DATA.findIndex(x => x.key === 'Si'), { quiet: true });
-  emit('mode');
-}
+// AI 답 수준: 쉽게(학부 수업) / 자세히(연구). 화면과 도구는 같고 답의 깊이만 다르다
+export function setLevel(l) { S.level = l; store.set('cx.level', l); emit('level'); }
 
 let lastSel = null;     // 같은 구조(같은 객체)를 다시 고르면 그 구조용 보기(측정 탭·정대축·오비탈…)를 그대로 둔다
 export function select(i, { quiet = false } = {}) {

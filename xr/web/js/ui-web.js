@@ -1,7 +1,7 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
-import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
+import { S, A, DATA, cur, on, emit, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt, ghostReflections } from './science.js';
@@ -66,15 +66,10 @@ export function initWeb(sceneApi) {
   renderAll();
 }
 function renderAll() {
-  renderMode(); renderPanes(); renderLib(); renderInfo(); renderTitle(); renderTools(); renderLegend(); renderDrawer(); renderAI(); renderServer(); renderStatus();
+  renderPanes(); renderLib(); renderInfo(); renderTitle(); renderTools(); renderLegend(); renderDrawer(); renderAI(); renderServer(); renderStatus();
 }
 
 // ---------- 상단 ----------
-function renderMode() {
-  document.body.dataset.mode = S.mode;
-  $('modeSeg').innerHTML = [['class', '수업'], ['research', '연구']]
-    .map(([m, t]) => `<button role="tab" aria-selected="${S.mode === m}" class="${S.mode === m ? 'on' : ''}" data-act="mode:${m}">${t}</button>`).join('');
-}
 function renderServer() {
   const el = $('srv'); el.className = 'srv ' + (A.online ? 'on' : A.online === false ? 'off' : '');
   el.querySelector('.txt').textContent = A.online ? 'AI 연결됨' : A.online === false ? 'AI 연결 안 됨' : '';
@@ -123,17 +118,11 @@ function renderLib() {
   const moire = idx.filter(([d]) => kindOf(d) === 'moire').map(([d, i]) => item(d, i)).join('');
   const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 눌러 삭제' : '목록에서 삭제'}</button>`;
   const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i ? rmRow(d) : '')).join('');
-  $('libHead').hidden = S.mode !== 'research';
-  $('libHead').innerHTML = S.mode === 'research' ? `<h2>구조</h2><button class="btn sm" data-act="upload" title="CIF, POSCAR, XYZ">${ic('file-up', 14)}파일 열기</button>` : '';
+  $('libHead').innerHTML = `<h2>구조</h2><button class="btn sm" data-act="upload" title="CIF, POSCAR, XYZ">${ic('file-up', 14)}파일 열기</button>`;
   let h = findGroup();
-  if (S.mode === 'class') {
-    h += group('내 구조', mine);
-    h += group('결정', bulk) + group('2차원', moire);
-  } else {
-    h += group('내 구조', mine || `<p class="empty">열거나 만든 구조가 여기에 표시됩니다.</p>`);
-    h += group('예시', demos + moire);
-    h += group('결정', bulk);
-  }
+  h += group('내 구조', mine || `<p class="empty">열거나 만든 구조가 여기에 표시됩니다.</p>`);
+  h += group('결정', bulk);
+  h += group('예시', demos + moire);
   $('pg-lib').innerHTML = h;
 }
 
@@ -574,16 +563,18 @@ function renderAI() {
   let h = '';
   if (A.online === false) h += `<p class="note">AI에 연결되지 않았습니다. 구조는 계속 볼 수 있습니다.</p>`;
   h += `<div class="thread">`;
-  if (!A.thread.length && !A.busy) h += `<p class="intro">${esc(WELCOME[S.mode])}</p>`;
+  if (!A.thread.length && !A.busy) h += `<p class="intro">${esc(WELCOME)}</p>`;
   for (const m of A.thread) h += `<div class="msg-q">${esc(m.q)}</div><div class="msg-a">${esc(m.a)}</div>`
     + (m.changes?.length ? `<ul class="rcpt">${m.changes.map(c => `<li>${ic('check', 14)}${esc(c)}</li>`).join('')}</ul>` : '');
   if (A.busy) h += (A.heard && !A.thread.some(m => m.q === A.heard && m === A.thread[A.thread.length - 1]) ? `<div class="msg-q">${esc(A.heard)}</div>` : '') +
     `<div class="busy-line">${ic('loader-circle', 14, 'spin')}${esc(A.busy)}</div>`;
   if (A.err) h += `<p class="err">${esc(A.err)}</p>`;
   h += `</div>`;
-  const qs = A.followups.length && !A.busy ? A.followups : !A.thread.length && !A.busy ? EXAMPLES[S.mode].slice(0, 3) : [];
+  const qs = A.followups.length && !A.busy ? A.followups : !A.thread.length && !A.busy ? EXAMPLES.slice(0, 3) : [];
   if (qs.length) h += `<div class="qlist">${qs.map((f, j) => `<button data-act="${A.followups.length ? 'fup' : 'ex'}:${j}">${esc(f)}</button>`).join('')}</div>`;
   $('aiBody').innerHTML = h;
+  $('lvl').innerHTML = `<span>답변</span><div class="seg" role="tablist" aria-label="답 수준">${[['easy', '쉽게'], ['deep', '자세히']]
+    .map(([l, t]) => `<button role="tab" aria-selected="${S.level === l}" class="${S.level === l ? 'on' : ''}" data-act="lvl:${l}">${t}</button>`).join('')}</div>`;
   const sc = $('aiScroll'); if (A.thread.length || A.busy || A.err) sc.scrollTop = sc.scrollHeight; else sc.scrollTop = 0;
   const mic = $('mic');
   mic.classList.toggle('rec', !!A.rec);
@@ -609,7 +600,7 @@ function setupUpload() {
   const f = $('file');
   f.addEventListener('change', () => { if (f.files[0]) agent.upload(f.files[0]); f.value = ''; });
   const drag = v => document.body.classList.toggle('dragging', v);
-  document.addEventListener('dragover', e => { if (S.mode === 'research') { e.preventDefault(); drag(true); } });
+  document.addEventListener('dragover', e => { e.preventDefault(); drag(true); });
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) drag(false); });
   document.addEventListener('drop', e => { drag(false); const file = e.dataTransfer?.files?.[0]; if (file) { e.preventDefault(); agent.upload(file); } });
 }
@@ -622,7 +613,7 @@ function onClick(e) {
   const [a, b, c] = el.dataset.act.split(':');
   if (A.changed && el.closest('#tools, #drawer')) { A.changed = null; setTimeout(renderTools); }
   switch (a) {
-    case 'mode': setMode(b); break;
+    case 'lvl': setLevel(b); renderAI(); break;
     case 'sel': A.changed = null; select(+b); break;
     case 'right': ui.right = b; renderPanes(); break;
     case 'sheet': document.body.dataset.sheet = b; renderPanes(); renderDrawer(); break;
@@ -658,7 +649,7 @@ function onClick(e) {
     case 'esub': doEdit({ op: 'sub', site: scene3d.picked()[0].j, to: b }); break;
     case 'evac': doEdit({ op: 'vac', site: scene3d.picked()[0].j }); break;
     case 'undo': agent.undoEdit(cur()); break;
-    case 'ex': agent.ask(EXAMPLES[S.mode][+b]); break;
+    case 'ex': agent.ask(EXAMPLES[+b]); break;
     case 'fup': agent.ask(A.followups[+b]); break;
     case 'upload': e.preventDefault(); $('file').click(); break;
     case 'tts': agent.toggleTTS(); renderTools(); break;

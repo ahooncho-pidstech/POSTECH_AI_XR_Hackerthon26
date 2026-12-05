@@ -54,7 +54,7 @@ export function init(el) {
     renderer.render(scene, camera);
     if (!session) drawTriad();
   });
-  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
+  on(kind => { if (kind === 'struct' || kind === 'view' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
 }
 
 let shift = 0;

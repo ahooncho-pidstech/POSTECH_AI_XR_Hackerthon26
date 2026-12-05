@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2 } from '../vendor/uikit.js';
-import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
+import { S, A, DATA, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
 import * as agent from './agent.js';
@@ -183,8 +183,8 @@ function renderStrip() {
     r.add(tool('자동 회전', S.spin ? Pause : Play, 'spin', S.spin, () => toggle('spin')));
     if (extra) r.add(vsep());
     r.add(row({ gap: 4, backgroundColor: S2, borderRadius: 999, padding: 4 },
-      btn('수업', user(() => setMode('class')), { on: S.mode === 'class', size: 'sm' }),
-      btn('연구', user(() => setMode('research')), { on: S.mode === 'research', size: 'sm' })));
+      btn('쉽게', user(() => setLevel('easy')), { on: S.level === 'easy', size: 'sm' }),
+      btn('자세히', user(() => setLevel('deep')), { on: S.level === 'deep', size: 'sm' })));
     r.add(tool(A.tts ? '소리 켬' : '소리 끔', A.tts ? Volume2 : VolumeX, 'tts', A.tts, () => agent.toggleTTS()));
     P.add(r);
   }
@@ -353,7 +353,7 @@ function renderAI() {
   if (A.busy && A.heard) { B.add(bubble(A.heard)); return; }
   if (!last) {
     B.add(sec('제안'));
-    for (const f of EXAMPLES[S.mode].slice(0, 3)) B.add(chip(f));
+    for (const f of EXAMPLES.slice(0, 3)) B.add(chip(f));
     return;
   }
   B.add(bubble(last.q));

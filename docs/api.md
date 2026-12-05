@@ -17,7 +17,7 @@
  "context": {"id": "mp-149", "formula": "Si", "name": "Si", "mode": "research"}}
 ```
 - `context`는 지금 화면에 떠 있는 구조. `id`는 payload의 `mp` 값을 그대로 넣는다 (예전 필드명 `mp`도 받는다).
-- `context.mode`: `class`(수업) 또는 `research`(연구). 서버가 질문 앞에 `[모드: 수업|연구]`를 붙이고, AI는 수업이면 학부생 눈높이로, 연구면 짧게·숫자와 모델 한계 중심으로 답한다.
+- `context.level`: `easy`(쉽게) 또는 `deep`(자세히). 서버가 질문 앞에 `[답 수준: 쉽게|자세히]`를 붙이고, AI는 쉽게면 학부생 눈높이로, 자세히면 짧게, 숫자와 모델 한계 중심으로 답한다. 예전 `context.mode`(`class`/`research`)도 받는다.
 
 응답 JSON (아래 "공통 응답")
 

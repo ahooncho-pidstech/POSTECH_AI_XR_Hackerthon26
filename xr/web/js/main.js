@@ -8,11 +8,11 @@ import { restore, initLibrary, save } from './library.js';
 const presets = await fetch('presets.json').then(r => r.json());
 presets.forEach(d => { d.preset = true; });
 DATA.push(...presets);
-const first = DATA.findIndex(d => d.key === (S.mode === 'research' ? 'Si:P 도핑' : 'Si'));
+const first = DATA.findIndex(d => d.key === 'Si');
 select(Math.max(0, first), { quiet: true });
 // 이 기기에 남겨 둔 내 작업(파일·AI·편집 구조)을 목록에 되살리고, 마지막에 보던 구조로
 const resumed = restore();
-if (S.mode === 'class' && !resumed) { S.plane = true; S.hkl = [1, 1, 1]; }
+if (!resumed) { S.plane = true; S.hkl = [1, 1, 1]; }
 initLibrary(); agent.setPersist(save);
 
 scene.init(document.getElementById('stage'));

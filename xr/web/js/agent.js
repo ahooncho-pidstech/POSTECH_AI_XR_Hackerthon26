@@ -81,7 +81,7 @@ export async function ask(text) {
   const d = cur();
   try {
     const r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, mode: S.mode, ...cmpCtx() } }) });
+      body: JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...cmpCtx() } }) });
     A.busy = ''; applyResponse(r, text);
   } catch (e) { A.busy = ''; A.err = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message; emit('agent'); }
 }
