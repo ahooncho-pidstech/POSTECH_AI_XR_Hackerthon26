@@ -2,14 +2,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { S, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state.js';
+import { S, DATA, MEAS, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state.js';
+import { buildOrbitals, hasOrb } from './orbitals.js';
+import { buildRecip } from './recip.js';
+import { buildWulff } from './measure.js';
 
 const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
 export const ACCENT = 0xd6336c;
 const ABC = ['#e03131', '#2f9e44', '#1c7ed6'];   // a·b·c 축 색 (VESTA와 같은 빨강·초록·파랑)
 export const HOME = new THREE.Vector3(0, 1.42, -0.78);   // 눈높이보다 조금 아래, 아래 패널과 겹치지 않게
 
-export let renderer, scene, camera, controls, root, model, session = null;
+export let renderer, scene, camera, controls, root, model, side, session = null;
+let pivA, pivB;
 const hooks = { frame: [], xrstart: [], xrend: [] };
 export const onFrame = f => hooks.frame.push(f);
 export const onXR = (kind, f) => hooks[kind].push(f);
@@ -30,7 +34,10 @@ export function init(el) {
   const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-3, 1, 1); scene.add(fill);
   setupTriad(); setupPick(el);
   root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // 잡고 돌리는 것
-  model = new THREE.Group(); root.add(model);                              // Å 단위, 크기 맞춤
+  // 왼쪽(또는 가운데) pivA → model, 오른쪽 pivB → side (비교·역격자·Wulff). 자동 회전은 두 피벗을 각자 제자리에서 돌린다
+  pivA = new THREE.Group(); pivB = new THREE.Group(); root.add(pivA, pivB);
+  model = new THREE.Group(); pivA.add(model);                              // Å 단위, 크기 맞춤
+  side = new THREE.Group(); pivB.add(side);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.18; controls.maxDistance = 3;
   resetView();
@@ -39,14 +46,15 @@ export function init(el) {
   const clock = new THREE.Timer();
   renderer.setAnimationLoop((t, frame) => {
     clock.update(t); const dt = Math.min(clock.getDelta(), 0.1);
-    if (S.spin && !ctrls.some(c => c.userData.grab)) root.rotateY(dt * 0.3);
+    if (S.spin && !S.proc && !zoneLocked() && !ctrls.some(c => c.userData.grab)) { pivA.rotateY(dt * 0.3); pivB.rotateY(dt * 0.3); }
+    if (procView && S.proc) { const r = procView.update(procPaused ? procPausedAt : procClock()); if (r && r.phase !== procPhase) { procPhase = r.phase; emit('proc'); } }
     if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(clock.getElapsed() * 4); for (const m of pulses) m.opacity = o; }
     if (session) xrInput(dt); else controls.update();
     for (const f of hooks.frame) f(dt, frame);
     renderer.render(scene, camera);
     if (!session) drawTriad();
   });
-  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode') build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
+  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
 }
 
 let shift = 0;
@@ -68,8 +76,10 @@ export function resetView() {
   camera.position.copy(HOME).add(new THREE.Vector3(0.28, 0.3, 1).normalize().multiplyScalar(D));
   controls.target.copy(HOME); controls.update();
   if (kindOf(cur() || {}) !== 'moire') root.rotation.set(0, 0.5, 0);
-  root.scale.setScalar(1);
+  root.scale.setScalar(1); pivA?.rotation.set(0, 0, 0); pivB?.rotation.set(0, 0, 0);
+  if (zoneLocked()) build();     // 정대축 보기는 카메라 쪽으로 다시 맞춘다
 }
+export const zoneLocked = () => !!(S.xrd && S.mtab === 'saed' && S.zone);
 
 // ---------- 그리기 ----------
 const disposeAll = g => { g.traverse(o => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map?.dispose(); m.dispose(); }); }); g.clear(); };
@@ -108,11 +118,10 @@ function buildMoire(d) {
 }
 function setTwistVisual() { if (moireTop) moireTop.rotation.z = THREE.MathUtils.degToRad(S.twist); }
 
-export function build() {
-  disposeAll(model); moireTop = null; pulses = [];
-  const d = cur(); if (!d) return;
+// 구조 하나를 그룹 tg에 그린다 (Å 단위, 크기·위치까지 맞춤). primary = 고르기·면·편집 대상(왼쪽/가운데), 아니면 비교용(오른쪽)
+// fit = 셀 대각 크기를 몇 m로 그릴지 (혼자면 0.34, 좌우로 나누면 0.25). orient = 방향을 직접 줄 때(전자회절 정대축)
+function drawStructure(d, tg, { primary = true, fit = 0.34, orient = null } = {}) {
   const k = kindOf(d);
-  if (k === 'moire') return buildMoire(d);
   // 분자: 셀 없이 데카르트 좌표(질량중심 = 원점)와 결합 목록 [i, j, 결합차수]
   const mol = k === 'molecule';
   const L = mol ? null : d.lattice.map(v3), n = !mol && S.sup ? 2 : 1, eps = 1e-3, atoms = [], seen = new Set();
@@ -138,25 +147,26 @@ export function build() {
     span = Math.max(bb.getSize(new THREE.Vector3()).length() * 0.8, 4);
   }
   // 방향: 결정은 c축을 위로(VESTA와 같은 보기), 슬랩은 표면 법선(a×b)을 위로
-  if (mol) model.quaternion.setFromEuler(new THREE.Euler(-0.32, 0.28, 0));   // 분자는 주축 정렬(평면 분자는 xy면)된 채 살짝 기울여 입체감
+  if (orient) tg.quaternion.copy(orient);
+  else if (mol) tg.quaternion.setFromEuler(new THREE.Euler(-0.32, 0.28, 0));   // 분자는 주축 정렬(평면 분자는 xy면)된 채 살짝 기울여 입체감
   else {
     const up = k === 'slab' ? L[0].clone().cross(L[1]).normalize() : new THREE.Vector3(0, 0, 1);
-    model.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+    tg.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
   }
   // 분자는 셀 테두리가 없으니 원자들이 차지하는 공 지름(+원자 반지름)을 결정 셀과 비슷한 크기(약 0.55)로
-  const sc = mol ? 0.55 / Math.max(2.5, span - 0.4) : (k === 'slab' ? 0.42 : 0.34) / span; model.scale.setScalar(sc);
-  model.position.copy(centre).applyQuaternion(model.quaternion).multiplyScalar(-sc);
+  const sc = (mol ? 0.55 / Math.max(2.5, span - 0.4) : (k === 'slab' ? 0.42 : 0.34) / span) * fit / 0.34; tg.scale.setScalar(sc);
+  tg.position.copy(centre).applyQuaternion(tg.quaternion).multiplyScalar(-sc);
   // 원자: 무광 재질 + 얇은 검은 윤곽선(뒷면을 조금 키워 그림, 논문 그림·VESTA 같은 인상, Quest에서도 가벼움)
   const sg = new THREE.SphereGeometry(1, 32, 20), olm = new THREE.MeshBasicMaterial({ color: 0x15181d, side: THREE.BackSide });
   const OL = 1 + 0.045 * Math.max(1, span / 6) ** 0.3;
-  pickables = []; lastLattice = L;
+  if (primary) { pickables = []; lastLattice = L; }
   for (const el of new Set(atoms.map(a => a.el))) {
     const list = atoms.filter(a => a.el === el), r = (d.radii?.[el] ?? .6) * (S.bonds ? .82 : 1);
     const mesh = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .55, metalness: 0 }), list.length);
     const ol = new THREE.InstancedMesh(sg, olm, list.length);
     const m = new THREE.Matrix4(); list.forEach((a, i) => { m.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, m); m.makeScale(r * OL, r * OL, r * OL).setPosition(a.p); ol.setMatrixAt(i, m); });
-    mesh.userData.atoms = list; mesh.userData.r = r; pickables.push(mesh);
-    model.add(mesh, ol);
+    if (primary) { mesh.userData.atoms = list; mesh.userData.r = r; pickables.push(mesh); }
+    tg.add(mesh, ol);
   }
   // 결함·흡착 강조: highlight 원자에 노란 껍질(깜빡임), 공공 자리에 빨간 와이어 구
   const hl = new Set(d.highlight || []);
@@ -164,16 +174,24 @@ export function build() {
     // 다른 원자에 가려도 보이도록 깊이 검사 없이 그린다 (엑스레이처럼 비치는 노란 후광)
     const hg = new THREE.SphereGeometry(1, 24, 16), hm = new THREE.MeshBasicMaterial({ color: 0xf59f00, transparent: true, opacity: .4, depthWrite: false, depthTest: false });
     pulses.push(hm);
-    atoms.filter(a => hl.has(a.j)).forEach(a => { const s = new THREE.Mesh(hg, hm); s.renderOrder = 5; s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.8); s.position.copy(a.p); model.add(s); });
+    atoms.filter(a => hl.has(a.j)).forEach(a => { const s = new THREE.Mesh(hg, hm); s.renderOrder = 5; s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.8); s.position.copy(a.p); tg.add(s); });
   }
   for (const v of d.extra?.vacancies || []) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
-    if (L) { s.position.copy(f2c(L, v.frac)); model.add(s); }
+    if (L) { s.position.copy(f2c(L, v.frac)); tg.add(s); }
   }
   // 배위 다면체 (셀 안에 드는 것만, 고르는 규칙은 coordPolyhedra)
   const poly = mol ? null : coordPolyhedra(d, L, atoms, periodic, n);
   d._poly = !!poly && poly.centers.size > 0;
-  if (S.poly && d._poly) drawPolyhedra(d, poly, poly.clip ? cellPlanes(L, n) : null);
+  if (S.poly && d._poly) drawPolyhedra(d, poly, poly.clip ? cellPlanes(L, n) : null, tg);
+  // 오비탈 (payload orb: 공유결합 골격 결정·분자)
+  if (S.orb && S.orb !== 'off' && hasOrb(d)) { const og = buildOrbitals(d, atoms, S.orb, { mo: S.mo, molecule: mol, size: mol ? 1 : 1.15 }); if (og) tg.add(og); }
+  // 측정에서 고른 원소(EELS 흡수단): 그 원소 원자에 마젠타 후광
+  if (primary && S.hlEl && S.xrd && S.mtab === 'eels' && atoms.some(a => a.el === S.hlEl)) {
+    const hm = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .4, depthWrite: false, depthTest: false }); pulses.push(hm);
+    const hg = new THREE.SphereGeometry(1, 20, 14);
+    atoms.filter(a => a.el === S.hlEl).forEach(a => { const s = new THREE.Mesh(hg, hm); s.renderOrder = 5; s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.6); s.position.copy(a.p); tg.add(s); });
+  }
   if (S.bonds) {
     const bl = [];
     if (mol) bl.push(...molBonds(d, atoms));
@@ -197,7 +215,7 @@ export function build() {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       segs.forEach(([p, r, w], i) => { const v = r.clone().sub(p), c = p.clone().add(r).multiplyScalar(.5), R1 = R0 * w; q.setFromUnitVectors(up, v.clone().normalize());
         m.compose(c, q, new THREE.Vector3(R1, v.length(), R1)); mesh.setMatrixAt(i, m); m.compose(c, q, new THREE.Vector3(R1 * 1.45, v.length(), R1 * 1.45)); ol.setMatrixAt(i, m); });
-      model.add(mesh, ol);
+      tg.add(mesh, ol);
     }
   }
   if (S.cell && k !== 'slab' && !mol) {
@@ -207,7 +225,7 @@ export function build() {
       [[0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1], [1, 1, 0, 0, 1, 0], [1, 1, 0, 1, 0, 0], [1, 1, 0, 1, 1, 1], [1, 0, 1, 0, 0, 1], [1, 0, 1, 1, 1, 1], [1, 0, 1, 1, 0, 0], [0, 1, 1, 1, 1, 1], [0, 1, 1, 0, 0, 1], [0, 1, 1, 0, 1, 0]]
         .forEach(e => pts.push(C(e[0], e[1], e[2]), C(e[3], e[4], e[5])));
     }
-    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: session && !isAR ? 0xc9ced6 : 0x30353d })));
+    tg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: session && !isAR ? 0xc9ced6 : 0x30353d })));
   }
   if (S.axes && hasSymmetry(d)) {
     const len = span * 1.55;
@@ -217,19 +235,84 @@ export function build() {
       const mk = new THREE.CylinderGeometry(span * .035, span * .035, span * .012, ax.n === 2 ? 24 : ax.n);
       [1, -1].forEach(sg => { const t = new THREE.Mesh(mk, new THREE.MeshBasicMaterial({ color: col })); if (ax.n === 2) t.scale.set(1, 1, .45); t.position.y = sg * len / 2; g.add(t); });
       const s = textSprite(lab, '#' + col.toString(16).padStart(6, '0')); s.position.y = len / 2 + span * .07; s.scale.setScalar(span * .09); g.add(s);
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.position.copy(centre); model.add(g);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.position.copy(centre); tg.add(g);
     });
-    if (d.inversion) { const s = new THREE.Mesh(new THREE.SphereGeometry(span * .025, 16, 12), new THREE.MeshBasicMaterial({ color: 0x15181d })); s.position.copy(centre); model.add(s); }
+    if (d.inversion) { const s = new THREE.Mesh(new THREE.SphereGeometry(span * .025, 16, 12), new THREE.MeshBasicMaterial({ color: 0x15181d })); s.position.copy(centre); tg.add(s); }
   }
   if (S.mirrors && hasSymmetry(d)) d.mirrors.forEach(nv => {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(span * 1.25, span * 1.25), new THREE.MeshBasicMaterial({ color: 0x339af0, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
-    p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(nv).normalize()); p.position.copy(centre); model.add(p);
+    p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(nv).normalize()); p.position.copy(centre); tg.add(p);
   });
-  if (S.plane && hasPlanes(d) && S.hkl.some(x => x)) drawPlanes(L, n);
+  if (primary && S.plane && hasPlanes(d) && S.hkl.some(x => x)) drawPlanes(L, n);
   // 구조가 바뀌면(편집으로 원자 수·순서가 바뀐 경우 포함) 고른 원자를 비운다
-  const id = [d.mp, S.sup, d.species.length, d.extra?.edit?.ops?.length || 0].join('|'); if (id !== pickId) { picks = []; pickId = id; emit('pick'); }
+  if (primary) { const id = [d.mp, S.sup, d.species.length, d.extra?.edit?.ops?.length || 0].join('|'); if (id !== pickId) { picks = []; pickId = id; emit('pick'); } }
+  return { sc, span, centre, atoms };
+}
+
+// 오른쪽에 무엇을 나란히 그릴지: 비교 구조 > 역격자 > (SEM) Wulff 입자 모양
+const semData = d => { const m = MEAS[`${d.mp}|sem|`]; return m && m !== 'loading' && m.wulff?.tri?.length ? m : null; };
+export function sideMode(d = cur()) {
+  if (!d || S.proc || kindOf(d) === 'moire') return null;
+  const c = S.cmp && DATA.find(x => x.mp === S.cmp);
+  if (c && c !== d && kindOf(c) !== 'moire') return 'compare';
+  if (S.recip && Array.isArray(d.lattice)) return 'recip';
+  if (S.xrd && S.mtab === 'sem' && semData(d)) return 'wulff';
+  return null;
+}
+function layout(mode) {
+  const x = mode ? 0.2 : 0;
+  pivA.position.set(-x, 0, 0); pivB.position.set(x, 0, 0); pivB.visible = !!mode;
+  pivB.rotation.copy(pivA.rotation);
+}
+const place = (g, R, s) => { g.scale.setScalar(s); g.position.copy(R.centre).applyQuaternion(g.quaternion).multiplyScalar(-s); };
+// 전자회절: 정대축 [uvw]가 카메라를 향하게 (빔 방향 = 보는 방향)
+function zoneOrient(d) {
+  if (!(S.xrd && S.mtab === 'saed' && S.zone && Array.isArray(d.lattice))) return null;
+  const L = d.lattice.map(v3), z = L[0].clone().multiplyScalar(S.zone[0]).add(L[1].clone().multiplyScalar(S.zone[1])).add(L[2].clone().multiplyScalar(S.zone[2])).normalize();
+  root.updateWorldMatrix(true, true);
+  const toCam = (session ? camera.getWorldPosition(new THREE.Vector3()) : camera.position.clone()).sub(pivA.getWorldPosition(new THREE.Vector3())).normalize();
+  toCam.applyQuaternion(pivA.getWorldQuaternion(new THREE.Quaternion()).invert());
+  return new THREE.Quaternion().setFromUnitVectors(z, toCam);
+}
+
+export function build() {
+  if (S.proc && procView?.proc === S.proc) return;            // 공정 애니메이션은 표시 옵션과 무관: 그대로 둔다
+  disposeAll(model); disposeAll(side); moireTop = null; pulses = [];
+  if (procView) { procView = null; emit('proc'); }
+  const d = cur(); if (!d) return;
+  if (S.proc) { layout(null); return buildProc(S.proc); }
+  const k = kindOf(d);
+  if (k === 'moire') { layout(null); return buildMoire(d); }
+  const mode = sideMode(d); layout(mode);
+  const fit = mode ? 0.25 : 0.34;
+  const A = drawStructure(d, model, { primary: true, fit, orient: zoneOrient(d) });
+  if (mode === 'compare') {           // 같은 Å 축척으로 나란히
+    const B = drawStructure(DATA.find(x => x.mp === S.cmp), side, { primary: false, fit });
+    const s = Math.min(A.sc, B.sc); place(model, A, s); place(side, B, s);
+  } else if (mode === 'recip') {      // 결정과 같은 방향으로 돌린 역격자
+    const r = buildRecip(d, { hkl: S.plane && S.hkl.some(x => x) ? S.hkl : null, zone: S.xrd && S.mtab === 'saed' ? S.zone : null, dark: !!session && !isAR, label: textSprite });
+    side.add(r.group); side.quaternion.copy(model.quaternion); side.scale.setScalar(0.4 / r.span); side.position.set(0, 0, 0);
+  } else if (mode === 'wulff') {
+    const w = buildWulff(semData(d), S.msel); if (w) { side.add(w); side.scale.setScalar(0.17); side.position.set(0, 0, 0); side.quaternion.copy(model.quaternion); }   // 결정과 같은 데카르트 방향
+  }
   pickMarks();
 }
+
+// 공정 애니메이션 (ALD·스퍼터링): 구조 대신 가운데에 개념도
+let procView = null, procT0 = 0, procPhase = -1, procPaused = false, procPausedAt = 0;
+export function procPlay(on) { if (on === procPaused) { if (on) { procT0 = performance.now() - procPausedAt * 1000; procPaused = false; } else { procPausedAt = procClock(); procPaused = true; } emit('proc'); } }
+export function procRestart() { procT0 = performance.now(); procPausedAt = 0; procPhase = -1; emit('proc'); }
+export const procState = () => ({ view: procView, paused: procPaused, phase: procPhase, t: procPaused ? procPausedAt : procClock() });
+function buildProc(proc) {
+  import('./process.js').then(m => {
+    if (S.proc !== proc) return;
+    procView = m.buildProcess(proc); procT0 = performance.now();
+    disposeAll(model); disposeAll(side); model.add(procView.group); model.scale.setScalar(0.62); model.position.set(0, 0, 0); model.quaternion.identity();
+    procView.proc = proc; emit('proc');
+  }).catch(e => console.error('공정 그림 실패', e));
+}
+export const procClock = () => (performance.now() - procT0) / 1000;
+
 
 function drawPlanes(L, n) {
   const hk = S.hkl, corners = [];
@@ -369,9 +452,9 @@ function setupTriad() {
 }
 const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 function drawTriad() {
-  const d = cur(); if (!d || !lastLattice || kindOf(d) === 'moire') return;
+  const d = cur(); if (!d || !lastLattice || kindOf(d) === 'moire' || S.proc || kindOf(d) === 'molecule') return;
   // 결정 방향(root·model 회전) → 카메라 시점 기준으로 돌린 a·b·c
-  const rq = root.getWorldQuaternion(new THREE.Quaternion()).multiply(model.quaternion);
+  const rq = model.getWorldQuaternion(new THREE.Quaternion());
   const vq = camera.quaternion.clone().invert().multiply(rq);
   lastLattice.forEach((v, i) => { const dir = v.clone().normalize().applyQuaternion(vq); triAxes[i].quaternion.setFromUnitVectors(_up, dir); });
   const S0 = 76, pr = renderer.getPixelRatio();
@@ -459,9 +542,9 @@ function cellPlanes(L, n) {
   }
   return out;
 }
-function drawPolyhedra(d, poly, local) {
+function drawPolyhedra(d, poly, local, tg = model) {
   const world = local ? local.map(p => p.clone()) : null;
-  const sync = () => { model.updateWorldMatrix(true, false); local.forEach((p, i) => world[i].copy(p).applyMatrix4(model.matrixWorld)); };
+  const sync = () => { tg.updateWorldMatrix(true, false); local.forEach((p, i) => world[i].copy(p).applyMatrix4(tg.matrixWorld)); };
   const byEl = {};
   for (const ph of poly.list) (byEl[ph.el] ??= []).push(ph);
   for (const [el, list] of Object.entries(byEl)) {
@@ -475,6 +558,6 @@ function drawPolyhedra(d, poly, local) {
     const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .6, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false, flatShading: true, clippingPlanes: world }));
     const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edges), new THREE.LineBasicMaterial({ color: col.clone().multiplyScalar(.55), clippingPlanes: world }));
     if (world) mesh.onBeforeRender = line.onBeforeRender = sync;
-    model.add(mesh, line);
+    tg.add(mesh, line);
   }
 }

@@ -4,7 +4,7 @@
 서버 쪽 코드: `xr/server.py` (에이전트·엔드포인트), `xr/builder.py` (구조 생성·분석), `xr/crystal.py` (payload),
 `xr/measure.py` (측정 시뮬레이션), `molecule.py` (PubChem 분자), `recipes.py` (합성·증착 레시피, 공정 애니메이션).
 
-> **main 병합으로 서버에 들어왔지만 아직 화면(`xr/web/js/`)이 쓰지 않는 것**은 ⏳로 표시했다. 이식 계획은 `docs/merge-notes.md`.
+> 화면(`xr/web/js/`)이 아직 직접 부르지 않는 것은 ⏳로 표시했다 (분자는 AI 답변·파일 올리기로 들어온다). main에서 이식한 기능의 화면 쪽 설명은 `docs/merge-notes.md`.
 
 `APP_TOKEN`이 설정돼 있으면 모든 `/api/*` 요청(health 제외)에 `X-App-Token` 헤더나 `?token=`이 필요하다.
 
@@ -61,7 +61,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 응답 `{"query": {"kind": "formula|chemsys|mp", "value": "GaN", "via": "질화갈륨"?}, "total": 44, "candidates": [{"mp_id", "formula", "spacegroup", "sg_number", "system", "e_hull"(eV/atom), "stable", "theoretical", "nsites", "band_gap", "named"}]}` — E_hull 순 최대 12개, 서버 메모리에 캐시. 해석할 수 없는 검색어는 `400`(예시를 담은 한국어 안내), MP 연결 실패는 `502`.
 
 ### `GET /api/structure/{mp_id}` — MP 구조 하나 (payload, `extra.xrd` 포함)
-### ⏳ `GET /api/measure/{mp_id}?kind=xrd|saed|eels|sem&zone=u,v,w` — 측정 시뮬레이션 (MP 결정만)
+### `GET /api/measure/{mp_id}?kind=xrd|saed|eels|sem&zone=u,v,w` — 측정 시뮬레이션 (MP 결정만)
 - `xrd`: `{kind, wavelength:1.5406, range:[10,90], peaks:[{tt, I, d, hkl, fam, mult}], note}` (Cu Kα1. payload `extra.xrd`와 필드 이름이 다르다: `tt`/`I`/`mult` ↔ `two_theta`/`intensity`/`multiplicity`)
 - `saed`: `{kind, zone, zone_cart, zones:[[u,v,w],...], voltage_kV, gmax, spots:[{hkl, g:[x,y] Å⁻¹, I, d}], note}`
 - `eels`: `{kind, plasmon, edges:[{el, edge, onset_eV, x, y}], missing, note}`
@@ -78,7 +78,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
   "structures": [payload, ...],   // 이번 턴에 새로 만들었거나 다시 띄운 구조들
   "show": "mp-149/defect1",       // 화면에 띄울 구조 id (payload.mp). null이면 그대로
   "view": {"plane": [1,1,1], "xrd": true, "bonds": true, ...},  // 바뀐 표시 옵션만
-  "process": null,                // ⏳ 공정 애니메이션 (show_process). 아래 참고
+  "process": null,                // 공정 애니메이션 (show_process). 아래 참고
   "session": "세션 id"
 }
 ```
@@ -96,13 +96,13 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `spin` | bool | 자동 회전 |
 | `xrd` | bool | **새로 추가.** XRD 패턴 패널 열기 (데이터는 payload `extra.xrd`) |
 | `twist` | number | **새로 추가.** 모아레 꼬임각(도) |
-| ⏳ `orbitals` | `off`·`hybrid`·`pi`·`mo` | 오비탈 보기 (payload `orb`, 분자는 `huckel`도) |
-| ⏳ `mo` | int | `orbitals: mo`일 때 ψ 번호 (1부터) |
-| ⏳ `compare` | id 또는 `""` | 오른쪽에 나란히 띄울 두 번째 구조 (`""`면 끄기) |
-| ⏳ `reciprocal` | bool | 결정 옆에 역격자(k 공간) |
-| ⏳ `measure` | `{kind, zone, select: {hkl:[h,k,l]} \| {el:"Ti"} \| null}` | 측정 차트 열기. 데이터는 화면이 `/api/measure`로 받는다 |
+| `orbitals` | `off`·`hybrid`·`pi`·`mo` | 오비탈 보기 (payload `orb`, 분자는 `huckel`도) |
+| `mo` | int | `orbitals: mo`일 때 ψ 번호 (1부터) |
+| `compare` | id 또는 `""` | 오른쪽에 나란히 띄울 두 번째 구조 (`""`면 끄기) |
+| `reciprocal` | bool | 결정 옆에 역격자(k 공간) |
+| `measure` | `{kind, zone, select: {hkl:[h,k,l]} \| {el:"Ti"} \| null}` | 측정 차트 열기. 데이터는 화면이 `/api/measure`로 받는다 |
 
-### ⏳ `process` (공정 애니메이션)
+### `process` (공정 애니메이션)
 - ALD: `{method:"ald", material, process_id, steps:[{kind:"metal"|"co"|..., name, center, ligands, lig_el, byproducts, plasma...}], film, metal, refs, source, colors}`
 - 스퍼터링: `{method:"sputter", material, target, gases, reactive, film, colors}` (조건 수치 없음, 원리 그림)
 
@@ -113,7 +113,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 |---|---|---|
 | `mp` | `"mp-149"`, `"upload1"`, `"mp-149/defect1"`, `"mp-149/edit1"` | 구조 id (목록·전환·context 키). MP가 아닌 구조도 이 필드를 id로 쓴다 |
 | **`id`** | 위와 같음 | `mp`와 같은 값 (새 화면에서는 이걸 써도 됨) |
-| **`kind`** | `bulk` · `upload` · `supercell` · `defect` · `slab` · `moire` · ⏳`molecule` | 구조 종류. 화면 구성·아이콘·설명에 사용 |
+| **`kind`** | `bulk` · `upload` · `supercell` · `defect` · `slab` · `moire` · `molecule` | 구조 종류. 화면 구성·아이콘·설명에 사용 |
 | `name`, `formula`, `source` | | 이름·화학식·출처 (`"업로드: x.cif"` 등) |
 | `cell_kind` | `conventional` · `primitive` · `as_is` | `as_is`면 받은 셀을 그대로 그림 (결함·슬랩·업로드) |
 | `lattice`, `abc`, `angles`, `species`, `Z`, `frac` | | 셀과 원자 (분수좌표) |
@@ -129,10 +129,10 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | **`extra.edit`** | `{"root":"mp-149","ops":[{"op":"supercell","scale":[2,2,2]},{"op":"sub","site":3,"to":"P","root":true}],"scale":[2,2,2]}` | 직접 편집으로 만든 구조: 뿌리 구조 id와 편집 목록 (`/api/edit`) |
 | **`extra.slab`** | `{"miller":[1,1,1],"layers":4,"vacuum":12,"adsorbate":"CO","site":"hollow","polar":false}` | 슬랩 정보 |
 
-| ⏳ `orb` | `[{h:"sp3", s:[[x,y,z],...], l:[...], p:[...]} \| null, ...]` | 원자별 혼성 오비탈 방향 (σ·비공유쌍·p). C·Si·B·N·Ge 공유결합 골격이 있는 `bulk`에만 (없으면 필드 없음) |
+| `orb` | `[{h:"sp3", s:[[x,y,z],...], l:[...], p:[...]} \| null, ...]` | 원자별 혼성 오비탈 방향 (σ·비공유쌍·p). C·Si·B·N·Ge 공유결합 골격이 있는 `bulk`에만 (없으면 필드 없음) |
 | **`extra.moire`** | `{"material":"graphene","a":2.46,"interlayer":3.35,"basis":[["C",0,0,0],["C",0.333,0.333,0]],"angle":5,"period":28.2,"radius":60,"magic_angle":1.08}` | 모아레: 화면이 직접 원판 두 장을 그리고 위층만 돌린다. `basis`는 (원소, f1, f2, z Å), 육방 격자 a1=(a,0), a2=(a/2, a√3/2). 주기 L = a/(2 sin(θ/2)) |
 
-### ⏳ 분자 payload (`kind: molecule`, `crystal.molecule_payload`)
+### 분자 payload (`kind: molecule`, `crystal.molecule_payload`)
 결정과 달리 `lattice`·`frac`·`abc`·`angles`·`cell_kind`·`spacegroup`이 없다. `xyz`(Å, 질량중심 원점·주축 정렬), `bonds`가 **`[[i, j, 차수], ...]` 목록**(결정의 `{"A-B": 거리}`와 타입이 다름),
 `orb`(원자별), `huckel: {atoms, x, C, ne, homo} | null`, `hyb_text`, `props: {mw, iupac, smiles, charge}`, `pointgroup`·`axes`·`mirrors`(분자 점군), Jmol 색, 반지름 0.8배. `mp`/`id`는 `cid-241` 꼴.
 
@@ -156,10 +156,10 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | "Pt(111) 표면에 CO 올려줘" | get_material(Pt) → make_slab | 슬랩 + CO 강조 |
 | 파일 올리기 | analyze_structure | 업로드 구조 + 해석 |
 | "꼬인 이중층 그래핀 보여줘" / "매직각으로 돌려줘" | make_moire / set_view(twist=1.08) | 모아레 원판 |
-| ⏳ "벤젠 π 오비탈 보여줘" | get_molecule → set_view(orbitals=pi) | 분자 + p 오비탈 |
-| ⏳ "다이아몬드 [110] 전자회절" / "TiO2 EELS" | get_material → simulate_measurement | 측정 차트 |
-| ⏳ "HfO2 ALD 과정 보여줘" | search_recipes → show_process | ALD 애니메이션 |
-| ⏳ "루타일이랑 아나타제 같이" | get_material ×2 → set_view(compare) | 나란히 |
-| ⏳ "역격자 보여줘" | set_view(reciprocal=true) | 결정 옆 역격자 |
+| "벤젠 π 오비탈 보여줘" | get_molecule → set_view(orbitals=pi) | 분자 + p 오비탈 |
+| "다이아몬드 [110] 전자회절" / "TiO2 EELS" | get_material → simulate_measurement | 측정 차트 |
+| "HfO2 ALD 과정 보여줘" | search_recipes → show_process | ALD 애니메이션 |
+| "루타일이랑 아나타제 같이" | get_material ×2 → set_view(compare) | 나란히 |
+| "역격자 보여줘" | set_view(reciprocal=true) | 결정 옆 역격자 |
 
 생성 구조는 구조 완화(DFT)를 하지 않은 기하학적 모델이다. AI는 답변에서 이 점을 한 번 밝힌다.

@@ -8,13 +8,21 @@ import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
 import { suggest, isElement, normSym } from './elements.js';
 import * as lib from './library.js';
+import { ORB_MODES, hasOrb, orbLegend, ORB_NOTE, moLevels, moEnergy, moLabel } from './orbitals.js';
+import { MEAS_KINDS, svgSAED, svgEELS, svgSEM, measCaption } from './measure.js';
+import { recipInfo } from './recip.js';
+import { MEAS } from './state.js';
+import * as sc3 from './scene.js';
+const isMP = d => /^mp-\d+$/.test(d?.mp || '');
+const hasMeas = d => hasXRD(d) || (isMP(d) && ['bulk', 'upload'].includes(kindOf(d)));
+const canRecip = d => Array.isArray(d?.lattice) && kindOf(d) !== 'moire';
 
 export const ic = (n, s = 18, cls = '') => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
-const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/-(\d)/g, '<span class="ob">$1</span>')}</span>`;
+const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/[-−](\d)/g, '<span class="ob">$1</span>')}</span>`;
 let scene3d, ui = { right: 'ai', lesson: null, menu: false, exp: false, edit: null, rm: null, fq: '' };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
@@ -51,6 +59,8 @@ export function initWeb(sceneApi) {
     if (kind === 'agent') { renderAI(); renderServer(); if (A.busy && narrow.matches && document.body.dataset.sheet !== 'ai') { document.body.dataset.sheet = 'ai'; renderPanes(); } return; }
     if (kind === 'twist' || kind === 'twist-live') return updateTwist();
     if (kind === 'view') { renderTools(); renderDrawer(); renderLegend(); renderInfo(); return; }
+    if (kind === 'measure') { renderDrawer(); renderLegend(); return; }
+    if (kind === 'proc') { renderTitle(); renderTools(); renderDrawer(); renderLegend(); renderStatus(); renderPanes(); return; }
     renderAll();
   });
   renderAll();
@@ -78,7 +88,7 @@ export function setXRButtons({ vr, ar }) {
 // ---------- 패널 전환 (넓은 화면: 오른쪽 탭 / 좁은 화면: 아래·옆 시트 탭) ----------
 function sheetPages() {
   const d = cur(), p = [['ai', 'AI'], ['lib', '구조'], ['info', '속성']];
-  if (phone.matches) { if (kindOf(d) === 'moire') p.push(['xrd', '꼬임각']); else if (hasXRD(d)) p.push(['xrd', 'XRD']); else if (hasPlanes(d)) p.push(['xrd', 'Miller 면']); }
+  if (phone.matches) { if (S.proc) p.push(['xrd', '공정']); else if (kindOf(d) === 'moire') p.push(['xrd', '꼬임각']); else if (hasMeas(d)) p.push(['xrd', isMP(d) ? '측정' : 'XRD']); else if (hasPlanes(d)) p.push(['xrd', 'Miller 면']); }
   return p;
 }
 function renderPanes() {
@@ -101,7 +111,9 @@ const item = (d, i) => {
   const L = label(d), k = kindOf(d), on = S.i === i && !ui.lesson;
   const r = k === 'moire' ? `<span class="f">θ</span> ${d.extra.moire.angle}°` : k === 'molecule' ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '') : SG(d.spacegroup);
   const name = k === 'bulk' ? esc(L.sub) : k === 'moire' ? '' : '';
-  return `<button class="li ${on ? 'on' : ''}" data-act="sel:${i}"><b>${F(L.fHTML)}</b><span class="nm">${name}</span><span class="r">${r}</span>${on && k !== 'bulk' ? `<small>${L.subHTML}</small>` : ''}</button>`;
+  const cmp = !on && k !== 'moire' && cur() && kindOf(cur()) !== 'moire' && !S.proc
+    ? `<button class="cmpb ${S.cmp === d.mp ? 'on' : ''}" data-act="cmp:${esc(d.mp)}" title="${S.cmp === d.mp ? '비교 끄기' : '지금 구조 오른쪽에 나란히 띄워 비교'}">${S.cmp === d.mp ? '비교 중' : '비교'}</button>` : '';
+  return `<div class="lr">${cmp}<button class="li ${on ? 'on' : ''}" data-act="sel:${i}"><b>${F(L.fHTML)}</b><span class="nm">${name}</span><span class="r">${r}</span>${on && k !== 'bulk' ? `<small>${L.subHTML}</small>` : ''}</button></div>`;
 };
 const group = (title, rows, extra = '') => rows ? `<div class="grp"><div class="sec">${title}${extra}</div>${rows}</div>` : '';
 function renderLib() {
@@ -241,6 +253,11 @@ function molInfo(d, Fx, sec, kv) {
 // ---------- 가운데 위: 제목 + 도구 ----------
 function renderTitle() {
   const d = cur(), k = kindOf(d), L = label(d);
+  if (S.proc) {
+    const pv = sc3.procState().view, t = pv?.title || (S.proc.method === 'ald' ? 'ALD 공정' : '스퍼터링 공정');
+    $('title').innerHTML = `<h1><span class="ko">${esc(t)}</span></h1><span class="meta">${esc(pv?.sub || '')}</span><button class="btn sm ghost" data-act="proc-close">${ic('x', 13)}구조로 돌아가기</button>`;
+    document.title = `${t} — Crystal XR`; return;
+  }
   const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join(' · ') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' || k === 'upload' ? `<span class="f"><i>a</i></span> = ${d.abc[0].toFixed(3)} Å${d.system && d.system !== '입방정' ? `, <span class="f"><i>c</i></span> = ${d.abc[2].toFixed(3)} Å` : ''}` : L.subHTML;
   $('title').innerHTML = `<h1>${F(L.fHTML)}</h1>${k === 'molecule' ? '' : SG(d.spacegroup)}<span class="meta">${meta}</span>`;
   document.title = `${L.f} — Crystal XR`;
@@ -250,13 +267,23 @@ function renderTools() {
   const tg = (act, icon, text, on, dis = false) => `<button class="tb ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${!!on}" ${dis ? 'disabled' : ''}>${ic(icon, 15)}<span>${text}</span></button>`;
   const chk = (key, text, dis = false) => `<button class="mi" role="menuitemcheckbox" aria-checked="${!!S[key]}" data-act="t:${key}" ${dis ? 'disabled' : ''}><span class="box">${S[key] ? ic('check', 13) : ''}</span>${text}</button>`;
   let h = '';
+  if (S.proc) {
+    const st = sc3.procState();
+    $('tools').innerHTML = `<button class="tb" data-act="proc-play">${ic(st.paused ? 'play' : 'pause', 15)}<span>${st.paused ? '재생' : '멈춤'}</span></button><button class="tb" data-act="proc-restart">${ic('rotate-ccw', 15)}<span>처음부터</span></button>`
+      + `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
+    return;
+  }
   if (k !== 'moire') {
     h += `<div class="menu-wrap"><button class="tb ${ui.menu ? 'on' : ''}" data-act="menu" aria-haspopup="true" aria-expanded="${ui.menu}">${ic('sliders-horizontal', 15)}<span>표시</span>${ic('chevron-down', 13)}</button>`;
     if (ui.menu) h += `<div class="menu" role="menu">${(k === 'molecule' ? '' : chk('cell', '단위격자', k === 'slab'))}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '배위 다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
-      + (sym ? `<hr>${chk('axes', '회전축')}${chk('mirrors', '거울면')}` : '') + `<hr>${chk('spin', '자동 회전')}</div>`;
+      + (sym ? `<hr>${chk('axes', '회전축')}${chk('mirrors', '거울면')}` : '')
+      + (hasOrb(d) ? `<hr><div class="mrow"><span>오비탈</span><span class="seg">${ORB_MODES(d).map(([m, t]) => `<button class="${S.orb === m ? 'on' : ''}" data-act="orb:${m}">${t}</button>`).join('')}</span></div>` : '')
+      + (canRecip(d) ? `<hr>${chk('recip', '역격자 (k 공간) 나란히')}` : '')
+      + `<hr>${chk('spin', '자동 회전')}</div>`;
     h += `</div>`;
     if (hasPlanes(d)) h += tg('t:plane', 'layers', 'Miller 면', S.plane);
-    if (hasXRD(d)) h += tg('t:xrd', 'chart-column', 'XRD', S.xrd);
+    if (hasMeas(d)) h += tg('t:xrd', 'chart-column', isMP(d) ? '측정' : 'XRD', S.xrd);
+    if (hasOrb(d) && !ui.menu) h += tg(`orb:${S.orb === 'off' ? (d.huckel ? 'mo' : 'hybrid') : 'off'}`, 'atom', '오비탈', S.orb !== 'off');
   } else h += tg('t:spin', 'rotate-3d', '자동 회전', S.spin);
   if (lib.exportable(d)) {
     const ed = agent.edited(d) || d.extra?.changes?.length;
@@ -276,13 +303,22 @@ function renderTools() {
 function renderLegend() {
   const d = cur(), Fx = facts(d);
   const els = kindOf(d) === 'moire' ? [] : [...new Set(d.species)].map(e => `<span><i style="background:${d.colors?.[e] || '#ccc'}"></i>${esc(e)}</span>`);
-  $('legend').innerHTML = els.join('') + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+  if (S.proc) { const pv = sc3.procState().view; $('legend').innerHTML = (pv?.legend || []).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); $('sidecap').hidden = true; return; }
+  const orb = S.orb !== 'off' && hasOrb(d) ? orbLegend(d, S.orb).map(([c, t]) => `<span class="ob"><i style="background:${c}"></i>${esc(t)}</span>`).join('') : '';
+  $('legend').innerHTML = els.join('') + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') + orb;
+  // 좌우로 나눠 그릴 때: 무엇이 어느 쪽인지
+  const mode = sc3.sideMode(d), cap = $('sidecap'), c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
+  cap.hidden = !mode;
+  if (mode === 'compare') cap.innerHTML = `<span><b class="nb">1</b>${F(label(d).fHTML)}</span><span><b class="nb">2</b>${F(label(c2).fHTML)} <span class="dim">같은 축척</span></span><button class="ib sm" data-act="cmp:${esc(S.cmp)}" title="비교 끄기" aria-label="비교 끄기">${ic('x', 13)}</button>`;
+  else if (mode === 'recip') cap.innerHTML = `<span>실공간 (결정)</span><span>역공간 (k) <span class="dim">점 = (hkl) 면, 크기 = |F|</span></span><button class="ib sm" data-act="t:recip" title="역격자 끄기" aria-label="역격자 끄기">${ic('x', 13)}</button>`;
+  else if (mode === 'wulff') cap.innerHTML = `<span>결정 구조</span><span>Wulff 평형 입자 모양 <span class="dim">표면 에너지 최소</span></span>`;
 }
 // 상태줄: 고른 원자 → 좌표·거리·각도
 function renderStatus() {
   const p = scene3d.picked?.() || [], d = cur(), at = a => `<b>${esc(a.el)}${a.j + 1}</b>`;
   let h = '';
-  if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
+  if (S.proc) h = `<span>공정 개념도</span><span class="hint">끌어서 돌려 볼 수 있습니다</span>`;
+  else if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
   else if (!p.length) h = `<span>원자 ${d.species.length}개</span><span class="hint">원자를 누르면 좌표·편집, 두 개는 거리, 세 개는 각도</span>`;
   else {
     if (p.length === 1) h = `<span>${at(p[0])}</span><span>${p[0].cart ? `(${p[0].f.map(x => x.toFixed(3)).join(', ')}) Å` : `(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})`}</span>`;
@@ -356,12 +392,15 @@ const closeBtn = act => `<button class="ib sm close" data-act="${act}" aria-labe
 function renderDrawer() {
   const d = cur(), k = kindOf(d), dr = $('drawer');
   let show = false, h = '';
-  if (k === 'moire') {
+  if (S.proc) { show = true; h = procDrawer(); }
+  else if (k === 'molecule' && S.orb === 'mo' && d.huckel) { show = true; h = moDrawer(d); }
+  else if (hasMeas(d) && S.xrd && S.mtab !== 'xrd' && isMP(d)) { show = true; h = measDrawer(d); }
+  else if (k === 'moire') {
     show = true;
     h = `<div class="dh"><h3>꼬임각 <span class="f"><i>θ</i></span></h3><span class="big" id="twv"></span><input type="range" id="twr" min="0" max="30" step="0.05" aria-label="꼬임각"><span class="presets">${[[1.08, '매직각 1.08°'], [5, '5°'], [21.79, '21.79°']].map(([v, t]) => `<button data-act="twist:${v}" data-tw="${v}">${t}</button>`).join('')}</span></div>`;
   } else if (hasXRD(d) && S.xrd) {
     show = true;
-    h = `<div class="dh"><h3>XRD</h3><span class="sub">Cu Kα · λ = 1.5406 Å</span>${hklField()}${readout()}${closeBtn('t:xrd')}</div>${xrdSVG(d)}`;
+    h = `<div class="dh">${isMP(d) ? mtabs() : '<h3>XRD</h3>'}<span class="sub">Cu Kα · λ = 1.5406 Å</span>${hklField()}${readout()}${closeBtn('t:xrd')}</div>${xrdSVG(d)}`;
   } else if (hasPlanes(d) && (S.plane || phone.matches)) {
     show = true;
     h = `<div class="dh"><h3>Miller 면</h3>${hklField()}${readout()}${S.plane ? closeBtn('t:plane') : ''}</div>`;
@@ -376,8 +415,66 @@ function renderDrawer() {
     const apply = () => { const v = parseHKL(hk.value); if (v) setPlane(v); else hk.classList.add('bad'); };
     hk.addEventListener('change', apply); hk.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); hk.blur(); } });
   }
+  const ms = dr.querySelector('.msvg[data-kind]');   // 측정 차트도 실제 폭으로
+  if (ms && ms.clientWidth && Math.abs(ms.clientWidth - +ms.dataset.w) > 4) ms.innerHTML = measSVG(d, ms.dataset.kind, ms.clientWidth);
   dr.querySelectorAll('.pk').forEach(p => p.addEventListener('click', () => setPlane(p.dataset.hkl.split(',').map(Number))));
 }
+// ---------- 측정 (TEM 회절 · EELS · SEM): 서버 /api/measure, MP 결정만 ----------
+const mtabs = () => `<span class="seg mtabs" role="tablist">${MEAS_KINDS.map(([k, t]) => `<button role="tab" aria-selected="${S.mtab === k}" class="${S.mtab === k ? 'on' : ''}" data-act="mtab:${k}">${t}</button>`).join('')}</span>`;
+const mdata = (d, kind) => MEAS[agent.measKey(d.mp, kind, S.zone)];
+const chartH = () => phone.matches ? 190 : innerHeight < 800 ? 170 : 210;
+function measSVG(d, kind, w) {
+  const m = mdata(d, kind); if (!m || m === 'loading' || m.error) return '';
+  const o = { w: Math.round(w), h: chartH(), hex: isHex(d) };
+  return kind === 'saed' ? svgSAED(m, S.msel, o) : kind === 'eels' ? svgEELS(m, S.msel, o) : svgSEM(m, S.msel, o) || `<p class="mnote">${esc(m.note || 'MP에 표면 에너지 계산이 없어 입자 모양을 그릴 수 없습니다.')}</p>`;
+}
+function measDrawer(d) {
+  const kind = S.mtab, m = mdata(d, kind);
+  if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
+  let zones = '';
+  if (kind === 'saed') {
+    const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = S.zone || [0, 0, 1];
+    zones = `<span class="seg zones" title="정대축 [uvw] = 전자빔 방향. 결정이 그 방향으로 돌아갑니다">${Z.map(v => `<button class="${v.join() === z.join() ? 'on' : ''}" data-act="zone:${v.join(',')}"><span class="f">[${v.map(x => x < 0 ? `<span class="ob">${-x}</span>` : x).join('')}]</span></button>`).join('')}</span>`;
+  }
+  const pick = S.msel?.hkl ? `<span class="readout"><span>고른 면 ${HKL(S.msel.hkl, d)}</span></span>` : S.msel?.el ? `<span class="readout"><span>고른 원소 <b class="f">${esc(S.msel.el)}</b> · 결정에 표시</span></span>` : `<span class="readout dim">${kind === 'eels' ? '흡수단을 누르면 그 원소 원자를 표시' : '점·면을 누르면 결정에 그 면을 표시'}</span>`;
+  const head = `<div class="dh">${mtabs()}${zones}${pick}${closeBtn('t:xrd')}</div>`;
+  if (A.online === false && !(m && m !== 'loading' && !m.error)) return head + `<p class="mnote">이 계산은 서버(Materials Project)가 있어야 합니다. 서버가 켜지면 바로 그려집니다.</p>`;
+  if (!m || m === 'loading') return head + `<p class="mnote busy"><span class="spin"></span>${{ saed: '전자회절 무늬', eels: 'EELS 스펙트럼', sem: '입자 모양' }[kind]} 계산 중… (처음 한 번만 몇 초)</p>`;
+  if (m.error) return head + `<p class="mnote bad">${esc(m.error)} <button class="ask-link" data-act="mretry">다시 시도</button></p>`;
+  return head + `<div class="msvg" data-kind="${kind}" data-w="900">${measSVG(d, kind, 900)}</div><p class="mcap">${esc(measCaption(kind, m))}</p>`;
+}
+// 분자 π MO 에너지 준위 (Hückel): 아래 = 낮은 에너지(β < 0 이라 x가 클수록 아래), 누르면 그 ψ를 3D에
+function moDrawer(d) {
+  const L = moLevels(d), W = 520, H = chartH() - 30, x0 = 70, y0 = 14, y1 = H - 16;
+  const xs = L.map(l => l.x), hi = Math.max(...xs), lo = Math.min(...xs), Y = x => hi === lo ? (y0 + y1) / 2 : y0 + (hi - x) / (hi - lo) * (y1 - y0);
+  const groups = []; L.forEach(l => { const g = groups.find(g => Math.abs(g.x - l.x) < 1e-3); if (g) g.ls.push(l); else groups.push({ x: l.x, ls: [l] }); });
+  let s = `<svg class="mo" viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="π 분자오비탈 에너지 준위">`;
+  s += `<line x1="${x0 - 18}" y1="${y0}" x2="${x0 - 18}" y2="${y1}" stroke="#868e99"/><text x="${x0 - 24}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="#868e99">E</text>`;
+  for (const g of groups) {
+    const y = Y(g.x), n = g.ls.length, w = 54, gap = 10, tot = n * w + (n - 1) * gap, xa = 200 - tot / 2;
+    s += `<text x="${x0 - 26}" y="${y + 4}" text-anchor="end" font-size="11" fill="#4b525c" font-family="'STIX Two Text', serif">${moEnergy(g.x).replace('α ', 'α').replace(/β$/, 'β')}</text>`;
+    g.ls.forEach((l, i) => {
+      const xa1 = xa + i * (w + gap), on = S.mo === l.k, col = on ? '#d6336c' : l.occ ? '#15181d' : '#868e99';
+      s += `<g class="lv" data-act="mo:${l.k}"><rect x="${xa1 - 4}" y="${y - 12}" width="${w + 8}" height="22" fill="transparent"/><line x1="${xa1}" y1="${y}" x2="${xa1 + w}" y2="${y}" stroke="${col}" stroke-width="${on ? 3 : 2}"/>`
+        + (l.occ ? `<text x="${xa1 + w / 2}" y="${y - 3}" text-anchor="middle" font-size="12" fill="${col}">↑↓</text>` : '') + `</g>`;
+      if (l.tag) s += `<text x="${xa + tot + 10}" y="${y + 4}" font-size="11" font-weight="700" fill="${on ? '#d6336c' : '#4b525c'}">${l.tag}</text>`;
+    });
+  }
+  s += `</svg>`;
+  const k = S.mo, n = L.length;
+  return `<div class="dh"><h3>π 분자오비탈</h3><span class="sub">Hückel · 준위를 누르면 3D에 표시</span><span class="readout"><b>${esc(moLabel(d, k))}</b></span>`
+    + `<span class="seg"><button data-act="mo:${Math.max(0, k - 1)}" ${k ? '' : 'disabled'} aria-label="아래 준위">${ic('chevron-down', 13)}</button><button data-act="mo:${Math.min(n - 1, k + 1)}" ${k < n - 1 ? '' : 'disabled'} aria-label="위 준위">${ic('chevron-up', 13)}</button></span>${closeBtn('orb:off')}</div>`
+    + `<div class="mo-wrap">${s}<p class="mcap">${esc(ORB_NOTE.mo)}</p></div>`;
+}
+// 공정 애니메이션: 단계 띠(지금 단계 강조) + 한 줄 설명 + 출처
+function procDrawer() {
+  const st = sc3.procState(), pv = st.view;
+  if (!pv) return `<div class="dh"><h3>공정</h3><p class="mnote busy"><span class="spin"></span>그리는 중…</p>${closeBtn('proc-close')}</div>`;
+  const ph = pv.phases || [], i = Math.max(0, st.phase);
+  return `<div class="dh"><h3>단계</h3><span class="steps">${ph.map((p, j) => `<span class="${j === i ? 'on' : ''}"><b>${j + 1}</b>${esc(p.name)}</span>`).join('')}</span>${closeBtn('proc-close')}</div>`
+    + `<p class="pnow">${esc(ph[i]?.text || '')}</p><p class="mcap">${esc([pv.source, pv.note].filter(Boolean).join(' · '))}</p>`;
+}
+
 // "1 1 0", "110", "2-20", "(1,-1,0)", "1 1 -2 0"(4지수: i 생략) 모두 받기
 function parseHKL(s) {
   s = s.replace(/[()]/g, '').replace(/−/g, '-').trim();
@@ -475,7 +572,7 @@ function onClick(e) {
   if ((ui.menu || ui.exp) && !e.target.closest('.menu-wrap')) { ui.menu = ui.exp = false; renderTools(); }
   if (ui.rm && !e.target.closest('[data-act^="rm"]')) { ui.rm = null; renderLib(); }
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-  const [a, b] = el.dataset.act.split(':');
+  const [a, b, c] = el.dataset.act.split(':');
   switch (a) {
     case 'mode': ui.lesson = null; setMode(b); break;
     case 'sel': ui.lesson = null; select(+b); break;
@@ -487,8 +584,22 @@ function onClick(e) {
     case 'open': agent.openMP(b); break;
     case 'sclear': $('sq').value = ''; ui.fq = ''; agent.clearFind(); $('sq').focus(); break;
     case 'rm': if (ui.rm === b) { ui.rm = null; lib.remove(DATA.find(d => d.mp === b)); } else { ui.rm = b; renderLib(); } break;
-    case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(b); break;
+    case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; if (b === 'recip' && !S.recip) S.cmp = null; if (b === 'xrd' && S.xrd) { S.msel = null; S.hlEl = null; } toggle(b); if (b === 'recip') renderLib(); break;
     case 'twist': setTwist(+b); break;
+    case 'orb': S.orb = b; if (b === 'mo' && cur().huckel && S.mo == null) S.mo = cur().huckel.homo; ui.menu = ui.menu && b !== 'off'; emit('view'); break;
+    case 'mo': S.mo = +b; S.orb = 'mo'; emit('view'); break;
+    case 'cmp': S.cmp = S.cmp === b ? null : b; if (S.cmp) S.recip = false; emit('view'); renderLib(); break;
+    case 'mtab': if (S.msel?.hkl) S.plane = false; S.mtab = b; S.xrd = true; S.msel = null; S.hlEl = null; S.zone = b === 'saed' ? (S.zone || [0, 0, 1]) : null; if (b !== 'xrd') agent.measure(cur().mp, b, S.zone); emit('view'); break;
+    case 'zone': S.zone = b.split(',').map(Number); S.msel = null; agent.measure(cur().mp, 'saed', S.zone); emit('view'); break;
+    case 'mretry': { const k = agent.measKey(cur().mp, S.mtab, S.zone); delete MEAS[k]; agent.measure(cur().mp, S.mtab, S.zone); break; }
+    case 'mpick': {
+      if (b === 'hkl') { const v = c.split(',').map(Number); const again = S.msel?.hkl?.join() === v.join(); S.msel = again ? null : { hkl: v }; S.hlEl = null; if (!again) { S.hkl = v; S.plane = true; } else S.plane = false; }
+      else { const again = S.msel?.el === c; S.msel = again ? null : { el: c }; S.hlEl = again ? null : c; }
+      emit('view'); break;
+    }
+    case 'proc-close': S.proc = null; emit('view'); renderAll(); break;
+    case 'proc-play': sc3.procPlay(sc3.procState().paused); break;
+    case 'proc-restart': sc3.procRestart(); break;
     case 'reset-view': scene3d.resetView(); break;
     case 'unpick': scene3d.unpick?.(); break;
     case 'edit': ui.edit ? closeEdit() : openEdit(); break;

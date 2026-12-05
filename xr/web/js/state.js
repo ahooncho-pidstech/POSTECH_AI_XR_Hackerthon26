@@ -16,7 +16,11 @@ export const S = {
   i: 0, mode: store.get('cx.mode') === 'research' ? 'research' : 'class',
   cell: true, bonds: true, sup: false, axes: false, mirrors: false, poly: false, spin: true,
   plane: false, hkl: [1, 1, 1], twist: 5, xrd: true,
+  // 팀 기능 이식: 오비탈(off|hybrid|pi|mo)·MO 번호(0부터), 역격자, 비교 상대 id, 측정 탭(xrd|saed|eels|sem)·정대축·고른 항목, 공정 애니메이션
+  orb: 'off', mo: 0, recip: false, cmp: null, mtab: 'xrd', zone: null, msel: null, hlEl: null, proc: null,
 };
+// 측정 결과(서버 /api/measure) 캐시: key `${mp}|${kind}|${zone}` → 결과 | 'loading' | {error}
+export const MEAS = {};
 export const A = {
   sid: store.get('cx.sid') || null, busy: '', heard: '', err: '', rec: false, want: false,
   tts: store.get('cx.tts') !== '0', followups: [], thread: [], online: null, tokenRequired: false,
@@ -55,15 +59,25 @@ export function setMode(m) {
   emit('mode');
 }
 
+let lastSel = null;     // 같은 구조(같은 객체)를 다시 고르면 그 구조용 보기(측정 탭·정대축·오비탈…)를 그대로 둔다
 export function select(i, { quiet = false } = {}) {
   if (i < 0 || i >= DATA.length) return;
-  S.i = i; const d = DATA[i], k = kindOf(d);
+  S.i = i; const d = DATA[i], k = kindOf(d), same = d === lastSel; lastSel = d;
   if (k === 'moire') { S.spin = false; S.twist = d.extra.moire.angle; }
   if (!hasPlanes(d)) S.plane = false;
   if (!hasSymmetry(d)) S.axes = S.mirrors = false;
   if (!hasPoly(d)) S.poly = false;
   if (k !== 'bulk' && k !== 'upload') S.sup = false;
-  if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
+  if (!same) {      // 구조가 바뀌면 그 구조에만 맞는 보기는 끈다
+    if (!(Array.isArray(d.orb) && d.orb.some(Boolean))) S.orb = 'off';
+    if (!d.huckel && S.orb === 'mo') S.orb = 'off';
+    S.mo = d.huckel ? d.huckel.homo : 0;
+    if (!Array.isArray(d.lattice) || k === 'moire') S.recip = false;
+    if (!/^mp-\d+$/.test(d.mp || '') && S.mtab !== 'xrd') S.mtab = 'xrd';
+    S.msel = null; S.hlEl = null; S.zone = S.mtab === 'saed' ? [0, 0, 1] : null; S.proc = null;
+    if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
+  }
+  if (S.cmp === d.mp) S.cmp = null;
   if (!quiet) emit('struct');
 }
 export const selectId = (id, o) => select(DATA.findIndex(d => d.mp === id), o);
@@ -91,7 +105,18 @@ export function applyView(v = {}) {
   for (const [k, s] of [['cell', 'cell'], ['bonds', 'bonds'], ['supercell', 'sup'], ['axes', 'axes'], ['mirrors', 'mirrors'], ['polyhedra', 'poly'], ['spin', 'spin'], ['xrd', 'xrd']])
     if (typeof v[k] === 'boolean') S[s] = v[k];
   if (typeof v.twist === 'number') S.twist = Math.max(0, Math.min(30, v.twist));
-  if (Array.isArray(v.plane)) { const p = v.plane.map(Number); if (p.some(x => x)) { S.hkl = p; S.plane = true; } else S.plane = false; }
+  if (Array.isArray(v.plane)) { const p = v.plane.map(Number); if (p.some(x => x)) { S.hkl = p; S.plane = true; } else S.plane = false; if (S.msel?.hkl) S.msel = null; }
+  const d = cur() || {};
+  if (typeof v.orbitals === 'string') S.orb = v.orbitals === 'mo' && !d.huckel ? 'off' : v.orbitals;
+  if (typeof v.mo === 'number' && d.huckel) S.mo = Math.max(0, Math.min(d.huckel.x.length - 1, Math.round(v.mo) - 1));   // 서버는 1부터
+  if (typeof v.compare === 'string') S.cmp = v.compare && v.compare !== d.mp && DATA.some(x => x.mp === v.compare) ? v.compare : null;
+  if (typeof v.reciprocal === 'boolean') S.recip = v.reciprocal && Array.isArray(d.lattice);
+  if (v.measure?.kind) {          // AI가 측정 시뮬레이션을 띄움: 탭을 열고, 고른 (hkl)·원소를 강조
+    const m = v.measure; S.xrd = true; S.mtab = m.kind;
+    S.zone = m.kind === 'saed' ? (m.zone || [0, 0, 1]).map(Number) : null;
+    S.msel = m.select || null; S.hlEl = m.select?.el || null;
+    if (m.select?.hkl) { S.hkl = m.select.hkl.map(Number); S.plane = true; }
+  }
 }
 
 // ---------- 화면에 보일 정보 (웹·VR 공통) ----------

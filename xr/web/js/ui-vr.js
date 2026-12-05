@@ -3,12 +3,19 @@
 // 컨트롤러 광선은 @pmndrs/pointer-events (트리거 = 누르기, 패널 안에서 끌면 스크롤).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
-  ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw, Hexagon } from '../vendor/uikit.js';
+  ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw, Hexagon, Orbit, Diamond, X } from '../vendor/uikit.js';
 import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, displayName, label, sgText } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
 import * as agent from './agent.js';
 import { suggest } from './elements.js';
+import { MEAS, emit } from './state.js';
+import { hasOrb, ORB_NOTE, moLabel, moLevels } from './orbitals.js';
+import { MEAS_KINDS, canvasChart, measCaption } from './measure.js';
+import { isHex } from './science.js';
+const isMP = d => /^mp-\d+$/.test(d?.mp || '');
+const hasMeas = d => hasXRD(d) || (isMP(d) && ['bulk', 'upload'].includes(kindOf(d)));
+const emitView = () => emit('view');
 
 const ACC = '#e5246d', ACC_H = '#f0407f', T2 = 'rgba(255,255,255,0.64)', T3 = 'rgba(255,255,255,0.55)', S2 = 'rgba(255,255,255,0.06)';
 const PX = 0.0009;                     // uikit 1단위 = 0.9 mm (폭 560 → 약 0.5 m)
@@ -29,7 +36,7 @@ export function initVR(api) {
   // 왼쪽 = 구조 고르기 · 오른쪽 = AI · 아래(결정 바로 밑, 책상처럼 기울임) = 지금 구조의 정보와 보기 조작
   panels.left = place(new H.Panel({ ...base, width: 480, padding: 24, gap: 14 }), [-0.68, 1.42, -0.52], 0, 0.62);
   panels.right = place(new H.Panel({ ...base, width: 560, padding: 24, gap: 14 }), [0.7, 1.42, -0.5], 0, -0.64);
-  panels.bottom = place(new H.Panel({ ...base, width: 920, padding: 24, gap: 16 }), [0, 0.93, -0.5], -0.55, 0);
+  panels.bottom = place(new H.Panel({ ...base, width: 920, padding: 24, gap: 16, anchorY: 'top' }), [0, 1.1, -0.5], -0.55, 0);   // 위 가장자리 고정: 내용이 늘면 아래로 자란다 (결정을 가리지 않게)
   for (const c of api.ctrls) {
     // clickThresholdMs: 기본 300 ms면 트리거를 조금만 천천히 눌러도 '누르기'로 안 쳐진다 → 넉넉히
     const p = createRayPointer(() => api.camera, { current: c }, {}, { minDistance: 0, clickThresholdMs: 1200 });
@@ -55,7 +62,7 @@ export function initVR(api) {
     if (!built && !root.visible) return;
     if (kind === 'agent') return renderAI();
     if (kind === 'twist-live' || kind === 'twist') return updateTwist();
-    if (kind === 'view' || kind === 'pick') { renderBottom(); return; }
+    if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc') { renderBottom(); return; }
     renderAll();
   });
   if (root.visible) renderAll();
@@ -207,6 +214,7 @@ let tw = {};
 function renderBottom() {
   const P = panels.bottom; clear(P); tw = {};
   const d = cur(), k = kindOf(d), F = facts(d);
+  if (S.proc) return renderProc(P);
   // 1) 이름 줄: 화학식 · 공간군 · 이름 | 자동 회전
   const name = k === 'bulk' ? F.sub : k === 'moire' ? '' : F.sub.split(' · ').slice(1).join(' · ');
   P.add(row({ justifyContent: 'space-between', alignItems: 'center', gap: 16 },
@@ -217,28 +225,42 @@ function renderBottom() {
     btn(S.spin ? '회전 멈춤' : '자동 회전', () => toggle('spin'), { Icon: S.spin ? Pause : Play, on: false, size: 'lg' })));
   if (k === 'moire') return renderMoire(P);
   // 2) 보기 버튼: 같은 크기, 아이콘 + 이름. 켜진 것만 흰색
-  const tools = row({ gap: 8 });
+  const tools = row({ gap: 8, flexWrap: 'wrap' });
   const tg = (label, Icon, key, dis) => tools.add(btn(label, () => { if (key === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(key); },
-    { Icon, on: !!S[key], size: 'lg', disabled: dis, grow: true }));
+    { Icon, on: !!S[key], size: 'lg', disabled: dis }));
   if (k !== 'molecule') tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
   if (hasPoly(d)) tg('다면체', Hexagon, 'poly');
   if (hasSymmetry(d)) { tg('회전축', Axis3d, 'axes'); tg('거울면', FlipHorizontal2, 'mirrors'); }
   if (hasPlanes(d)) tg('면', Layers, 'plane');
-  if (hasXRD(d)) tg('XRD', ChartColumn, 'xrd');
+  if (hasMeas(d)) tg(isMP(d) ? '측정' : 'XRD', ChartColumn, 'xrd');
+  if (hasOrb(d)) tools.add(btn('오비탈', () => { S.orb = S.orb === 'off' ? (d.huckel ? 'mo' : 'hybrid') : 'off'; emitView(); }, { Icon: Orbit, on: S.orb !== 'off', size: 'lg' }));
+  if (Array.isArray(d.lattice) && k !== 'molecule') tools.add(btn('역격자', () => { S.recip = !S.recip; if (S.recip) S.cmp = null; emitView(); }, { Icon: Diamond, on: S.recip, size: 'lg' }));
   P.add(tools);
+  // 좌우로 나눠 그릴 때 무엇이 어느 쪽인지 + 끄기
+  const c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
+  if (c2) P.add(row({ gap: 12, backgroundColor: S2, borderRadius: 16, paddingX: 16, paddingY: 8 }, txt('왼쪽', { fontSize: 18, color: T3 }), chem(d.formula, 26), txt('오른쪽', { fontSize: 18, color: T3, marginLeft: 12 }), chem(c2.formula, 26),
+    txt('같은 축척', { fontSize: 17, color: T3, flexGrow: 1 }), btn('비교 끄기', () => { S.cmp = null; emitView(); }, { Icon: X, size: 'sm' })));
+  else if (S.recip && Array.isArray(d.lattice)) P.add(txt('왼쪽 = 실공간 결정, 오른쪽 = 역공간(k). 점 하나 = (hkl) 면 한 묶음, 크기 = |F|, 회색 = 소멸', { fontSize: 17, color: T3 }));
+  if (S.orb !== 'off' && hasOrb(d)) P.add(orbCard(d));
   // 3) 핵심 수치: 작은 이름 위, 큰 값 아래 (계측기 판처럼). 입방정은 a 하나, 직각이면 "90°"
   const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|분자량|크기|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 4).map(r => [...r]);
   for (const r of keyRows) { const v = r[1].replace(/ Å$/, '').split(', ');
     if (r[0] === 'a, b, c' && v.every(x => x === v[0])) { r[0] = 'a'; r[1] = `${v[0]} Å`; }
     if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°'; }
+  const measuring = S.xrd && isMP(d) && hasMeas(d) && S.mtab !== 'xrd';   // 측정 차트를 볼 때는 수치·편집 칸을 접어 판을 짧게
   const stats = row({ gap: 0, backgroundColor: S2, borderRadius: 16, paddingY: 12 });
   keyRows.forEach(([a, b], n) => stats.add(col({ gap: 2, flexGrow: 1, flexBasis: 0, paddingX: 20, ...(n ? { borderLeftWidth: 1, borderColor: 'rgba(255,255,255,0.1)' } : {}) },
     txt(a, { fontSize: 16, color: T3 }), txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 }))));
-  P.add(stats);
+  if (!measuring) P.add(stats);
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt('※ ' + warn, { fontSize: 17, color: '#ffd98a' }));
   // 원자 편집: 트리거로 원자를 고르면 바꿀 원소·지우기·되돌리기 (AI 없이, 서버만 있으면 됨)
-  if (agent.editable(d)) P.add(editCard(d));
+  if (agent.editable(d) && !measuring) P.add(editCard(d));
+  // 측정 탭 (MP 결정): XRD · TEM 회절 · EELS · SEM
+  if (S.xrd && isMP(d) && hasMeas(d)) {
+    P.add(row({ gap: 8 }, ...MEAS_KINDS.map(([mk, t]) => btn(t, () => setTab(d, mk), { on: S.mtab === mk, size: 'lg', grow: true }))));
+    if (S.mtab !== 'xrd') { P.add(measCard(d)); return; }
+  }
   // 4) Miller 면·XRD: 켰을 때만. 왼쪽 = 지수 고르기와 계산값, 오른쪽 = XRD (피크 누르면 그 면)
   if (hasPlanes(d) && (S.plane || (hasXRD(d) && S.xrd))) {
     const pv = planeView(d), I = pv.info;
@@ -314,6 +336,73 @@ function xrdChart(d, I) {
   }
   if (S.plane && I?.extinct && I.tth) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(I.tth) - 1, positionBottom: base, width: 3, height: H - base - 10, backgroundColor: 'rgba(229,36,109,0.6)' }));
   return chart;
+}
+function setTab(d, mk) {
+  if (S.msel?.hkl) S.plane = false;
+  S.mtab = mk; S.msel = null; S.hlEl = null; S.zone = mk === 'saed' ? (S.zone || [0, 0, 1]) : null;
+  if (mk !== 'xrd') agent.measure(d.mp, mk, S.zone); emitView();
+}
+// 측정 차트: measure.js가 다크 캔버스로 그린 그림 + 누를 곳(hits)마다 투명 버튼
+const CW = 872, CH = 330, CS = 2;
+function measCard(d) {
+  const kind = S.mtab, m = MEAS[agent.measKey(d.mp, kind, S.zone)], card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 0 });
+  if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
+  if (kind === 'saed') {
+    const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = (S.zone || [0, 0, 1]).join();
+    card.add(row({ gap: 8, padding: 12, paddingBottom: 0 }, txt('정대축 (빔 방향)', { fontSize: 17, color: T3 }),
+      ...Z.map(v => { const b = btn(null, () => { S.zone = v; S.msel = null; agent.measure(d.mp, 'saed', v); emitView(); }, { on: v.join() === z, size: 'sm' });
+        b.add(new UI.Text({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 20, lineHeight: 1.2 })); return b; })));
+  }
+  if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('이 계산은 서버(Materials Project)가 있어야 합니다.', { fontSize: 19, color: T2, padding: 20 })); return card; }
+  if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, new LoaderCircle({ width: 24, height: 24, color: T2 }), txt('계산 중… (처음 한 번만 몇 초)', { fontSize: 19, color: T2 }))); return card; }
+  if (m.error) { card.add(txt(m.error, { fontSize: 18, color: '#ff8ab4', padding: 20 })); return card; }
+  const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, CH * CS, { hex: isHex(d) });
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
+  const box = new UI.Container({ width: CW, height: CH, positionType: 'relative', borderRadius: 16, overflow: 'hidden' });
+  box.add(new UI.Image({ src: tex, width: CW, height: CH, positionType: 'absolute', positionLeft: 0, positionTop: 0 }));
+  for (const h of hits || []) {
+    const [, a, v] = h.act.split(':');
+    box.add(new UI.Container({ positionType: 'absolute', positionLeft: h.x / CS, positionTop: h.y / CS, width: Math.max(28, h.w / CS), height: Math.max(28, h.h / CS), borderRadius: 8,
+      hover: { backgroundColor: 'rgba(255,255,255,0.12)' }, cursor: 'pointer', onClick: () => pickMeas(a, v) }));
+  }
+  card.add(box);
+  const sel = S.msel?.hkl ? `고른 면 (${S.msel.hkl.join(' ')}) · 결정에 표시` : S.msel?.el ? `고른 원소 ${S.msel.el} · 결정에 표시` : kind === 'eels' ? '흡수단을 누르면 그 원소 원자를 결정에 표시' : '점·면을 누르면 결정에 그 면을 표시';
+  card.add(txt(`${sel}  ·  ${measCaption(kind, m)}`, { fontSize: 16, color: T3, paddingX: 16, paddingBottom: 12 }));
+  return card;
+}
+function pickMeas(a, v) {
+  if (a === 'hkl') { const h = v.split(',').map(Number), again = S.msel?.hkl?.join() === h.join(); S.msel = again ? null : { hkl: h }; S.hlEl = null; if (!again) { S.hkl = h; S.plane = true; } else S.plane = false; }
+  else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
+  emitView();
+}
+// 오비탈: 종류 고르기 + (분자 π MO면) 준위 앞뒤
+function orbCard(d) {
+  const modes = [['hybrid', '혼성'], ...(d.orb.some(o => o?.p?.length) ? [['pi', 'π (p)']] : []), ...(d.huckel ? [['mo', 'π MO']] : [])];
+  const card = col({ gap: 8, backgroundColor: S2, borderRadius: 16, padding: 14 },
+    row({ gap: 8 }, txt('오비탈', { fontSize: 17, color: T3, width: 80 }), ...modes.map(([m, t]) => btn(t, () => { S.orb = m; emitView(); }, { on: S.orb === m, size: 'sm' }))));
+  if (S.orb === 'mo' && d.huckel) {
+    const n = moLevels(d).length;
+    card.add(row({ gap: 10 }, btn('낮은 준위', () => { S.mo = Math.max(0, S.mo - 1); emitView(); }, { Icon: ChevronDown, size: 'sm', disabled: S.mo <= 0 }),
+      txt(moLabel(d, S.mo), { fontSize: 20, fontWeight: 'semi-bold', flexGrow: 1 }),
+      btn('높은 준위', () => { S.mo = Math.min(n - 1, S.mo + 1); emitView(); }, { Icon: ChevronUp, size: 'sm', disabled: S.mo >= n - 1 })));
+  }
+  card.add(txt(ORB_NOTE[S.orb] || '', { fontSize: 16, color: T3 }));
+  return card;
+}
+// 공정 애니메이션 (ALD·스퍼터링): 제목, 단계 띠, 지금 단계 설명, 재생 조작
+function renderProc(P) {
+  const st = scene3d.procState?.() || {}, pv = st.view;
+  P.add(row({ justifyContent: 'space-between', gap: 16 },
+    col({ gap: 2, flexShrink: 1 }, txt(pv?.title || '공정', { fontSize: 34, fontWeight: 'semi-bold' }), pv?.sub ? txt(pv.sub, { fontSize: 19, color: T3 }) : null),
+    row({ gap: 8 }, btn(st.paused ? '재생' : '멈춤', () => scene3d.procPlay(st.paused), { Icon: st.paused ? Play : Pause, size: 'lg' }),
+      btn('처음부터', () => scene3d.procRestart(), { Icon: RotateCcw, size: 'lg' }),
+      btn('구조로', () => { S.proc = null; emitView(); }, { Icon: X, size: 'lg' }))));
+  if (!pv) { P.add(row({ gap: 10 }, new LoaderCircle({ width: 24, height: 24, color: T2 }), txt('그리는 중…', { fontSize: 19, color: T2 }))); return; }
+  const i = Math.max(0, st.phase);
+  P.add(row({ gap: 8 }, ...(pv.phases || []).map((p, j) => new UI.Container({ flexGrow: 1, flexBasis: 0, borderRadius: 12, paddingX: 12, paddingY: 8, backgroundColor: j === i ? 'rgba(255,255,255,0.9)' : S2 })
+    .add(txt(`${j + 1}  ${p.name}`, { fontSize: 18, fontWeight: 'semi-bold', color: j === i ? '#15181d' : T2, wordBreak: 'keep-all' })))));
+  P.add(txt(pv.phases?.[i]?.text || '', { fontSize: 20, color: 'rgba(255,255,255,0.93)' }));
+  P.add(txt([pv.source, pv.note].filter(Boolean).join(' · '), { fontSize: 15, color: T3 }));
 }
 function updateTwist() {
   if (!tw.val) return;

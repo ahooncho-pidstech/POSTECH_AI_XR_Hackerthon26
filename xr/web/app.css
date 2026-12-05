@@ -308,3 +308,47 @@ body.dragging[data-mode=research] #dropHint { display: flex; }
 #drawer.in-sheet { border-top: 0; padding: 8px 14px; }
 #drawer.in-sheet .close { display: none; }
 .f .ko { font-family: var(--font); font-size: .86em; }
+
+/* ---------- ④ 팀 기능 이식: 비교·역격자·측정·오비탈·공정 ---------- */
+.lr { position: relative; }
+.lr .cmpb { position: absolute; right: 10px; top: 5px; z-index: 1; height: 20px; padding: 0 7px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--t2); background: #fff; border: 1px solid var(--line2); opacity: 0; transition: opacity .12s; }
+.lr:hover .cmpb, .lr .cmpb:focus-visible, .lr .cmpb.on { opacity: 1; }
+.lr .cmpb.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.lr .cmpb:hover { color: var(--t1); border-color: var(--t3); }
+#sidecap { position: absolute; left: 0; right: 0; top: 10px; display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; padding: 0 12px; pointer-events: none; font-size: 12.5px; color: var(--t2); }
+#sidecap[hidden] { display: none; }
+#sidecap > span { text-align: center; }
+#sidecap b { color: var(--t1); margin-right: 3px; }
+#sidecap .f { font-size: 14px; color: var(--t1); }
+#sidecap .dim { color: var(--t3); font-size: 11.5px; margin-left: 4px; }
+#sidecap button { pointer-events: auto; }
+.menu .mrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 8px; font-size: 12.5px; }
+#legend .ob i { border-radius: 2px; }
+.mtabs button { padding: 0 10px; }
+.zones .f { font-size: 13px; }
+.readout.dim { color: var(--t3); font-size: 12px; }
+.msvg { width: 100%; overflow: hidden; }
+.msvg svg { display: block; width: 100%; }
+.msvg g[data-act] { cursor: pointer; }
+.mcap { margin: 0 0 4px; font-size: 11.5px; color: var(--t3); line-height: 1.4; }
+.mnote { display: flex; align-items: center; gap: 8px; min-height: 64px; margin: 0; font-size: 12.5px; color: var(--t2); }
+.mnote.bad { color: var(--bad); }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mo-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 34%); gap: 12px; align-items: center; }
+svg.mo { display: block; width: 100%; max-width: 560px; }
+svg.mo .lv { cursor: pointer; }
+svg.mo .lv:hover line { stroke-width: 3.5; }
+.steps { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.steps span { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 0 4px; border-radius: 12px; background: var(--s2); color: var(--t3); font-size: 12px; transition: background .2s, color .2s; }
+.steps span b { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; background: #fff; color: var(--t3); }
+.steps span.on { background: var(--ink); color: #fff; }
+.steps span.on b { color: var(--ink); }
+.pnow { margin: 2px 0 2px; font-size: 13px; color: var(--t1); line-height: 1.5; min-height: 20px; }
+#title .btn.ghost { margin-left: 10px; }
+@media (max-width: 760px) {
+  .mo-wrap { grid-template-columns: 1fr; }
+  #sidecap { font-size: 11.5px; top: 6px; }
+  #sidecap .dim { display: none; }
+}
+#sidecap .nb { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10.5px; font-weight: 700; margin-right: 6px; vertical-align: 1px; }

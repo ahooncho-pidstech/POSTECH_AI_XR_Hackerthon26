@@ -1,5 +1,20 @@
 // 서버 연결: /api/ask, /api/upload, /api/stt, /api/health (docs/api.md). 음성 녹음·읽어주기.
-import { A, S, DATA, cur, emit, store, addStructures, select, selectId, applyView } from './state.js';
+import { A, S, DATA, MEAS, cur, emit, store, addStructures, select, selectId, applyView } from './state.js';
+
+const cmpCtx = () => { const c = S.cmp && DATA.find(x => x.mp === S.cmp); return c ? { compare: { mp: c.mp, name: c.name || c.formula } } : {}; };
+
+// 측정 시뮬레이션 (MP 결정만): 결과는 MEAS에 캐시, 끝나면 'measure' 알림
+export async function measure(mp, kind, zone) {
+  if (!/^mp-\d+$/.test(mp || '') || kind === 'xrd') return null;
+  const z = kind === 'saed' ? (zone || [0, 0, 1]) : null, key = `${mp}|${kind}|${z ? z.join(',') : ''}`;
+  if (MEAS[key] && MEAS[key] !== 'loading' && !MEAS[key].error) return MEAS[key];
+  if (MEAS[key] === 'loading') return null;
+  MEAS[key] = 'loading'; emit('measure');
+  try { MEAS[key] = await api(`/api/measure/${mp}?kind=${kind}${z ? `&zone=${z.join(',')}` : ''}`); }
+  catch (e) { MEAS[key] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없어 계산하지 못했습니다.' : e.message }; }
+  emit('measure'); return MEAS[key];
+}
+export const measKey = (mp, kind, zone) => `${mp}|${kind}|${kind === 'saed' ? (zone || [0, 0, 1]).join(',') : ''}`;
 
 const QS = new URLSearchParams(location.search);
 const API = QS.get('api') || store.get('cx.api') || '';            // 기본: 같은 서버
@@ -46,6 +61,9 @@ function applyResponse(r, q) {
   addStructures(r.structures);
   if (r.show) selectId(r.show, { quiet: true });
   applyView(r.view);
+  if (r.process) { S.proc = r.process; S.xrd = true; }       // 공정 애니메이션: 구조 대신 가운데에, 아래 판에 단계
+  else if (r.view && Object.keys(r.view).length || r.show) S.proc = null;
+  if (S.xrd && S.mtab !== 'xrd' && cur()) measure(cur().mp, S.mtab, S.zone);
   const answer = stripFollow(r.answer) || '(빈 답변)';
   A.thread.push({ q, a: answer }); A.thread = A.thread.slice(-12);
   A.followups = (r.followups || []).slice(0, 3);
@@ -60,7 +78,7 @@ export async function ask(text) {
   const d = cur();
   try {
     const r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, mode: S.mode } }) });
+      body: JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, mode: S.mode, ...cmpCtx() } }) });
     A.busy = ''; applyResponse(r, text);
   } catch (e) { A.busy = ''; A.err = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다. 노트북 서버와 네트워크를 확인하세요.' : e.message; emit('agent'); }
 }
