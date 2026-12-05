@@ -104,6 +104,22 @@ def symmetry_elements(conv):
                 spacegroup=ds.international, sg_number=int(ds.number), pointgroup=ds.pointgroup)
 
 
+def wyckoff_sites(cell):
+    """대칭으로 같은 자리끼리 묶은 목록 (속성 탭 '원자 자리'): [{el, w: '8a', n: 8, i: 대표 원자 번호}].
+    대표는 분수좌표 합이 가장 작은 원자 (0, 0, 0 쪽)."""
+    ds = SpacegroupAnalyzer(cell, symprec=SYMPREC).get_symmetry_dataset()
+    groups = {}
+    for i, e in enumerate(ds.equivalent_atoms):
+        groups.setdefault(int(e), []).append(i)
+    f = cell.frac_coords % 1.0
+    f = np.where(f > 1 - 1e-4, 0.0, f)
+    out = []
+    for g in groups.values():
+        i = min(g, key=lambda j: (round(float(f[j].sum()), 4), tuple(np.round(f[j], 4))))
+        out.append(dict(el=cell[i].specie.symbol, w=f"{len(g)}{ds.wyckoffs[i]}", n=len(g), i=int(i)))
+    return sorted(out, key=lambda x: (Element(x["el"]).X, x["el"], x["w"]))  # 화학식 순서 (양이온 먼저)
+
+
 # ---------------------------------------------------------------- 결합
 COVALENT = 1.75        # 음이온끼리라도 이보다 짧으면 공유결합으로 그린다 (CO3의 C-O, C2의 C-C 등)
 
@@ -193,11 +209,13 @@ def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source=
     if standardize:
         cell, cell_kind = viewer_cell(structure)
         sym = symmetry_elements(cell)
+        sym["sites"] = wyckoff_sites(cell)
     else:
         cell, cell_kind, sym = structure, "as_is", dict(NO_SYMMETRY)
         try:
             if symmetry:
                 sym = symmetry_elements(cell)
+                sym["sites"] = wyckoff_sites(cell)
         except Exception:
             pass
         try:

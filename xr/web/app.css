@@ -122,10 +122,9 @@ summary.sec::after { content: '＋'; font-weight: 400; } details[open] > summary
 .ih h2 { font-weight: 500; line-height: 1.2; }
 .ih h2 .f { font-size: 24px; }
 .ih p { color: var(--t2); font-size: 12.5px; margin-top: 3px; }
-.ih .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 8px; color: var(--t2); }
+.ih .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 8px; color: var(--t2); }
 .ih .meta .sg { font-size: 14.5px; color: var(--t1); }
 .ih .meta a { color: var(--t3); text-decoration: none; } .ih .meta a:hover { color: var(--t1); text-decoration: underline; }
-.ih .sep { width: 1px; height: 10px; background: var(--line2); align-self: center; }
 .dim { color: var(--t3); font-weight: 400; }
 .is { padding: 14px 16px 2px; }
 .is + .is { border-top: 1px solid var(--line); margin-top: 12px; }
@@ -369,3 +368,15 @@ svg.mo .lv:hover line { stroke-width: 3.5; }
 .readout { font-size: 13px; }
 #xrd .ghost:hover line { stroke: var(--acc); }
 #legend .lp { color: var(--acc); font-weight: 600; } #legend .lp i { background: var(--acc); box-shadow: none; }
+
+/* 속성: 고른 면, 원자 자리 */
+.is.sel h3 .hk { color: var(--acc); font-size: 13px; font-weight: 700; } .is.sel h3 .hk .f { font-size: 15px; color: var(--acc); }
+.ih .meta span, .ih .meta .src { color: var(--t3); font-size: 12.5px; } .ih .meta .src { margin-left: auto; }
+.ws { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ws td { padding: 3px 0; } .ws td:first-child { width: 64px; } .ws td.w { width: 56px; color: var(--t2); }
+.ws td:first-child i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.ws .f { font-size: 14px; }
+.is details.all summary { list-style: none; cursor: pointer; margin: 8px 0 4px; font-size: 12px; color: var(--t3); display: inline-flex; align-items: center; gap: 3px; }
+.is details.all summary::-webkit-details-marker { display: none; }
+.is details.all[open] summary svg { transform: rotate(180deg); }
+#title .meta .gap { display: inline-block; width: 10px; }

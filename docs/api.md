@@ -120,6 +120,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `bonds` | `{"Si-Si": 2.54}` | 원소쌍별 결합 차단 거리(Å) |
 | `colors`, `radii` | | VESTA 색, 화면용 반지름 |
 | `axes`, `rotoinv`, `mirrors`, `inversion`, `pointgroup` | | 점군 대칭요소. `as_is` 구조는 빈 값 |
+| `sites` | | 와이코프 자리 `[{el, w: "8a", n, i}]` (`i` = 대표 원자 번호). 표준화 셀이나 `symmetry=True`일 때만. 속성 탭 '원자 자리' |
 | `spacegroup`, `sg_number`, `system` | | 공간군·결정계 |
 | `props` | `{"band_gap": 0.6, ...}` | MP 물성 (MP 구조만) |
 | **`highlight`** | `[22]` | 강조할 원자 인덱스 (`species`/`frac` 기준): 치환 도펀트, 흡착 분자 |

@@ -25,7 +25,7 @@ async function toggleXR(mode) {
   try {
     if (!scene.session) loadVR();          // 세션 요청은 누른 즉시 (사용자 동작 유효 시간 안에), 패널은 준비되는 대로 붙는다
     await scene.startXR(mode);
-  } catch (e) { console.error(e); A.err = 'XR을 시작하지 못했습니다: ' + e.message; emit('agent'); }
+  } catch (e) { console.error(e); A.err = 'XR을 시작할 수 없습니다.'; emit('agent'); }
 }
 initWeb({ resetView: scene.resetView, setViewShift: scene.setViewShift, toggleXR, picked: scene.picked, unpick: scene.unpick });
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));

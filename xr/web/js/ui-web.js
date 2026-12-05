@@ -77,18 +77,18 @@ function renderMode() {
 }
 function renderServer() {
   const el = $('srv'); el.className = 'srv ' + (A.online ? 'on' : A.online === false ? 'off' : '');
-  el.querySelector('.txt').textContent = A.online ? 'AI 연결됨' : A.online === false ? 'AI 오프라인' : '';
-  el.title = A.online ? 'AI 서버에 연결되어 있습니다' : A.online === false ? 'AI 서버에 연결되지 않았습니다. 구조 보기와 예시 모델은 그대로 됩니다.' : '';
+  el.querySelector('.txt').textContent = A.online ? 'AI 연결됨' : A.online === false ? 'AI 연결 안 됨' : '';
+  el.title = A.online === false ? '구조는 계속 볼 수 있습니다.' : '';
 }
 export function setXRButtons({ vr, ar }) {
   $('bvr').disabled = !vr; $('bar').disabled = !ar;
-  if (!vr) $('bvr').title = 'WebXR(VR)을 지원하는 기기에서 켜집니다 (Meta Quest 브라우저)';
+  if (!vr) $('bvr').title = 'Meta Quest 브라우저에서 사용할 수 있습니다.';
 }
 
 // ---------- 패널 전환 (넓은 화면: 오른쪽 탭 / 좁은 화면: 아래·옆 시트 탭) ----------
 function sheetPages() {
   const d = cur(), p = [['ai', 'AI'], ['lib', '구조'], ['info', '속성']];
-  if (phone.matches) { if (S.proc) p.push(['xrd', '공정']); else if (kindOf(d) === 'moire') p.push(['xrd', '꼬임각']); else if (hasMeas(d)) p.push(['xrd', isMP(d) ? '측정' : 'XRD']); else if (hasPlanes(d)) p.push(['xrd', 'Miller 면']); }
+  if (phone.matches) { if (S.proc) p.push(['xrd', '공정']); else if (kindOf(d) === 'moire') p.push(['xrd', '꼬임각']); else if (hasMeas(d)) p.push(['xrd', '측정']); else if (hasPlanes(d)) p.push(['xrd', '면']); }
   return p;
 }
 function renderPanes() {
@@ -110,9 +110,9 @@ function renderPanes() {
 const item = (d, i) => {
   const L = label(d), k = kindOf(d), on = S.i === i;
   const r = k === 'moire' ? `<span class="f">θ</span> ${d.extra.moire.angle}°` : k === 'molecule' ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '') : SG(d.spacegroup);
-  const name = k === 'bulk' ? esc(L.sub.split(' · ')[0]) : '';
+  const name = k === 'bulk' ? esc(L.sub) : '';
   const cmp = !on && k !== 'moire' && cur() && kindOf(cur()) !== 'moire' && !S.proc
-    ? `<button class="cmpb ${S.cmp === d.mp ? 'on' : ''}" data-act="cmp:${esc(d.mp)}" title="${S.cmp === d.mp ? '비교 끄기' : '지금 구조 오른쪽에 나란히 띄워 비교'}">${S.cmp === d.mp ? '비교 중' : '비교'}</button>` : '';
+    ? `<button class="cmpb ${S.cmp === d.mp ? 'on' : ''}" data-act="cmp:${esc(d.mp)}" title="${S.cmp === d.mp ? '비교 끄기' : '나란히 비교'}">${S.cmp === d.mp ? '비교 중' : '비교'}</button>` : '';
   return `<div class="lr">${cmp}<button class="li ${on ? 'on' : ''}" data-act="sel:${i}"><b>${F(L.fHTML)}</b><span class="nm">${name}</span><span class="r">${r}</span>${on && k !== 'bulk' ? `<small>${L.subHTML}</small>` : ''}</button></div>`;
 };
 const group = (title, rows, extra = '') => rows ? `<div class="grp"><div class="sec">${title}${extra}</div>${rows}</div>` : '';
@@ -121,17 +121,17 @@ function renderLib() {
   const bulk = idx.filter(([d]) => d.preset && kindOf(d) === 'bulk').map(([d, i]) => item(d, i)).join('');
   const demos = idx.filter(([d]) => d.preset && !['bulk', 'moire'].includes(kindOf(d))).map(([d, i]) => item(d, i)).join('');
   const moire = idx.filter(([d]) => kindOf(d) === 'moire').map(([d, i]) => item(d, i)).join('');
-  const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 누르면 목록에서 지웁니다' : '목록에서 지우기'}</button>`;
+  const rmRow = d => `<button class="ask-link rm ${ui.rm === d.mp ? 'sure' : ''}" data-act="rm:${esc(d.mp)}">${ic('trash-2', 13)}${ui.rm === d.mp ? '한 번 더 눌러 삭제' : '목록에서 삭제'}</button>`;
   const mine = idx.filter(([d]) => !d.preset).map(([d, i]) => item(d, i) + (S.i === i ? rmRow(d) : '')).join('');
   $('libHead').hidden = S.mode !== 'research';
-  $('libHead').innerHTML = S.mode === 'research' ? `<h2>구조</h2><button class="btn sm" data-act="upload" title="CIF, POSCAR, XYZ 파일. 3D 화면에 끌어다 놓아도 됩니다">${ic('file-up', 14)}파일 열기</button>` : '';
+  $('libHead').innerHTML = S.mode === 'research' ? `<h2>구조</h2><button class="btn sm" data-act="upload" title="CIF, POSCAR, XYZ">${ic('file-up', 14)}파일 열기</button>` : '';
   let h = findGroup();
   if (S.mode === 'class') {
-    h += group('작업', mine, mine ? '<span>이 기기에 저장</span>' : '');
+    h += group('내 구조', mine);
     h += group('결정', bulk) + group('2차원', moire);
   } else {
-    h += group('작업', mine || `<p class="empty">파일을 열거나, 원자를 눌러 편집하거나, AI에게 모델을 만들어 달라고 하면 여기에 쌓입니다. 이 기기에 저장되어 새로 고쳐도 남습니다.</p>`, mine ? '<span>이 기기에 저장</span>' : '');
-    h += group('예시 모델', demos + moire, '<span>서버 없이 열림</span>');
+    h += group('내 구조', mine || `<p class="empty">열거나 만든 구조가 여기에 표시됩니다.</p>`);
+    h += group('예시', demos + moire);
     h += group('결정', bulk);
   }
   $('pg-lib').innerHTML = h;
@@ -150,19 +150,19 @@ function findGroup() {
     const j = DATA.findIndex(d => d.mp === c.mp_id), on = j >= 0 && S.i === j, busy = A.opening === c.mp_id;
     const eh = c.e_hull == null ? '' : Math.round(c.e_hull * 1000) === 0 ? '<span class="st">안정</span>' : `+${Math.round(c.e_hull * 1000)} meV`;
     const gap = c.band_gap == null ? '' : c.band_gap < 0.01 ? '금속' : `갭 ${fmt(c.band_gap, 2)} eV`;
-    const meta = [eh, gap].filter(Boolean).join(' · ');   // 결정계는 오른쪽 공간군이 말해 준다
-    return `<button class="li fr ${on ? 'on' : ''} ${busy ? 'busy' : ''}" data-act="open:${esc(c.mp_id)}" title="${esc(c.mp_id)} · ${esc(c.system || '')} · 원자 ${c.nsites}개${c.theoretical ? ' · 실험 보고 없음(계산 구조)' : ''}"><b>${F(formulaHTML(c.formula))}</b><span class="nm">${meta}</span><span class="r">${busy ? ic('loader-circle', 13, 'spin') : SG(c.spacegroup)}</span></button>`;
+    const meta = [eh, gap].filter(Boolean).map(x => `<span>${x}</span>`).join('');
+    return `<button class="li fr ${on ? 'on' : ''} ${busy ? 'busy' : ''}" data-act="open:${esc(c.mp_id)}" title="${esc(c.mp_id)}, 원자 ${c.nsites}개${c.theoretical ? ', 계산으로만 알려진 구조' : ''}"><b>${F(formulaHTML(c.formula))}</b><span class="nm">${meta}</span><span class="r">${busy ? ic('loader-circle', 13, 'spin') : SG(c.spacegroup)}</span></button>`;
   }).join('');
   let foot = '';
-  if (Fd?.busy) foot = `<div class="find-wait">${ic('loader-circle', 13, 'spin')}Materials Project에서 찾는 중…</div>`;
+  if (Fd?.busy) foot = `<div class="find-wait">${ic('loader-circle', 13, 'spin')}검색 중…</div>`;
   else if (Fd?.err) foot = `<p class="find-note ${local.length ? '' : 'err'}">${esc(Fd.err)}</p>`;
-  else if (R) foot = `<p class="find-note">${R.total > R.candidates.length ? `${R.total}개 중 안정한 순서로 ${R.candidates.length}개. ` : ''}<i class="f">E</i><sub>hull</sub>: 가장 안정한 상보다 높은 에너지 (DFT). 누르면 3D로 열립니다.</p>`;
-  else if (A.online === false) foot = `<p class="find-note">서버가 꺼져 있어 기본 결정에서만 찾습니다.</p>`;
+  else if (R) foot = R.total > R.candidates.length ? `<p class="find-note">안정한 순서로 ${R.candidates.length}개를 표시합니다.</p>` : '';
+  else if (A.online === false) foot = `<p class="find-note">오프라인에서는 기본 결정만 검색합니다.</p>`;
   else if (q.length < 2) foot = '';
-  else foot = `<p class="find-note">Enter를 누르면 Materials Project에서 찾습니다.</p>`;
-  if (!rows && !foot) foot = `<p class="find-note">기본 결정에 없습니다. Enter를 누르면 Materials Project에서 찾습니다.</p>`;
-  const tag = R ? ({ formula: '화학식', chemsys: '원소계', mp: 'mp-id' }[R.query.kind] || '') + (R.query.via ? ` · ${esc(R.query.via)} → ${esc(R.query.value)}` : '') : '';
-  return `<div class="grp find"><div class="sec"><span>찾기 <b>${esc(q)}</b></span><span>${tag}</span></div>${rows}${foot}</div>`;
+  else foot = `<p class="find-note">Enter 키를 누르면 Materials Project에서 검색합니다.</p>`;
+  if (!rows && !foot) foot = `<p class="find-note">Enter 키를 누르면 Materials Project에서 검색합니다.</p>`;
+  const tag = R?.query.via ? esc(R.query.value) : '';
+  return `<div class="grp find"><div class="sec"><span>검색 결과</span><span>${tag}</span></div>${rows}${foot}</div>`;
 }
 
 // ---------- 속성 ----------
@@ -172,15 +172,15 @@ function renderInfo() {
   const d = cur(), Fx = facts(d), k = kindOf(d), P = d.props || {};
   const sec = (h, body, aside = '') => `<section class="is"><h3>${h}${aside ? `<span>${aside}</span>` : ''}</h3>${body}</section>`;
   const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
-  // 머리: 화학식 · 이름 · 공간군 · 결정계 · 출처
-  const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : esc(Fx.src);
-  const sg = isMol(d) ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span> <span class="dim">점군</span>` : '')
-    : d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)} <span class="dim">(${d.sg_number})</span>` : '';
+  const I = (x, v) => `<i class="f">${x}</i> = ${v}`;
+  // 머리: 화학식, 이름, 공간군과 번호, 결정계, 출처
+  const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : Fx.src ? `<span>${esc(Fx.src)}</span>` : '';
+  const sg = isMol(d) ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span><span>점군</span>` : '')
+    : d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)}<span>${d.sg_number}번</span>` : '';
   let h = `<header class="ih"><h2>${F(Fx.titleHTML)}</h2>${Fx.subHTML ? `<p>${Fx.subHTML}</p>` : ''}
-    <p class="meta">${[sg, d.system && k !== 'moire' ? esc(d.system) : '', src].filter(Boolean).join('<i class="sep"></i>')}</p></header>`;
-  const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|짧은|극성|덩어리/.test(n));
+    <p class="meta">${sg}${d.system && !isMol(d) && k !== 'moire' ? `<span>${esc(d.system)}</span>` : ''}${src ? `<span class="src">${src}</span>` : ''}</p></header>`;
+  const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|가까운|조각/.test(n));
   if (warn.length) h += `<p class="note">${warn.map(esc).join(' ')}</p>`;
-  // 결함·슬랩·모아레·분석: 만든 조건
   for (const s of Fx.sections.filter(s => /^(모델|슬랩|모아레)$/.test(s.h))) h += sec(s.h, kv(s.rows));
   if (k === 'molecule') { $('pg-info').innerHTML = h + molInfo(d, Fx, sec, kv); return; }
   if (k === 'moire') {
@@ -188,44 +188,66 @@ function renderInfo() {
     if (info.length) h += `<p class="foot is">${info.map(esc).join(' ')}</p>`;
     $('pg-info').innerHTML = h; return;
   }
-  // 단위격자: a b c / α β γ 를 결정학 표처럼 한 표에. V · Z · 밀도는 그 아래 한 줄
-  const N = d.species.length, fu = parts(d.formula).reduce((a, [, n]) => a + (+n || 1), 0), Z = k === 'bulk' && fu && Number.isInteger(N / fu) ? N / fu : null;
-  const rho = P.density ?? d.analysis?.density;
-  const cellKind = { conventional: '관용 셀', primitive: '기본 셀', as_is: '파일 셀' }[d.cell_kind] || '';
-  h += sec('단위격자', `<table class="lat">
-      <tr>${['a', 'b', 'c'].map(x => `<th><i class="f">${x}</i> (Å)</th>`).join('')}</tr><tr>${d.abc.map(v => `<td>${fmt(v, 4)}</td>`).join('')}</tr>
-      <tr>${['α', 'β', 'γ'].map(x => `<th><i class="f">${x}</i> (°)</th>`).join('')}</tr><tr>${d.angles.map(v => `<td>${fmt(v, 2)}</td>`).join('')}</tr></table>
-    <dl class="stats"><div><dt><i class="f">V</i></dt><dd>${fmt(vol(d), 2)} Å³</dd></div>${Z ? `<div><dt><i class="f">Z</i></dt><dd>${Z}</dd></div>` : ''}${rho != null ? `<div><dt><i class="f">ρ</i></dt><dd>${fmt(rho, 3)} g/cm³</dd></div>` : ''}</dl>`, cellKind);
-  // 대칭
-  const sym = [d.spacegroup && d.spacegroup !== '-' ? ['공간군', '', `${SG(d.spacegroup)} <span class="dim">No. ${d.sg_number}</span>`] : null,
-    d.pointgroup && d.pointgroup !== '-' ? ['점군', '', SG(d.pointgroup)] : null,
-    hasSymmetry(d) ? ['대칭 요소', `회전축 ${d.axes.length} · 거울면 ${d.mirrors.length} · 반전 중심 ${d.inversion ? '있음' : '없음'}`] : null].filter(Boolean);
-  if (sym.length) h += sec('대칭', kv(sym));
-  // 조성: VESTA 색 막대 + 원소별 개수
+  // 고른 면: 서랍에는 2θ와 d만, 나머지는 여기
+  const PV = S.plane && hasPlanes(d) ? planeView(d) : null;
+  if (PV?.info) {
+    const pk = d.extra?.xrd?.peaks?.find(p => Math.abs(p.d - PV.info.d) < 2e-3);
+    h += `<section class="is sel"><h3><span class="hk">${HKL(S.hkl, d)} 면</span></h3>${kv([
+      ['면간 거리', '', I('d', `${PV.info.d.toFixed(3)} Å`)],
+      ['회절각', '', PV.info.tth ? I('2<i>θ</i>', `${PV.info.tth.toFixed(2)}°`).replace('<i class="f">2<i>θ</i></i>', '<span class="f">2<i>θ</i></span>') : '관측 안 됨'],
+      ['구조인자', '', PV.info.extinct ? '0 <span class="dim">소멸</span>' : `|<i class="f">F</i>| = ${PV.info.F.toFixed(1)}`],
+      pk?.multiplicity ? ['다중도', `${pk.multiplicity}`] : null].filter(Boolean))}</section>`;
+  }
+  // 격자: 결정계가 정하지 않는 값만
+  const N = d.species.length, fu = parts(d.formula).reduce((a, [, n]) => a + (+n || 1), 0);
+  const rho = P.density ?? d.analysis?.density, [a, b, c] = d.abc, [al, be, ga] = d.angles;
+  const L3 = v => `${v.toFixed(3)} Å`, A2 = v => `${v.toFixed(2)}°`, eq = (x, y) => Math.abs(x - y) < 1e-3, r = (x, v) => Math.abs(x - v) < .01;
+  const rect = r(al, 90) && r(be, 90) && r(ga, 90), hexa = r(al, 90) && r(be, 90) && r(ga, 120) && eq(a, b);
+  const abc = (...xs) => [['격자 상수', '', xs.map(([x, v]) => I(x, L3(v))).join('<br>')]];
+  const lat = rect && eq(a, b) && eq(b, c) ? abc(['a', a]) : (rect && eq(a, b)) || hexa ? abc(['a', a], ['c', c]) : rect ? abc(['a', a], ['b', b], ['c', c])
+    : [...abc(['a', a], ['b', b], ['c', c]), ['각도', '', [['α', al], ['β', be], ['γ', ga]].filter(([, v]) => !r(v, 90)).map(([x, v]) => I(x, A2(v))).join('<br>')]];
+  const cellKind = { conventional: '관용 셀', primitive: '기본 셀' }[d.cell_kind] || '';
+  h += sec('격자', kv([...lat, ['부피', `${fmt(vol(d), 1)} Å³`], ['원자 수', `${N}개`], rho != null ? ['밀도', `${fmt(rho, 2)} g/cm³`] : null].filter(Boolean)), cellKind);
+  // 대칭: 점군과 대칭 요소
+  if (hasSymmetry(d)) {
+    const ord = {}; d.axes.forEach(x => ord[x.n] = (ord[x.n] || 0) + 1);
+    const ax = Object.keys(ord).sort((x, y) => y - x).map(n => `${n}회 ${ord[n]}개`).join(', ') || '없음';
+    h += sec('대칭', kv([d.pointgroup && d.pointgroup !== '-' ? ['점군', '', SG(d.pointgroup)] : null, ['회전축', ax],
+      ['거울면', d.mirrors.length ? `${d.mirrors.length}개` : '없음'], ['반전 중심', d.inversion ? '있음' : '없음']].filter(Boolean)));
+  }
+  // 조성: 원소가 둘 이상일 때만
   const C = composition(d), els = Object.keys(C);
-  h += sec('조성', `<div class="cbar">${els.map(e => `<i style="flex:${C[e]};background:${esc(d.colors?.[e] || '#adb5bd')}" title="${esc(e)} ${(100 * C[e] / N).toFixed(1)} at.%"></i>`).join('')}</div>
-    <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`, `원자 ${N}개`);
-  // 원자 위치 (분수 좌표). 많으면 접어 둔다
+  if (els.length > 1) h += sec('조성', `<div class="cbar">${els.map(e => `<i style="flex:${C[e]};background:${esc(d.colors?.[e] || '#adb5bd')}"></i>`).join('')}</div>
+    <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`);
+  // 원자 자리: 대칭으로 같은 자리는 한 줄. 모든 좌표는 펼쳐서
   const hl = new Set(d.highlight || []);
   const rows = d.species.map((e, i) => `<tr${hl.has(i) ? ' class="hl"' : ''}><td><span class="f">${esc(e)}</span><sub>${i + 1}</sub></td>${d.frac[i].map(v => `<td>${(((v % 1) + 1) % 1).toFixed(4)}</td>`).join('')}</tr>`).join('');
-  const tbl = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
-  h += N <= 16 ? sec('원자 위치', tbl, '분수 좌표') : `<section class="is"><details><summary><h3>원자 위치<span>분수 좌표 · ${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${tbl}</details></section>`;
-  // 계산 물성 (MP, DFT)
+  const all = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
+  if (d.sites?.length) {
+    const ws = `<table class="ws">${d.sites.map(w => `<tr><td><i style="background:${esc(d.colors?.[w.el] || '#adb5bd')}"></i><span class="f">${esc(w.el)}</span></td>`
+      + `<td class="w">${esc(w.w).replace(/([a-z]+)$/, '<i class="f">$1</i>')}</td><td>${d.frac[w.i].map(fracText).join(', ')}</td></tr>`).join('')}</table>`;
+    h += sec('원자 자리', `${ws}<details class="all"><summary>${N}개 모두 보기 ${ic('chevron-down', 13)}</summary>${all}</details>`, '분수 좌표');
+  } else h += N <= 16 ? sec('원자 위치', all, '분수 좌표') : `<section class="is"><details><summary><h3>원자 위치<span>${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${all}</details></section>`;
+  // 계산값 (MP, DFT)
   if (Object.keys(P).length) {
-    const pr = [P.band_gap != null ? ['밴드갭', '', P.is_metal || P.band_gap === 0 ? '0 eV <span class="dim">금속</span>' : `${fmt(P.band_gap, 2)} eV <span class="dim">${P.is_gap_direct ? '직접' : '간접'}</span>`] : null,
-      P.energy_above_hull != null ? ['', '', `${Math.round(P.energy_above_hull * 1000)} meV/atom${Math.round(P.energy_above_hull * 1000) === 0 ? ' <span class="dim">안정상</span>' : ''}`] : null,
-      P.formation_energy_per_atom != null ? ['형성 에너지', `${fmt(P.formation_energy_per_atom, 3)} eV/atom`] : null,
+    const eh = P.energy_above_hull != null ? Math.round(P.energy_above_hull * 1000) : null;
+    const pr = [P.band_gap != null ? ['밴드갭', '', P.is_metal || P.band_gap === 0 ? '금속' : `${fmt(P.band_gap, 2)} eV <span class="dim">${P.is_gap_direct ? '직접' : '간접'}</span>`] : null,
+      eh != null ? ['안정성', '', eh === 0 ? '안정' : `준안정 <span class="dim">+${eh} meV/원자</span>`] : null,
+      P.formation_energy_per_atom != null && els.length > 1 ? ['생성 에너지', `${fmt(P.formation_energy_per_atom, 2)} eV/원자`] : null,
       ORD[P.ordering] ? ['자성', ORD[P.ordering]] : null,
       P.bulk_modulus_vrh ? ['체적탄성률', `${fmt(P.bulk_modulus_vrh, 0)} GPa`] : null].filter(Boolean);
-    const hullDt = `<i class="f">E</i><sub>hull</sub>`;
-    h += sec('계산 물성', `<dl class="kv">${pr.map(r => `<dt>${r[0] ? esc(r[0]) : hullDt}</dt><dd>${r[2] || esc(r[1])}</dd>`).join('')}</dl>
-      <p class="foot">DFT(GGA) 계산값입니다. 밴드갭은 실험값보다 작게 나오는 경향이 있습니다.</p>`, 'Materials Project');
+    if (pr.length) h += sec('계산값', kv(pr) + `<p class="foot">DFT 계산값입니다. 밴드갭은 실제보다 작게 나옵니다.</p>`, 'Materials Project');
   }
   const an = Fx.sections.find(s => s.h === '분석');
   if (an) h += sec('분석', kv(an.rows.filter(r => r[0] !== '밀도')));
-  // 설명 + 수업 주제
-  if (Fx.desc || Fx.topics.length) h += sec('설명', `${Fx.desc ? `<p class="desc">${esc(Fx.desc)}</p>` : ''}${Fx.topics.length ? `<p class="tags">${Fx.topics.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}`);
   $('pg-info').innerHTML = h;
+}
+// 분수 좌표를 흔한 분수로: 0.25 → 1/4, 0.3333 → 1/3. 아니면 소수 셋째 자리
+function fracText(v) {
+  v = ((v % 1) + 1) % 1; if (v > 1 - 1e-3) v = 0;
+  if (v < 1e-3) return '0';
+  for (const n of [2, 3, 4, 6, 8]) { const m = Math.round(v * n); if (Math.abs(v - m / n) < 2e-3) { const g = (x, y) => y ? g(y, x % y) : x, k = g(m, n); return `${m / k}/${n / k}`; } }
+  return v.toFixed(3);
 }
 
 // 분자 보고서: 분자(원자 수·분자량·점군·크기) → 결합 → 혼성 → 조성 → 원자 위치(데카르트, Å) → 출처 안내
@@ -240,9 +262,9 @@ function molInfo(d, Fx, sec, kv) {
     <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`, `원자 ${N}개`);
   const rows = d.species.map((e, i) => `<tr><td><span class="f">${esc(e)}</span><sub>${i + 1}</sub></td>${d.xyz[i].map(v => `<td>${v.toFixed(3)}</td>`).join('')}</tr>`).join('');
   const tbl = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
-  h += N <= 16 ? sec('원자 위치', tbl, 'Å · 질량중심 원점') : `<section class="is"><details><summary><h3>원자 위치<span>Å · ${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${tbl}</details></section>`;
+  h += N <= 16 ? sec('원자 위치', tbl, 'Å') : `<section class="is"><details><summary><h3>원자 위치<span>${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${tbl}</details></section>`;
   const info = Fx.notes.filter(n => /추정/.test(n));
-  h += `<p class="foot is">${[...info, '분자는 주기 구조가 아니라서 단위격자·공간군·XRD가 없습니다. 좌표는 질량중심을 원점으로, 가장 넓게 퍼진 방향을 x축으로 맞춘 값입니다.'].map(esc).join(' ')}</p>`;
+  if (info.length) h += `<p class="foot is">${info.map(esc).join(' ')}</p>`;
   return h;
 }
 
@@ -250,11 +272,11 @@ function molInfo(d, Fx, sec, kv) {
 function renderTitle() {
   const d = cur(), k = kindOf(d), L = label(d);
   if (S.proc) {
-    const pv = sc3.procState().view, t = pv?.title || (S.proc.method === 'ald' ? 'ALD 공정' : '스퍼터링 공정');
-    $('title').innerHTML = `<h1><span class="ko">${esc(t)}</span></h1><span class="meta">${esc(pv?.sub || '')}</span><button class="btn sm ghost" data-act="proc-close">${ic('x', 13)}구조로 돌아가기</button>`;
+    const pv = sc3.procState().view, t = pv?.title || (S.proc.method === 'ald' ? 'ALD' : '스퍼터링');
+    $('title').innerHTML = `<h1><span class="ko">${esc(t)}</span></h1><span class="meta">${esc(pv?.sub || '')}</span><button class="btn sm ghost" data-act="proc-close">${ic('x', 13)}닫기</button>`;
     document.title = `${t} — Crystal XR`; return;
   }
-  const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join(' · ') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' ? esc(L.sub.split(' · ')[0]) : L.subHTML;
+  const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join('<i class="gap"></i>') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' ? esc(L.sub) : L.subHTML;
   $('title').innerHTML = `<h1>${F(L.fHTML)}</h1>${k === 'molecule' ? '' : SG(d.spacegroup)}<span class="meta">${meta}</span>`;
   document.title = `${L.f} — Crystal XR`;
 }
@@ -266,7 +288,7 @@ function renderTools() {
   if (S.proc) {
     const st = sc3.procState();
     $('tools').innerHTML = `<button class="tb" data-act="proc-play">${ic(st.paused ? 'play' : 'pause', 15)}<span>${st.paused ? '재생' : '멈춤'}</span></button><button class="tb" data-act="proc-restart">${ic('rotate-ccw', 15)}<span>처음부터</span></button>`
-      + `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
+      + `<button class="ib" data-act="reset-view" title="시점 초기화" aria-label="시점 초기화">${ic('refresh-cw', 15)}</button>`;
     return;
   }
   // 도구 순서와 이름은 VR 도구 막대와 같다: 표시 | 대칭 | 면, 측정 | 더 보기. AI가 바꾼 버튼은 테두리로 잠깐 알려 준다
@@ -290,17 +312,17 @@ function renderTools() {
   } else h += tg('t:spin', 'rotate-3d', '자동 회전', S.spin);
   if (lib.exportable(d)) {
     const ed = agent.edited(d) || d.extra?.changes?.length;
-    h += `<div class="menu-wrap"><button class="ib ${ui.exp ? 'on' : ''}" data-act="exp" title="파일로 내보내기 (CIF · POSCAR)" aria-label="파일로 내보내기" aria-haspopup="true" aria-expanded="${ui.exp}">${ic('download', 15)}</button>`;
-    if (ui.exp) h += `<div class="menu exp" role="menu"><div class="mh">파일로 내보내기 <span class="dim">원자 ${d.species.length}개</span></div>`
+    h += `<div class="menu-wrap"><button class="ib ${ui.exp ? 'on' : ''}" data-act="exp" title="내보내기" aria-label="내보내기" aria-haspopup="true" aria-expanded="${ui.exp}">${ic('download', 15)}</button>`;
+    if (ui.exp) h += `<div class="menu exp" role="menu"><div class="mh">내보내기</div>`
       + (lib.isMolecule(d)
-        ? `<button class="mi" role="menuitem" data-act="save:xyz">${ic('file-down', 14)}<span><b>XYZ</b> <span class="dim">.xyz</span><small>Avogadro · Gaussian · ORCA · VMD</small></span></button>`
-          + `<p class="mf">데카르트 좌표(Å, 질량중심 원점). 결합 정보는 들어가지 않습니다.</p></div>`
-        : `<button class="mi" role="menuitem" data-act="save:cif">${ic('file-down', 14)}<span><b>CIF</b> <span class="dim">.cif</span><small>VESTA · Materials Studio · pymatgen</small></span></button>`
-          + `<button class="mi" role="menuitem" data-act="save:poscar">${ic('file-down', 14)}<span><b>POSCAR</b> <span class="dim">.vasp</span><small>VASP 계산 입력</small></span></button>`
-          + `<p class="mf">${ed ? '만든 과정(원래 구조·편집 목록)이 파일 첫머리 주석에 들어갑니다.' : '보이는 셀 그대로, 모든 원자를 P1로 적습니다.'}</p></div>`);
+        ? `<button class="mi" role="menuitem" data-act="save:xyz">${ic('file-down', 14)}<span><b>XYZ</b></span></button>`
+          + `<p class="mf">결합 정보는 저장되지 않습니다.</p></div>`
+        : `<button class="mi" role="menuitem" data-act="save:cif">${ic('file-down', 14)}<span><b>CIF</b></span></button>`
+          + `<button class="mi" role="menuitem" data-act="save:poscar">${ic('file-down', 14)}<span><b>POSCAR</b></span></button>`
+          + `<p class="mf">${ed ? '편집 기록도 함께 저장됩니다.' : '보이는 셀 그대로 저장합니다.'}</p></div>`);
     h += `</div>`;
   }
-  h += `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
+  h += `<button class="ib" data-act="reset-view" title="시점 초기화" aria-label="시점 초기화">${ic('refresh-cw', 15)}</button>`;
   $('tools').innerHTML = h;
 }
 function renderLegend() {
@@ -313,16 +335,16 @@ function renderLegend() {
   // 좌우로 나눠 그릴 때: 무엇이 어느 쪽인지
   const mode = sc3.sideMode(d), cap = $('sidecap'), c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
   cap.hidden = !mode;
-  if (mode === 'compare') cap.innerHTML = `<span><b class="nb">1</b>${F(label(d).fHTML)}</span><span><b class="nb">2</b>${F(label(c2).fHTML)} <span class="dim">같은 축척</span></span><button class="ib sm" data-act="cmp:${esc(S.cmp)}" title="비교 끄기" aria-label="비교 끄기">${ic('x', 13)}</button>`;
-  else if (mode === 'recip') cap.innerHTML = `<span>실공간 (결정)</span><span>역공간 (k) <span class="dim">점 = (hkl) 면, 크기 = |F|</span></span><button class="ib sm" data-act="t:recip" title="역격자 끄기" aria-label="역격자 끄기">${ic('x', 13)}</button>`;
-  else if (mode === 'wulff') cap.innerHTML = `<span>결정 구조</span><span>Wulff 평형 입자 모양 <span class="dim">표면 에너지 최소</span></span>`;
+  if (mode === 'compare') cap.innerHTML = `<span><b class="nb">1</b>${F(label(d).fHTML)}</span><span><b class="nb">2</b>${F(label(c2).fHTML)} </span><button class="ib sm" data-act="cmp:${esc(S.cmp)}" title="비교 끄기" aria-label="비교 끄기">${ic('x', 13)}</button>`;
+  else if (mode === 'recip') cap.innerHTML = `<span>실공간</span><span>역공간</span><button class="ib sm" data-act="t:recip" title="역격자 끄기" aria-label="역격자 끄기">${ic('x', 13)}</button>`;
+  else if (mode === 'wulff') cap.innerHTML = `<span>결정</span><span>입자 모양</span>`;
 }
 // 상태줄: 고른 원자 → 좌표·거리·각도
 function renderStatus() {
   const p = scene3d.picked?.() || [], d = cur(), at = a => `<b>${esc(a.el)}${a.j + 1}</b>`;
   let h = '';
   if (S.proc) h = '';
-  else if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
+  else if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
   else if (!p.length) h = '';
   else {
     if (p.length === 1) h = `<span>${at(p[0])}</span><span>${p[0].cart ? `(${p[0].f.map(x => x.toFixed(3)).join(', ')}) Å` : `(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})`}</span>`;
@@ -332,13 +354,13 @@ function renderStatus() {
   }
   // 오른쪽: 편집 (원자 하나를 골랐을 때) · 편집 이력·되돌리기
   let r = '';
-  if (A.editing) r += `<span class="busy">${ic('loader-circle', 13, 'spin')}만드는 중…</span>`;
+  if (A.editing) r += `<span class="busy">${ic('loader-circle', 13, 'spin')}만드는 중</span>`;
   else {
     if (agent.edited(d)) { const n = d.extra.edit.ops.filter(o => o.op !== 'supercell').length;
-      r += `<span class="dim">편집 ${n}</span><button class="tb sm" data-act="undo" title="되돌리기 (Ctrl+Z)">${ic('rotate-ccw', 13)}<span>되돌리기</span></button>`; }
+      r += `<span class="dim">편집 ${n}회</span><button class="tb sm" data-act="undo" title="되돌리기 (Ctrl+Z)">${ic('rotate-ccw', 13)}<span>되돌리기</span></button>`; }
     if (p.length === 1 && agent.editable(d)) {
       const off = A.online === false;
-      r += `<button class="tb sm ${ui.edit ? 'on' : ''}" data-act="edit" ${off ? 'disabled title="서버(xr/server.py)가 켜져 있어야 편집할 수 있습니다"' : 'title="원소 바꾸기·지우기"'}>${ic('pencil', 13)}<span>편집</span></button>`;
+      r += `<button class="tb sm ${ui.edit ? 'on' : ''}" data-act="edit" ${off ? 'disabled title="서버에 연결되어야 편집할 수 있습니다."' : ''}>${ic('pencil', 13)}<span>편집</span></button>`;
     }
   }
   if (r) h += `<span class="r">${r}</span>`;
@@ -357,16 +379,16 @@ function renderEdit() {
   if (!ui.edit || p.length !== 1 || !agent.editable(d)) { pop.hidden = true; return; }
   const a = p[0], first = !agent.edited(d), N = d.species.length, sc = ui.edit.scale;
   const sites = N * sc ** 3, sub = suggest(a.el, 8);
-  const seg = first ? `<div class="ep-row"><span class="ep-l">만들 셀</span><span class="seg">${[1, 2, 3].map(n => {
+  const seg = first ? `<div class="ep-row"><span class="ep-l">크기</span><span class="seg">${[1, 2, 3].map(n => {
       const dis = N * n ** 3 > 400;
-      return `<button class="${sc === n ? 'on' : ''}" data-act="escale:${n}" ${dis ? 'disabled title="원자가 400개를 넘습니다"' : ''}>${n === 1 ? '단위격자' : `${n}×${n}×${n}`}</button>`; }).join('')}</span>
-      <span class="dim">${sites}자리 중 1개 = ${(100 / sites).toFixed(2)}%</span></div>` : '';
-  pop.innerHTML = `<div class="ep-h"><b>${F(esc(a.el))}<sub>${a.j + 1}</sub> 편집</b><span class="dim">${first ? '새 모델로 만들어 목록 \'작업\'에 넣습니다' : esc(d.name)}</span>${closeBtn('edit-close')}</div>
+      return `<button class="${sc === n ? 'on' : ''}" data-act="escale:${n}" ${dis ? 'disabled title="원자가 너무 많습니다."' : ''}>${n === 1 ? '1×1×1' : `${n}×${n}×${n}`}</button>`; }).join('')}</span>
+      <span class="dim">농도 ${(100 / sites).toFixed(2)}%</span></div>` : '';
+  pop.innerHTML = `<div class="ep-h"><b>${F(esc(a.el))}<sub>${a.j + 1}</sub> 편집</b><span class="dim">${first ? '원본은 그대로 두고 사본을 만듭니다.' : ''}</span>${closeBtn('edit-close')}</div>
     ${seg}
-    <div class="ep-row"><span class="ep-l">바꾸기</span><span class="chips">${sub.map(s => `<button data-act="esub:${s}" class="f">${esc(s)}</button>`).join('')}</span>
+    <div class="ep-row"><span class="ep-l">치환</span><span class="chips">${sub.map(s => `<button data-act="esub:${s}" class="f">${esc(s)}</button>`).join('')}</span>
       <input id="epEl" class="f" placeholder="원소" maxlength="2" spellcheck="false" aria-label="바꿀 원소 기호" autocomplete="off"></div>
-    <div class="ep-row"><span class="ep-l">지우기</span><button class="tb sm" data-act="evac">${ic('trash-2', 13)}<span>이 원자 지우기 (공공)</span></button><span class="dim kbd">Delete</span></div>
-    <p class="ep-foot">구조 완화(DFT) 없이 자리만 바꾼 기하학적 모델입니다.</p>`;
+    <div class="ep-row"><span class="ep-l">공공</span><button class="tb sm" data-act="evac">${ic('trash-2', 13)}<span>삭제</span></button><span class="dim kbd">Delete</span></div>
+    <p class="ep-foot">구조 완화 전 모델입니다.</p>`;
   pop.hidden = false;
   const inp = $('epEl');
   inp.addEventListener('keydown', e => {
@@ -388,7 +410,7 @@ function doEdit(op) {
 // ---------- 가운데 아래: XRD · Miller 면 · 꼬임각 ----------
 function hklField() {
   const v = S.hkl.map(x => x < 0 ? '−' + -x : x).join(' ');
-  return `<label class="hklf" title="Miller 지수 (예: 1 1 0, 2-20)"><span class="f">(</span><input id="hkl" class="f" value="${v}" inputmode="text" spellcheck="false" aria-label="Miller 지수"><span class="f">)</span></label>`;
+  return `<label class="hklf" title="Miller 지수"><span class="f">(</span><input id="hkl" class="f" value="${v}" inputmode="text" spellcheck="false" aria-label="Miller 지수"><span class="f">)</span></label>`;
 }
 function readout() {
   const P = planeView(); if (!P) return '';
@@ -435,7 +457,7 @@ const chartH = () => phone.matches ? 190 : innerHeight < 800 ? 170 : 210;
 function measSVG(d, kind, w) {
   const m = mdata(d, kind); if (!m || m === 'loading' || m.error) return '';
   const o = { w: Math.round(w), h: chartH(), hex: isHex(d) };
-  return kind === 'saed' ? svgSAED(m, S.msel, o) : kind === 'eels' ? svgEELS(m, S.msel, o) : svgSEM(m, S.msel, o) || `<p class="mnote">${esc(m.note || 'MP에 표면 에너지 계산이 없어 입자 모양을 그릴 수 없습니다.')}</p>`;
+  return kind === 'saed' ? svgSAED(m, S.msel, o) : kind === 'eels' ? svgEELS(m, S.msel, o) : svgSEM(m, S.msel, o) || `<p class="mnote">${esc(m.note || '표면 에너지 데이터가 없습니다.')}</p>`;
 }
 function measDrawer(d) {
   const kind = S.mtab, m = mdata(d, kind);
@@ -443,12 +465,12 @@ function measDrawer(d) {
   let zones = '';
   if (kind === 'saed') {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = S.zone || [0, 0, 1];
-    zones = `<span class="seg zones" title="정대축 [uvw] = 전자빔 방향. 결정이 그 방향으로 돌아갑니다">${Z.map(v => `<button class="${v.join() === z.join() ? 'on' : ''}" data-act="zone:${v.join(',')}"><span class="f">[${v.map(x => x < 0 ? `<span class="ob">${-x}</span>` : x).join('')}]</span></button>`).join('')}</span>`;
+    zones = `<span class="seg zones" title="정대축">${Z.map(v => `<button class="${v.join() === z.join() ? 'on' : ''}" data-act="zone:${v.join(',')}"><span class="f">[${v.map(x => x < 0 ? `<span class="ob">${-x}</span>` : x).join('')}]</span></button>`).join('')}</span>`;
   }
-  const pick = S.msel?.hkl ? `<span class="readout"><span>고른 면 ${HKL(S.msel.hkl, d)}</span></span>` : S.msel?.el ? `<span class="readout"><span>고른 원소 <b class="f">${esc(S.msel.el)}</b> · 결정에 표시</span></span>` : `<span class="readout dim">${kind === 'eels' ? '흡수단을 누르면 그 원소 원자를 표시' : '점·면을 누르면 결정에 그 면을 표시'}</span>`;
+  const pick = S.msel?.hkl ? `<span class="readout"><b>${HKL(S.msel.hkl, d)}</b></span>` : S.msel?.el ? `<span class="readout"><b class="f">${esc(S.msel.el)}</b></span>` : `<span class="readout dim">${kind === 'eels' ? '흡수단을 선택하세요' : kind === 'sem' ? '면을 선택하세요' : '회절점을 선택하세요'}</span>`;
   const head = `<div class="dh">${mtabs()}${zones}${pick}${closeBtn('t:xrd')}</div>`;
-  if (A.online === false && !(m && m !== 'loading' && !m.error)) return head + `<p class="mnote">이 계산은 서버(Materials Project)가 있어야 합니다. 서버가 켜지면 바로 그려집니다.</p>`;
-  if (!m || m === 'loading') return head + `<p class="mnote busy"><span class="spin"></span>${{ saed: '전자회절 무늬', eels: 'EELS 스펙트럼', sem: '입자 모양' }[kind]} 계산 중… (처음 한 번만 몇 초)</p>`;
+  if (A.online === false && !(m && m !== 'loading' && !m.error)) return head + `<p class="mnote">서버에 연결되면 표시됩니다.</p>`;
+  if (!m || m === 'loading') return head + `<p class="mnote busy"><span class="spin"></span>계산 중…</p>`;
   if (m.error) return head + `<p class="mnote bad">${esc(m.error)} <button class="ask-link" data-act="mretry">다시 시도</button></p>`;
   return head + `<div class="msvg" data-kind="${kind}" data-w="900">${measSVG(d, kind, 900)}</div><p class="mcap">${esc(measCaption(kind, m))}</p>`;
 }
@@ -471,7 +493,7 @@ function moDrawer(d) {
   }
   s += `</svg>`;
   const k = S.mo, n = L.length;
-  return `<div class="dh"><h3>π 분자오비탈</h3><span class="sub">Hückel · 준위를 누르면 3D에 표시</span><span class="readout"><b>${esc(moLabel(d, k))}</b></span>`
+  return `<div class="dh"><h3>π 오비탈</h3><span class="sub">Hückel</span><span class="readout"><b>${esc(moLabel(d, k))}</b></span>`
     + `<span class="seg"><button data-act="mo:${Math.max(0, k - 1)}" ${k ? '' : 'disabled'} aria-label="아래 준위">${ic('chevron-down', 13)}</button><button data-act="mo:${Math.min(n - 1, k + 1)}" ${k < n - 1 ? '' : 'disabled'} aria-label="위 준위">${ic('chevron-up', 13)}</button></span>${closeBtn('orb:off')}</div>`
     + `<div class="mo-wrap">${s}<p class="mcap">${esc(ORB_NOTE.mo)}</p></div>`;
 }
@@ -481,7 +503,7 @@ function procDrawer() {
   if (!pv) return `<div class="dh"><h3>공정</h3><p class="mnote busy"><span class="spin"></span>그리는 중…</p>${closeBtn('proc-close')}</div>`;
   const ph = pv.phases || [], i = Math.max(0, st.phase);
   return `<div class="dh"><h3>단계</h3><span class="steps">${ph.map((p, j) => `<span class="${j === i ? 'on' : ''}"><b>${j + 1}</b>${esc(p.name)}</span>`).join('')}</span>${closeBtn('proc-close')}</div>`
-    + `<p class="pnow">${esc(ph[i]?.text || '')}</p><p class="mcap">${esc([pv.source, pv.note].filter(Boolean).join(' · '))}</p>`;
+    + `<p class="pnow">${esc(ph[i]?.text || '')}</p>${[pv.note, pv.source].filter(Boolean).map(t => `<p class="mcap">${esc(t)}</p>`).join('')}`;
 }
 
 // "1 1 0", "110", "2-20", "(1,-1,0)", "1 1 -2 0"(4지수: i 생략) 모두 받기
@@ -550,7 +572,7 @@ function xrdSVG(d, W = 900) {
 // ---------- 오른쪽: AI ----------
 function renderAI() {
   let h = '';
-  if (A.online === false) h += `<p class="note">AI 서버에 연결되지 않았습니다. 구조 보기와 예시 모델은 그대로 됩니다.</p>`;
+  if (A.online === false) h += `<p class="note">AI에 연결되지 않았습니다. 구조는 계속 볼 수 있습니다.</p>`;
   h += `<div class="thread">`;
   if (!A.thread.length && !A.busy) h += `<p class="intro">${esc(WELCOME[S.mode])}</p>`;
   for (const m of A.thread) h += `<div class="msg-q">${esc(m.q)}</div><div class="msg-a">${esc(m.a)}</div>`
@@ -567,9 +589,9 @@ function renderAI() {
   mic.classList.toggle('rec', !!A.rec);
   mic.disabled = !!A.busy && !A.rec;
   mic.innerHTML = ic(A.rec ? 'square' : 'mic', 16);
-  mic.title = A.rec ? '보내기' : matchMedia('(pointer:fine)').matches ? '말로 묻기 (누른 채 말하기, 또는 눌러서 켜기)' : '말로 묻기';
+  mic.title = A.rec ? '보내기' : '말하기';
   $('askForm').classList.toggle('rec', !!A.rec);
-  $('q').placeholder = A.rec ? '듣는 중… 다시 누르면 보냅니다' : '질문하기';
+  $('q').placeholder = A.rec ? '듣는 중…' : '질문하기';
   $('send').disabled = !!A.busy;
   renderPanes();
   const t = $('toast');

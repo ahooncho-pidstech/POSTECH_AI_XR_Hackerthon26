@@ -2,7 +2,7 @@
 // 입력은 서버 `process` 객체 (recipes.process_payload). DOM·앱 상태를 쓰지 않는 순수 모듈.
 import * as THREE from 'three';
 
-const NOTE = '개념도이며 시간·크기는 실제 비율이 아닙니다.';
+const NOTE = '개념도입니다. 시간과 크기는 실제와 다릅니다.';
 const SUB_COL = '#c9ced6', EDGE_COL = '#30353d', PURGE_COL = '#a3aec2', ION_COL = '#a35cff';
 
 // ---------- 작은 도구들
@@ -96,20 +96,20 @@ function buildALD(p, g, pools) {
   const nan = anion ? ((fc[anion] || 1) / (fc[metal] || 1) > 1.2 ? 2 : 1) : 0;
   const term = anion && anion !== 'O' ? anion : 'O', termTxt = `-${term}H`;   // 표면 말단: 산화물 -OH, 질화물 -NH …
 
-  const mat = chem(p.material), byp = s => (s.byproducts?.length ? s.byproducts.map(chem).join('·') : '부산물');
+  const mat = chem(p.material), byp = s => (s.byproducts?.length ? s.byproducts.map(chem).join(', ') : '부산물');
   const ph = [];
   steps.forEach((s, k) => {
     const kind = k === iM ? 'A' : k === iC ? 'B' : 'X', nm = chem(s.name) + (s.plasma && !/plasma/i.test(s.name) ? ' 플라즈마' : '');
     ph.push(kind === 'A'
-      ? { kind, k, step: s, key: 'metal', name: `금속 전구체 펄스 (${nm})`,
-          text: `${nm} 분자가 표면 ${termTxt} 자리에 화학흡착하고 리간드 하나가 H와 함께 ${byp(s)}(으)로 떨어지며, 자리가 다 차면 더 붙지 않는다(자기제한).` }
+      ? { kind, k, step: s, key: 'metal', name: `전구체 ${nm}`,
+          text: `${nm} 분자가 표면의 ${termTxt}와 반응해 붙습니다. 자리가 다 차면 더 붙지 않습니다.` }
       : kind === 'B'
-      ? { kind, k, step: s, key: 'co', name: `반응물 펄스 (${nm})`,
-          text: `${nm} 분자가 남은 리간드를 떼어 내고 ${mat} 한 층을 만든 뒤 표면을 다시 반응할 수 있는 상태로 되돌린다.` }
-      : { kind, k, step: s, key: 'extra' + k, name: `추가 반응물 펄스 (${nm})`,
-          text: `${nm}을(를) 추가로 넣어 표면과 반응시킨다.` });
+      ? { kind, k, step: s, key: 'co', name: `반응물 ${nm}`,
+          text: `${nm} 분자가 남은 리간드를 떼어 내고 ${mat} 한 층을 만듭니다.` }
+      : { kind, k, step: s, key: 'extra' + k, name: `반응물 ${nm}`,
+          text: `${nm} 분자가 표면과 반응합니다.` });
     ph.push({ kind: 'purge', k, key: 'purge-' + (kind === 'A' ? 'metal' : kind === 'B' ? 'co' : 'extra' + k), name: '퍼지',
-      text: `불활성 기체가 남은 ${kind === 'A' ? '전구체와' : '반응물과'} 부산물을 쓸어내 두 반응물이 기체 상태에서 만나지 않게 한다.` });
+      text: '불활성 기체로 남은 분자와 부산물을 내보냅니다.' });
   });
   ph.forEach(f => f.dur = f.kind === 'purge' ? PURGE : PULSE);
   let t0 = 0; ph.forEach(f => { f.t0 = t0; t0 += f.dur; });
@@ -231,16 +231,16 @@ function buildALD(p, g, pools) {
 
   // 범례: 실제로 쓰는 색만
   const legend = [], seen = new Set(), add = (el, label) => { if (!el || seen.has(el) || !used.has(el)) return; seen.add(el); legend.push([css(safeColor(p.colors?.[el])), label]); };
-  add(metal, `${metal} (금속)`);
-  if (anion) add(anion, `${anion} (막)`);
-  for (const s of steps) if (s.kind === 'metal') (s.lig_el || []).forEach(e => add(e, `${e} (리간드)`));
+  add(metal, metal);
+  if (anion) add(anion, anion);
+  for (const s of steps) if (s.kind === 'metal') (s.lig_el || []).forEach(e => add(e, `${e} 리간드`));
   for (const s of steps) (s.atoms || []).forEach(e => add(e, e));
   add(term, term); add('H', 'H');
-  legend.push([PURGE_COL, '퍼지 기체 (N₂·Ar)'], [SUB_COL, '기판']);
+  legend.push([PURGE_COL, '퍼지 기체'], [SUB_COL, '기판']);
 
-  const refs = (p.refs || []).join(' · ');
+  const refs = (p.refs || []).join(', ');
   const source = p.source || refs
-    ? [`Atomic Limits ALD DB${p.process_id != null ? ' #' + p.process_id : ''} (CC BY 4.0)`, refs].filter(Boolean).join(' · ') : '';
+    ? [`출처: Atomic Limits ALD DB, CC BY 4.0`, refs].filter(Boolean).join('. ') : '';
   return {
     update, period: T, radius: 6.9, cy: 3.6,
     phases: ph.map(({ key, name, text }) => ({ key, name, text })),
@@ -281,11 +281,11 @@ function buildSputter(p, g, pools) {
   pools.get('ion', NI); pools.get('Ar', 16); rx.forEach(e => { pools.get(e, NF + 30); used.add(e); });
 
   const steps = [
-    ['plasma', '플라즈마 방전', '진공 챔버에 Ar을 넣고 타깃(음극)에 전압을 걸면 글로 방전이 일어나 Ar 플라즈마(Ar⁺ + 전자)가 생긴다.'],
-    ['magnetron', '마그네트론', '타깃 뒤의 자석이 전자를 타깃 가까이 가둬 플라즈마를 진하게 만든다.'],
-    ['impact', 'Ar⁺ 충돌 · 원자 방출', 'Ar⁺ 이온이 음극인 타깃 쪽으로 가속되어 부딪히고, 운동량을 받은 타깃 원자가 튀어나온다.'],
-    ['growth', '박막 성장', '튀어나온 원자가 날아가 기판에 쌓이며 박막이 자란다 (물리 기상 증착, PVD).'],
-    ...(reactive.length ? [['reactive', '반응성 스퍼터링', `함께 넣은 ${reactive.map(chem).join('·')} 기체가 쌓이는 금속 원자와 반응해 ${mat} 화합물 막이 된다.`]] : []),
+    ['plasma', '플라즈마', '타깃에 전압을 걸면 Ar 기체가 이온과 전자로 나뉘어 플라즈마가 됩니다.'],
+    ['magnetron', '마그네트론', '타깃 뒤의 자석이 전자를 가둬 플라즈마를 진하게 만듭니다.'],
+    ['impact', '충돌', 'Ar⁺ 이온이 타깃에 부딪혀 원자를 떼어 냅니다.'],
+    ['growth', '박막 성장', '떨어져 나온 원자가 기판에 쌓여 박막이 됩니다.'],
+    ...(reactive.length ? [['reactive', '반응성 스퍼터링', `${reactive.map(chem).join(', ')} 기체가 금속 원자와 반응해 ${mat} 막이 됩니다.`]] : []),
   ];
   const STEP = 4, period = STEP * steps.length, LOOP = period * 2, FILL = LOOP - 6;
   const put = pools.put;
@@ -327,15 +327,15 @@ function buildSputter(p, g, pools) {
   }
 
   const legend = [], seen = new Set(), add = (col, label, key) => { if (seen.has(key)) return; seen.add(key); legend.push([col, label]); };
-  tEls.forEach(e => add(css(safeColor(p.colors?.[e])), `${e} (타깃)`, e));
-  rx.forEach(e => add(css(safeColor(p.colors?.[e])), `${e} (반응성 기체)`, e));
+  tEls.forEach(e => add(css(safeColor(p.colors?.[e])), `${e} 타깃`, e));
+  rx.forEach(e => add(css(safeColor(p.colors?.[e])), `${e} 기체`, e));
   filmEls.forEach(e => add(css(safeColor(p.colors?.[e])), e, e));
-  add(css(safeColor(p.colors?.Ar)), 'Ar', 'Ar'); add(ION_COL, 'Ar⁺ 이온 · 플라즈마', 'ion'); add(SUB_COL, '기판', 'sub');
+  add(css(safeColor(p.colors?.Ar)), 'Ar', 'Ar'); add(ION_COL, 'Ar⁺', 'ion'); add(SUB_COL, '기판', 'sub');
 
   const gases = (p.gases?.length ? p.gases : ['Ar']).map(chem).join(' + ');
   return {
     update, period, radius: 5.6, cy: 4,
     phases: steps.map(([key, name, text]) => ({ key, name, text })),
-    title: `${mat} 스퍼터링`, sub: `타깃 ${tgtName} · ${gases}`, legend, source: '',
+    title: `${mat} 스퍼터링`, sub: `타깃 ${tgtName}, ${gases}`, legend, source: '',
   };
 }

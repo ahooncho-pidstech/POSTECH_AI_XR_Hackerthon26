@@ -31,9 +31,9 @@ export const cur = () => DATA[S.i];
 export const KIND = {
   bulk: { label: '결정', icon: 'box' },
   upload: { label: '업로드', icon: 'file-up' },
-  supercell: { label: '초격자', icon: 'grid-3x3' },
+  supercell: { label: '슈퍼셀', icon: 'grid-3x3' },
   defect: { label: '결함', icon: 'circle-dashed' },
-  slab: { label: '표면 슬랩', icon: 'layers-2' },
+  slab: { label: '표면', icon: 'layers-2' },
   moire: { label: '모아레', icon: 'blend' },
   molecule: { label: '분자', icon: 'atom' },
 };
@@ -165,38 +165,37 @@ const nameParts = n => { const m = /^(.*?)\s*\((.*)\)\s*$/.exec(n || ''); return
 // 목록·제목에 쓰는 이름: { f: 화학식, sub: 한 줄 설명(평문), subHTML }
 export function label(d) {
   const k = kindOf(d), ex = d.extra || {};
-  if (k === 'moire') { const m = ex.moire; return { f: '그래핀 이중층', fHTML: '<span class="ko">그래핀 이중층</span>', sub: `꼬인 이중층 · a = ${m.a} Å`, subHTML: `꼬인 이중층 · <i>a</i> = ${m.a} Å` }; }
+  if (k === 'moire') { const m = ex.moire; return { f: '그래핀 이중층', fHTML: '<span class="ko">그래핀 이중층</span>', sub: '꼬인 이중층', subHTML: '꼬인 이중층' }; }
   const fH = formulaHTML(d.formula), fT = formulaText(d.formula);
   if (k === 'defect') {
-    const tag = (c, h) => c.kind === '치환' ? (h ? `${esc(c.new)}<sub>${esc(c.element)}</sub>` : `${c.new}(${c.element} 자리)`) : (h ? `V<sub>${esc(c.element)}</sub>` : `${c.element} 공공`);
-    const ch = ex.changes || [], host = d.parent_formula || (d.name || '').split(' ')[0];
-    const txt = `${host} 초격자 ${d.species.length + (ex.vacancies?.length || 0)}자리 · ` + ch.map(c => tag(c, false)).join(', ');
-    const html = `${formulaHTML(host)} 초격자 ${d.species.length + (ex.vacancies?.length || 0)}자리 · ` + ch.map(c => tag(c, true)).join(', ');
+    // 결함 표기 (Kröger–Vink): P_Si 치환, V_O 공공
+    const tag = (c, h) => c.kind === '치환' ? (h ? `${esc(c.new)}<sub>${esc(c.element)}</sub> 치환` : `${c.element} 자리에 ${c.new}`) : (h ? `V<sub>${esc(c.element)}</sub> 공공` : `${c.element} 공공`);
+    const ch = ex.changes || [];
+    const txt = ch.map(c => tag(c, false)).join(', ') || '결함', html = ch.map(c => tag(c, true)).join(', ') || '결함';
     return { f: fT, fHTML: fH, sub: txt, subHTML: html };
   }
   if (k === 'slab' && ex.slab) {
     const s = ex.slab, host = (d.name || '').split('(')[0].trim() || d.formula;
-    const t = `${host}(${s.miller.join('')}) 슬랩 · ${s.layers}층` + (s.adsorbate ? ` + ${s.adsorbate}` : '');
-    return { f: t, fHTML: `${formulaHTML(host)}(${s.miller.join('')}) <span class="ko">슬랩</span>`, sub: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${s.adsorbate} ${SITE[s.site] || s.site} 흡착` : ''),
-      subHTML: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${formulaHTML(s.adsorbate)} ${SITE[s.site] || s.site} 흡착` : '') };
+    const t = `${host}(${s.miller.join('')}) 표면`;
+    return { f: t, fHTML: `${formulaHTML(host)}(${s.miller.join('')}) <span class="ko">표면</span>`, sub: `${s.layers}층` + (s.adsorbate ? `, ${s.adsorbate} 흡착` : ''),
+      subHTML: `${s.layers}층` + (s.adsorbate ? `, ${formulaHTML(s.adsorbate)} 흡착` : '') };
   }
   if (k === 'molecule') {
     const nm = d.source?.startsWith('업로드') ? (d.source || '').replace(/^업로드:\s*/, '') : (d.name && d.name !== d.formula ? d.name : '');
-    const sub = ['분자', nm].filter(Boolean).join(' · ');
+    const sub = nm || '분자';
     return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
   }
-  if (d.found && !d.preset) {   // 검색으로 연 MP 결정: 결정계 · mp-id
-    const sub = [d.system, d.mp].filter(Boolean).join(' · ');
+  if (d.found && !d.preset) {   // 검색으로 연 MP 결정: 결정계
+    const sub = d.system || '';
     return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
   }
   if (k === 'upload') return { f: fT, fHTML: fH, sub: (d.source || '').replace(/^업로드:\s*/, '') || '올린 파일', subHTML: esc((d.source || '').replace(/^업로드:\s*/, '') || '올린 파일') };
-  if (k === 'supercell') return { f: fT, fHTML: fH, sub: `초격자 · 원자 ${d.species.length}개`, subHTML: `초격자 · 원자 ${d.species.length}개` };
+  if (k === 'supercell') return { f: fT, fHTML: fH, sub: '슈퍼셀', subHTML: '슈퍼셀' };
   const [ko, type] = nameParts(d.name);
   // 이름 끝에 붙은 화학식(…석 ZnS, 육방정 질화붕소 h-BN)은 앞에 따로 보이므로 뺀다
   const tail = /\s+(\S+)$/.exec(ko), norm = t => t.replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
   const ko2 = tail && norm(tail[1]).replace(/^[a-z]-/, '') === d.formula ? ko.slice(0, tail.index) : ko;
-  const sub = [ko2, type].filter(Boolean).join(' · ');
-  return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
+  return { f: fT, fHTML: fH, sub: ko2, subHTML: esc(ko2), type };
 }
 export const displayName = d => label(d).f;
 
@@ -209,63 +208,66 @@ export function facts(d = cur()) {
   const add = (h, rows) => { rows = rows.filter(Boolean); if (rows.length) sec.push({ h, rows }); };
   if (k === 'moire') {
     const m = d.extra.moire, L = moirePeriod(m.a, S.twist);
-    add('모델', [['재료', m.name], ['격자상수 a', `${m.a} Å`], ['층간 거리', `${m.interlayer} Å`], ['그린 범위', `지름 ${2 * m.radius} Å`]]);
-    add('모아레', [['꼬임각 θ', `${S.twist.toFixed(2)}°`], ['주기 L', isFinite(L) ? `${L.toFixed(1)} Å` : '없음 (θ = 0)'],
-      m.magic_angle ? ['매직각', `${m.magic_angle}° (L ≈ ${moirePeriod(m.a, m.magic_angle).toFixed(0)} Å)`] : null]);
-    notes.push('L = a / (2 sin(θ/2)). 층간 완화 없이 두 층을 겹친 모델.');
-    if (isFinite(L) && L > 2 * m.radius) notes.push('주기가 그린 범위보다 커서 무늬 한 칸이 다 보이지 않음.');
-    legend.push(['#1c7ed6', '아래층'], ['#e8590c', '위층 (회전)']);
+    add('모델', [['재료', m.name], ['격자 상수', `${m.a} Å`], ['층간 거리', `${m.interlayer} Å`], ['표시 범위', `지름 ${2 * m.radius} Å`]]);
+    add('모아레', [['꼬임각', `${S.twist.toFixed(2)}°`], ['주기', isFinite(L) ? `${L.toFixed(1)} Å` : '없음'],
+      m.magic_angle ? ['매직각', `${m.magic_angle}°`] : null]);
+    notes.push('두 층을 완화 없이 겹친 모델입니다.');
+    if (isFinite(L) && L > 2 * m.radius) notes.push('주기가 표시 범위보다 커서 무늬가 다 보이지 않습니다.');
+    legend.push(['#1c7ed6', '아래층'], ['#e8590c', '위층']);
     return finish(d, sec, notes, legend);
   }
   if (k === 'molecule') return molFacts(d, add, sec, notes, legend);
   const ex = d.extra || {};
   if (k === 'defect') {
-    add('모델', [...(ex.changes || []).map(c => c.kind === '치환' ? ['치환', `${c.element} → ${c.new}`, `${esc(c.new)}<sub>${esc(c.element)}</sub> (${esc(c.element)} → ${esc(c.new)})`] : ['공공', `${c.element} 자리 비움`, `V<sub>${esc(c.element)}</sub> (${esc(c.element)} 자리 비움)`]),
-      ['농도', (() => { const N = d.species.length + (ex.vacancies?.length || 0), n = (ex.changes || []).length; return `${n} / ${N} 자리 (${(100 * n / N).toFixed(2)}%)`; })()]]);
-    notes.push('구조 완화(DFT) 전의 기하학적 모델.');
+    const Ns = d.species.length + (ex.vacancies?.length || 0), nd = (ex.changes || []).length;
+    add('모델', [...(ex.changes || []).map(c => c.kind === '치환' ? ['치환', `${c.element} 자리에 ${c.new}`] : ['공공', `${c.element} 자리`]),
+      ['자리 수', `${Ns}개`], ['농도', `${(100 * nd / Ns).toFixed(2)}%`]]);
+    notes.push('구조 완화 전 모델입니다.');
     if (d.highlight?.length) legend.push(['#f59f00', '치환 원자']);
     if (ex.vacancies?.length) legend.push(['#e03131', '공공 자리']);
   }
   if (k === 'slab' && ex.slab) {
     const s = ex.slab;
-    add('슬랩', [['표면', `(${s.miller.join(' ')})`], ['층 수', `${s.layers}`], ['진공', `${s.vacuum} Å`],
-      s.adsorbate ? ['흡착', `${s.adsorbate} · ${SITE[s.site] || s.site} 자리`, `${formulaHTML(s.adsorbate)} · ${SITE[s.site] || s.site} 자리`] : null,
-      ['극성', s.polar ? '있음 (양 끝면 조성 다름)' : '없음']]);
-    notes.push('구조 완화·표면 재구성 전의 기하학적 모델.');
+    add('슬랩', [['표면', `(${s.miller.join(' ')})`], ['층 수', `${s.layers}층`], ['진공', `${s.vacuum} Å`],
+      s.adsorbate ? ['흡착', `${s.adsorbate}, ${SITE[s.site] || s.site} 자리`, `${formulaHTML(s.adsorbate)}, ${SITE[s.site] || s.site} 자리`] : null,
+      ['극성', s.polar ? '있음' : '없음']]);
+    notes.push('구조 완화 전 모델입니다.');
     if (d.highlight?.length) legend.push(['#f59f00', '흡착 분자']);
   }
   const C = composition(d), N = d.species.length;
   add('격자', [
     ['a, b, c', `${fmt(d.abc[0], 4)}, ${fmt(d.abc[1], 4)}, ${fmt(d.abc[2], 4)} Å`],
     ['α, β, γ', `${fmt(d.angles[0], 2)}°, ${fmt(d.angles[1], 2)}°, ${fmt(d.angles[2], 2)}°`],
-    ['부피 V', `${fmt(vol(d), 2)} Å³`],
-    ['셀', { conventional: '관용 단위격자', primitive: '기본 단위격자', as_is: '파일 셀 그대로' }[d.cell_kind] || d.cell_kind],
+    ['부피', `${fmt(vol(d), 1)} Å³`],
+    ['셀', { conventional: '관용 셀', primitive: '기본 셀', as_is: '원본 셀' }[d.cell_kind] || d.cell_kind],
   ]);
   add('대칭', [
-    d.spacegroup && d.spacegroup !== '-' ? ['공간군', `${sgText(d.spacegroup)} (No. ${d.sg_number})`, `${sgHTML(d.spacegroup)} (No. ${d.sg_number})`] : null,
+    d.spacegroup && d.spacegroup !== '-' ? ['공간군', `${sgText(d.spacegroup)}, ${d.sg_number}번`, `${sgHTML(d.spacegroup)}, ${d.sg_number}번`] : null,
     d.pointgroup && d.pointgroup !== '-' ? ['점군', d.pointgroup, sgHTML(d.pointgroup)] : null,
     d.system ? ['결정계', d.system] : null,
-    hasSymmetry(d) ? ['대칭 요소', `회전축 ${d.axes.length} · 거울면 ${d.mirrors.length} · 반전 ${d.inversion ? '있음' : '없음'}`] : null,
+    hasSymmetry(d) ? ['회전축', `${d.axes.length}개`] : null,
+    hasSymmetry(d) ? ['거울면', `${d.mirrors.length}개`] : null,
+    hasSymmetry(d) ? ['반전 중심', d.inversion ? '있음' : '없음'] : null,
   ]);
   const fu = parts(d.formula).reduce((a, [, n]) => a + (+n || 1), 0), Zf = k === 'bulk' && fu ? N / fu : 0;
-  add('조성', [['원자 수', Zf && Number.isInteger(Zf) ? `${N} (Z = ${Zf})` : `${N}`],
-    ...Object.entries(C).map(([e, n]) => [e, `${n} (${(100 * n / N).toFixed(1)} at.%)`])]);
+  add('조성', [['원자 수', `${N}개`], ...Object.entries(C).map(([e, n]) => [e, `${n}개, ${(100 * n / N).toFixed(1)}%`])]);
   if (Object.keys(P).length) {
-    add('물성 · Materials Project (DFT)', [
-      P.density != null ? ['밀도', `${fmt(P.density, 3)} g/cm³`] : null,
-      P.band_gap != null ? ['밴드갭', P.is_metal || P.band_gap === 0 ? '0 eV (금속)' : `${fmt(P.band_gap, 2)} eV (${P.is_gap_direct ? '직접' : '간접'})`] : null,
-      P.energy_above_hull != null ? ['E above hull', `${Math.round(P.energy_above_hull * 1000)} meV/atom`] : null,
-      P.formation_energy_per_atom != null ? ['형성 에너지', `${fmt(P.formation_energy_per_atom, 3)} eV/atom`] : null,
+    const eh = P.energy_above_hull != null ? Math.round(P.energy_above_hull * 1000) : null;
+    add('계산값', [
+      P.density != null ? ['밀도', `${fmt(P.density, 2)} g/cm³`] : null,
+      P.band_gap != null ? ['밴드갭', P.is_metal || P.band_gap === 0 ? '금속' : `${fmt(P.band_gap, 2)} eV, ${P.is_gap_direct ? '직접' : '간접'}`] : null,
+      eh != null ? ['안정성', eh === 0 ? '안정' : `준안정, +${eh} meV/원자`] : null,
+      P.formation_energy_per_atom != null && Object.keys(C).length > 1 ? ['생성 에너지', `${fmt(P.formation_energy_per_atom, 2)} eV/원자`] : null,
       ORD[P.ordering] ? ['자성', ORD[P.ordering]] : null,
       P.bulk_modulus_vrh ? ['체적탄성률', `${fmt(P.bulk_modulus_vrh, 0)} GPa`] : null,
     ]);
-    notes.push('DFT(GGA) 계산값. 밴드갭은 실험값보다 작게 나오는 경향.');
+    notes.push('DFT 계산값입니다. 밴드갭은 실제보다 작게 나옵니다.');
   }
   if (d.analysis) {
     const a = d.analysis;
-    if (a.too_close_pairs?.length) notes.unshift(`원자 간 거리가 비정상적으로 짧은 쌍 ${a.too_close_pairs.length}개. 파일 확인 필요.`);
+    if (a.too_close_pairs?.length) notes.unshift(`너무 가까운 원자 쌍이 ${a.too_close_pairs.length}개 있습니다. 파일을 확인하세요.`);
     add('분석', [a.shortest_distance ? ['최단 거리', `${fmt(a.shortest_distance, 3)} Å`] : null,
-      a.coordination ? ['배위수', Object.entries(a.coordination).map(([e, v]) => `${e} ${v.join('/')}`).join(', ')] : null,
+      a.coordination ? ['배위수', Object.entries(a.coordination).map(([e, v]) => `${e} ${v.join(', ')}`).join(', ')] : null,
       a.density && P.density == null ? ['밀도', `${fmt(a.density, 3)} g/cm³`] : null]);
   }
   return finish(d, sec, notes, legend);
@@ -273,24 +275,26 @@ export function facts(d = cur()) {
 function molFacts(d, add, sec, notes, legend) {
   const P = d.props || {}, a = d.analysis || {}, N = d.species.length, C = composition(d);
   const xyz = d.xyz, span = [0, 1, 2].map(k => Math.max(...xyz.map(p => p[k])) - Math.min(...xyz.map(p => p[k])));
-  add('분자', [['원자 수', `${N}`], P.mw ? ['분자량', `${fmt(+P.mw, 2)} g/mol`] : null,
+  add('분자', [['원자 수', `${N}개`], P.mw ? ['분자량', `${fmt(+P.mw, 2)} g/mol`] : null,
     d.pointgroup && d.pointgroup !== '?' ? ['점군', schText(d.pointgroup), schHTML(d.pointgroup)] : null,
     ['크기', (() => { const w = span.filter(v => v > 0.05);      // 평면·직선 분자는 0인 방향을 빼고 모양을 적는다
-      return w.length === 3 ? w.map(v => fmt(v, 2)).join(' × ') + ' Å' : w.length === 2 ? w.map(v => fmt(v, 2)).join(' × ') + ' Å (평면)' : w.length === 1 ? `${fmt(w[0], 2)} Å (직선)` : '원자 하나'; })()],
-    hasSymmetry(d) ? ['대칭 요소', `회전축 ${d.axes.length} · 거울면 ${d.mirrors.length} · 반전 ${d.inversion ? '있음' : '없음'}`] : null]);
+      return w.length ? w.map(v => fmt(v, 1)).join(' × ') + ' Å' : '원자 하나'; })()],
+    ['모양', (() => { const w = span.filter(v => v > 0.05).length; return w === 3 ? '입체' : w === 2 ? '평면' : w === 1 ? '직선' : '점'; })()],
+    hasSymmetry(d) ? ['회전축', `${d.axes.length}개`] : null, hasSymmetry(d) ? ['거울면', `${d.mirrors.length}개`] : null,
+    hasSymmetry(d) ? ['반전 중심', d.inversion ? '있음' : '없음'] : null]);
   const bt = {}; const SYM = ['–', '=', '≡'];
   for (const [i, j, o] of d.bonds || []) { const [x, y] = [d.species[i], d.species[j]].sort(); const key = `${x}${SYM[(o || 1) - 1]}${y}`; bt[key] = (bt[key] || 0) + 1; }
   add('결합', Object.entries(bt).map(([k, n]) => [k, `${n}개`]));
   if (d.hyb_text) add('혼성', [['혼성', d.hyb_text]]);
-  add('조성', Object.entries(C).map(([e, n]) => [e, `${n} (${(100 * n / N).toFixed(1)} at.%)`]));
-  if (a.too_close_pairs?.length) notes.unshift(`원자 간 거리가 비정상적으로 짧은 쌍 ${a.too_close_pairs.length}개. 파일 확인 필요.`);
-  if (a.fragments > 1) notes.push(`결합으로 이어지지 않은 덩어리가 ${a.fragments}개입니다 (분자 여러 개이거나 결합 판정이 빠진 곳).`);
-  if (a.bonds_guessed) notes.push('XYZ에는 결합 정보가 없어 원자 사이 거리로 결합과 결합차수를 추정했습니다.');
+  add('조성', Object.entries(C).map(([e, n]) => [e, `${n}개, ${(100 * n / N).toFixed(1)}%`]));
+  if (a.too_close_pairs?.length) notes.unshift(`너무 가까운 원자 쌍이 ${a.too_close_pairs.length}개 있습니다. 파일을 확인하세요.`);
+  if (a.fragments > 1) notes.push(`서로 떨어진 조각이 ${a.fragments}개 있습니다.`);
+  if (a.bonds_guessed) notes.push('결합은 원자 사이 거리로 추정했습니다.');
   return finish(d, sec, notes, legend);
 }
 function finish(d, sec, notes, legend) {
   const L = label(d), k = kindOf(d);
-  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' || d.source?.startsWith('업로드') ? '업로드' : d.source === 'PubChem' ? 'PubChem' : d.preset && d.demo ? '예시 모델' : d.preset ? '' : 'AI 생성';
+  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' || d.source?.startsWith('업로드') ? '내 파일' : d.source === 'PubChem' ? 'PubChem' : d.preset && d.demo ? '예시' : d.preset ? '' : 'AI가 만듦';
   const rows = sec.flatMap(s => s.rows.map(r => [r[0], r[1]]));
   return { title: L.f, titleHTML: L.fHTML, sub: L.sub, subHTML: L.subHTML, src, sections: sec, rows, notes, legend,
     badges: [KIND[k]?.label || k], desc: d.desc || '', topics: d.topics || [] };
@@ -302,7 +306,7 @@ export function planeView(d = cur()) {
   const I = planeInfo(d, S.hkl);
   return {
     hkl: hklText(S.hkl, d), info: I,
-    line: !I ? '(000)은 면이 아닙니다' : `d = ${I.d.toFixed(3)} Å · 2θ = ${I.tth ? I.tth.toFixed(2) + '°' : '관측 불가'}`,
-    F: !I ? '' : I.extinct ? '|F| ≈ 0 → 소멸 (회절 안 됨)' : `|F| = ${I.F.toFixed(1)} → 회절 허용`,
+    line: !I ? '(0 0 0)은 면이 아닙니다' : `d = ${I.d.toFixed(3)} Å   2θ = ${I.tth ? I.tth.toFixed(2) + '°' : '없음'}`,
+    F: !I ? '' : I.extinct ? '소멸' : `|F| = ${I.F.toFixed(1)}`,
   };
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Crystal XR — AI와 함께 원자 구조를 손으로</title>
+<title>Crystal XR</title>
 <meta name="description" content="물질 이름을 말하면 AI가 설명하고, 결정구조가 Meta Quest와 휴대폰에 3D로 뜹니다. POSTECH 수업과 연구실을 위한 WebXR 앱.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -22,7 +22,7 @@
     <div class="seg" id="modeSeg" role="tablist" aria-label="사용 모드"></div>
     <div class="spacer"></div>
     <span id="srv" class="srv"><span class="dot"></span><span class="txt"></span></span>
-    <button id="bar" class="btn" data-act="ar" disabled title="패스스루(현실 위)로 띄우기 — Quest·Android"><span class="ic"></span><span class="txt">AR</span></button>
+    <button id="bar" class="btn" data-act="ar" disabled title="현실 공간에 띄우기"><span class="ic"></span><span class="txt">AR</span></button>
     <button id="bvr" class="btn primary" data-act="vr" disabled><span class="ic"></span><span class="txt">VR</span></button>
   </header>
 
@@ -36,7 +36,7 @@
 
   <main id="viewport" aria-label="3D 결정 구조">
     <div id="vbar"><div id="title"></div><div id="tools" role="toolbar" aria-label="보기"></div></div>
-    <div id="stage"><div id="loading">불러오는 중…</div><div id="legend" aria-hidden="true"></div><div id="sidecap" hidden></div><div id="dropHint">놓으면 구조 파일을 엽니다</div><div id="vhint"></div><div id="toast" role="alert"></div><div id="editPop" role="dialog" aria-label="원자 편집" hidden></div></div>
+    <div id="stage"><div id="loading">불러오는 중…</div><div id="legend" aria-hidden="true"></div><div id="sidecap" hidden></div><div id="dropHint">놓아서 열기</div><div id="vhint"></div><div id="toast" role="alert"></div><div id="editPop" role="dialog" aria-label="원자 편집" hidden></div></div>
     <div id="drawer" hidden></div>
     <div id="status" aria-live="polite"></div>
   </main>
@@ -47,7 +47,7 @@
       <div class="scroll" id="aiScroll"><div id="aiBody"></div></div>
       <form class="ask" id="askForm" autocomplete="off">
         <input id="q" enterkeyhint="send" aria-label="질문 입력">
-        <button class="ib" id="mic" type="button" aria-label="말로 묻기"></button>
+        <button class="ib" id="mic" type="button" aria-label="말하기"></button>
         <button class="ib" id="send" type="submit" aria-label="보내기"></button>
       </form>
     </div>

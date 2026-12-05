@@ -114,7 +114,7 @@ const keycap = (k, color = '#ffffff') => new UI.Container({ borderWidth: 2, bord
 // 패널 머리: 제목 + (닫기)
 const head = (title, onClose) => row({ justifyContent: 'space-between' }, txt(title, { fontSize: 24, fontWeight: 'semi-bold' }), onClose ? iconBtn(X, onClose, false, 48) : null);
 const box = (o = {}, ...kids) => col({ backgroundColor: S2, borderRadius: 16, padding: 16, ...o }, ...kids);
-const firstName = x => (label(x).sub || '').split(' · ')[0];
+const firstName = x => (label(x).sub || '').trim();
 
 // ---------- 과학 표기 (STIX Two) ----------
 const SUBD = '₀₁₂₃₄₅₆₇₈₉';
@@ -389,7 +389,7 @@ function renderPicker() {
       backgroundColor: on ? 'rgba(255,255,255,0.92)' : S2, hover: { backgroundColor: on ? '#ffffff' : 'rgba(255,255,255,0.12)' }, onClick: () => { A.changed = null; openPicker(false); select(i); } });
     const f = formulaOf(x);
     it.add(f ? chem(k === 'slab' ? shortName(x) : f, 28, 'normal', fg) : txt('그래핀 이중층', { fontSize: 20, color: fg }));
-    it.add(txt(k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub.split(' · ').slice(-1)[0], { fontSize: 17, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
+    it.add(txt(k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, { fontSize: 17, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
     const sy = symVR(x, 20, fg2); if (sy) it.add(sy);
     list.add(it);
   }
