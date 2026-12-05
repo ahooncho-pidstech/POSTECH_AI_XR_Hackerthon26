@@ -319,8 +319,11 @@ function drawPlanes(L, n) {
   for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 2; z++) corners.push([x * n, y * n, z * n]);
   const val = f => hk[0] * f[0] + hk[1] * f[1] + hk[2] * f[2], vs = corners.map(val), lo = Math.min(...vs), hi = Math.max(...vs);
   const edges = []; corners.forEach((p, i) => corners.forEach((q, j) => { if (j > i && [0, 1, 2].filter(t => p[t] !== q[t]).length === 1) edges.push([p, q]); }));
-  const fill = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false });
-  const line = new THREE.LineBasicMaterial({ color: 0xa61e4d });
+  // VR(어두운 배경)에서는 반투명 진분홍이 탁한 검붉은색이 되므로, 더해지는 밝은 분홍 + 밝은 테두리로
+  const dark = session && !isAR;
+  const fill = new THREE.MeshBasicMaterial({ color: dark ? 0xff5c93 : ACCENT, transparent: true, opacity: dark ? .3 : .26, side: THREE.DoubleSide, depthWrite: false,
+    ...(dark ? { blending: THREE.AdditiveBlending } : {}) });
+  const line = new THREE.LineBasicMaterial({ color: dark ? 0xff8ab4 : 0xa61e4d });
   for (let m = Math.ceil(lo); m <= Math.floor(hi); m++) {
     const P = []; edges.forEach(([p, q]) => { const a = val(p) - m, b = val(q) - m; if (a === 0) P.push(p); if (a * b < 0) { const t = a / (a - b); P.push(p.map((v, i) => v + (q[i] - v) * t)); } });
     const uniq = []; P.forEach(p => { if (!uniq.some(u => u.every((v, i) => Math.abs(v - p[i]) < 1e-6))) uniq.push(p); }); if (uniq.length < 3) continue;
@@ -406,6 +409,20 @@ function xrPick(c) {
   S.spin = false; haptic(.4, 25); pickMarks(); emit('pick');
 }
 export const picked = () => picks;
+// VR "제자리": 잡거나 돌리거나 키운 결정을 처음 자리·크기·방향으로
+export function recenter() {
+  if (root.parent !== scene) scene.attach(root);
+  for (const c of ctrls) c.userData.grab = false;
+  root.position.copy(HOME); root.scale.setScalar(1); root.rotation.set(0, kindOf(cur() || {}) === 'moire' ? root.rotation.y : 0.5, 0);
+  pivA?.rotation.set(0, 0, 0); pivB?.rotation.set(0, 0, 0);
+}
+// VR 원자 강조용: 광선이 닿은 원자의 월드 위치·반지름
+const _aw = { m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+export function atomWorld(h) {
+  const { m, p, q, s } = _aw;
+  h.hit.object.getMatrixAt(h.hit.instanceId, m); m.premultiply(h.hit.object.matrixWorld); m.decompose(p, q, s);
+  return { p: p.clone(), r: s.x };
+}
 export function unpick() { picks = []; pickMarks(); emit('pick'); }
 // 시험·디버그용: j번 원자 하나를 고른다 (tests/xr, window.__scene.pickAtom)
 export function pickAtom(j) { for (const m of pickables) { const a = m.userData.atoms.find(a => a.j === j); if (a) { picks = [{ ...a, r: m.userData.r }]; pickMarks(); emit('pick'); return true; } } return false; }

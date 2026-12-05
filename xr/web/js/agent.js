@@ -1,5 +1,5 @@
 // 서버 연결: /api/ask, /api/upload, /api/stt, /api/health (docs/api.md). 음성 녹음·읽어주기.
-import { A, S, DATA, MEAS, cur, emit, store, addStructures, select, selectId, applyView } from './state.js';
+import { A, S, DATA, MEAS, cur, emit, store, addStructures, select, selectId, applyView, viewSnap, viewChanges } from './state.js';
 
 const cmpCtx = () => { const c = S.cmp && DATA.find(x => x.mp === S.cmp); return c ? { compare: { mp: c.mp, name: c.name || c.formula } } : {}; };
 
@@ -58,6 +58,7 @@ const busy = msg => { A.busy = msg; A.err = ''; emit('agent'); };
 
 function applyResponse(r, q) {
   if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
+  const before = viewSnap();
   addStructures(r.structures);
   if (r.show) selectId(r.show, { quiet: true });
   applyView(r.view);
@@ -65,7 +66,9 @@ function applyResponse(r, q) {
   else if (r.view && Object.keys(r.view).length || r.show) S.proc = null;
   if (S.xrd && S.mtab !== 'xrd' && cur()) measure(cur().mp, S.mtab, S.zone);
   const answer = stripFollow(r.answer) || '(빈 답변)';
-  A.thread.push({ q, a: answer }); A.thread = A.thread.slice(-12);
+  const ch = viewChanges(before, viewSnap());      // 화면에서 바뀐 것: 답 아래 목록 + VR 도구 막대의 테
+  A.changed = { keys: ch.keys, t: performance.now() };
+  A.thread.push({ q, a: answer, changes: ch.list }); A.thread = A.thread.slice(-12);
   A.followups = (r.followups || []).slice(0, 3);
   emit('struct');
   speak(answer);
@@ -74,7 +77,7 @@ function applyResponse(r, q) {
 export async function ask(text) {
   text = (text || '').trim(); if (!text || A.busy) return;
   if (A.online === false) { await health(); if (!A.online) { A.err = 'AI 서버에 연결되지 않았습니다. 노트북에서 xr/server.py를 켜고 다시 시도하세요.'; return emit('agent'); } }
-  stopSpeak(); A.heard = text; busy('생각하는 중… (자료 조회·설명 작성)');
+  stopSpeak(); A.heard = text; busy('생각하는 중…');
   const d = cur();
   try {
     const r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -7,5 +7,5 @@ export {
   Mic, Square, Send, Volume2, VolumeX, RotateCcw, Glasses, Upload, Box, Atom, Layers, Grid3x3, Link,
   Rotate3d, Axis3d, FlipHorizontal2, GraduationCap, FlaskConical, Sparkles, ChartColumn, Info, List,
   ChevronUp, ChevronDown, ChevronRight, X, Plus, Minus, CircleDashed, Layers2, WandSparkles, BookOpen,
-  RefreshCw, Play, Pause, MessageSquare, TriangleAlert, Check, Orbit, Hexagon, Diamond, LoaderCircle, Blend, Move3d, Waves,
+  RefreshCw, Play, Pause, MessageSquare, TriangleAlert, Check, Orbit, Hexagon, Diamond, LoaderCircle, Blend, Move3d, Waves, ArrowLeftRight, Ellipsis, Trash2,
 } from '@pmndrs/uikit-lucide';

@@ -119,6 +119,30 @@ export function applyView(v = {}) {
   }
 }
 
+// AI 답이 화면에서 바꾼 것: 답 전후 보기 상태를 비교해 "(2 2 0) 면 표시됨" 같은 줄과 바뀐 버튼 키를 만든다
+export const viewSnap = () => ({ id: cur()?.mp, cell: S.cell, bonds: S.bonds, poly: S.poly, sym: S.axes || S.mirrors, axes: S.axes, mirrors: S.mirrors,
+  plane: S.plane, hkl: S.hkl.join(' '), xrd: S.xrd, mtab: S.mtab, msel: JSON.stringify(S.msel), orb: S.orb, recip: S.recip, cmp: S.cmp, twist: S.twist, proc: !!S.proc });
+const TAB = { xrd: 'XRD', saed: 'TEM 회절', eels: 'EELS', sem: 'SEM' };
+export function viewChanges(a, b) {
+  const list = [], keys = [], d = cur();
+  const onoff = (k, name, key = k) => { if (a[k] !== b[k]) { list.push(`${name} ${b[k] ? '표시됨' : '숨김'}`); keys.push(key); } };
+  if (a.id !== b.id && d) list.push(`${formulaText(d.formula) || d.name} 열림`);
+  if (b.proc && !a.proc) list.push('공정 애니메이션 재생');
+  onoff('cell', '단위 셀'); onoff('bonds', '결합'); onoff('poly', '다면체');
+  if (a.axes !== b.axes) { list.push(`회전축 ${b.axes ? '표시됨' : '숨김'}`); keys.push('sym'); }
+  if (a.mirrors !== b.mirrors) { list.push(`거울면 ${b.mirrors ? '표시됨' : '숨김'}`); keys.push('sym'); }
+  if (b.plane && (!a.plane || a.hkl !== b.hkl)) { list.push(`(${b.hkl}) 면 표시됨`); keys.push('plane'); }
+  else if (a.plane && !b.plane) { list.push('면 숨김'); keys.push('plane'); }
+  const sel = b.msel !== a.msel && b.msel !== 'null' ? JSON.parse(b.msel) : null;
+  if (sel) { list.push(sel.el ? `${sel.el} 흡수단 선택됨` : b.mtab === 'saed' ? '회절점 선택됨' : `${TAB[b.mtab] || '측정'} 피크 선택됨`); keys.push('meas'); }
+  else if (b.xrd && (!a.xrd || a.mtab !== b.mtab)) { list.push(`${TAB[b.mtab] || '측정'} 열림`); keys.push('meas'); }
+  if (a.orb !== b.orb) { list.push(b.orb === 'off' ? '오비탈 숨김' : '오비탈 표시됨'); keys.push('orb'); }
+  if (a.recip !== b.recip) { list.push(`역격자 ${b.recip ? '표시됨' : '숨김'}`); keys.push('recip'); }
+  if (a.cmp !== b.cmp && b.cmp) list.push('나란히 비교');
+  if (a.twist !== b.twist && d && kindOf(d) === 'moire') list.push(`꼬임각 ${b.twist.toFixed(2)}°`);
+  return { list: [...new Set(list)], keys: [...new Set(keys)] };
+}
+
 // ---------- 화면에 보일 정보 (웹·VR 공통) ----------
 // 이름 규칙: 별칭("Si:P 도핑") 대신 화학식 + 모델 설명(Kröger–Vink 비슷한 결함 표기)을 쓴다.
 export const ORD = { NM: '비자성', FM: '강자성', AFM: '반강자성', FiM: '준강자성' };

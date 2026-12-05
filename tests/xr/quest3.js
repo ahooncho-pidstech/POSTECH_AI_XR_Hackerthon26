@@ -95,8 +95,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   // VR 패널 (Horizon uikit): 컨트롤러 광선으로 버튼·XRD 피크 누르기
   await page.evaluate(() => window.__select(window.__DATA.findIndex(d => d.key === 'Si'))); await sleep(1500);   // 패널 다시 배치될 때까지
-  const panelsOk = await page.evaluate(() => { const v = window.__vr?.(); return !!v && v.root.visible && Object.values(v.panels).every(p => p.children.length > 0); });
-  check('VR 패널 3개 표시 (구조·AI·XRD)', panelsOk);
+  const panelsOk = await page.evaluate(() => { const v = window.__vr?.(); return !!v && v.root.visible && ['left', 'right', 'strip'].every(k => v.panels[k].children.length > 0); });
+  check('VR 패널 3개 표시 (내용·AI·도구 막대)', panelsOk);
   if (panelsOk) {
     const pressAt = async (findFn) => {
       const target = await page.evaluate(findFn);
@@ -115,33 +115,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.evaluate(() => window.__dev.controllers.right.updateButtonValue('trigger', 0)); await sleep(500);
       return true;
     };
-    // 왼쪽 패널의 'Cu' 버튼
+    // 도구 막대의 '다른 물질' → 물질 창의 'Cu'
     const before = await page.evaluate(() => window.__S.i);
     await pressAt(() => {
-      let hit = null; window.__vr().panels.left.traverse(o => { if (!hit && o.properties?.value?.text === 'Cu') hit = o; });
+      let hit = null; window.__vr().panels.strip.traverse(o => { if (!hit && o.properties?.value?.text === '다른 물질') hit = o; });
+      const btn = hit?.parent; if (!btn) return null; btn.updateWorldMatrix(true, false);
+      const e = btn.matrixWorld.elements; return [e[12], e[13], e[14]];
+    });
+    await sleep(800);
+    await pressAt(() => {
+      let hit = null; window.__vr().panels.picker.traverse(o => { if (!hit && o.properties?.value?.text === 'Cu') hit = o; });
       const btn = hit?.parent; if (!btn) return null; btn.updateWorldMatrix(true, false);
       const e = btn.matrixWorld.elements; return [e[12], e[13], e[14]];
     });
     const after = await page.evaluate(() => window.__DATA[window.__S.i].key);
     check('컨트롤러 광선으로 VR 패널 버튼 누르기 (Si → Cu)', after === 'Cu', `${before} → ${after}`);
     await page.screenshot({ path: path.join(OUT, 'vr_panel_click.png') });
-    // 아래 XRD 패널에서 두 번째 피크 누르기 → Miller 면이 그 피크로
-    await sleep(1000);   // 구조가 바뀐 뒤 아래 패널이 다시 배치될 때까지
+    // 측정을 켜고 왼쪽 패널 XRD에서 두 번째 피크 누르기 → Miller 면이 그 피크로
+    await page.evaluate(() => { window.__S.xrd = true; window.__S.mtab = 'xrd'; window.__scene.unpick(); });
+    await sleep(1000);   // 구조가 바뀐 뒤 왼쪽 패널이 다시 배치될 때까지
     const want = await page.evaluate(() => window.__DATA[window.__S.i].extra.xrd.peaks[1].hkl.join(','));
     await pressAt(() => {
-      const peaks = []; window.__vr().panels.bottom.traverse(o => { if (o.properties?.value?.onClick && o.properties?.value?.positionType === 'absolute') peaks.push(o); });
+      const peaks = []; window.__vr().panels.left.traverse(o => { if (o.properties?.value?.onClick && o.properties?.value?.positionType === 'absolute') peaks.push(o); });
       const pk = peaks[1]; if (!pk) return null; pk.updateWorldMatrix(true, false);
       const e = pk.matrixWorld.elements; return [e[12], e[13], e[14]];
     });
     const got = await page.evaluate(() => window.__S.hkl.join(','));
     check('VR XRD 피크 누르기 → Miller 면 표시', got === want && await page.evaluate(() => window.__S.plane), `기대 (${want}) · 결과 (${got})`);
-    // 원자 직접 편집: Si로 돌아가 원자 하나를 고르고, 아래 패널 편집 카드의 'P' 버튼 → 새 편집 모델 (서버 /api/edit)
+    // 원자 직접 편집: Si로 돌아가 원자 하나를 고르고, 왼쪽 원자 편집의 'P' 버튼 → 새 편집 모델 (서버 /api/edit)
     await page.evaluate(() => { window.__select(window.__DATA.findIndex(d => d.key === 'Si')); window.__S.xrd = false; window.__S.plane = false; });
     await sleep(1200);
     await page.evaluate(() => window.__scene.pickAtom(3)); await sleep(1200);
     const nBefore = await page.evaluate(() => window.__DATA.length);
     await pressAt(() => {
-      let hit = null; window.__vr().panels.bottom.traverse(o => { if (!hit && o.properties?.value?.text === 'P') hit = o; });
+      let hit = null; window.__vr().panels.left.traverse(o => { if (!hit && o.properties?.value?.text === 'P') hit = o; });
       const btn = hit?.parent; if (!btn) return null; btn.updateWorldMatrix(true, false);
       const e = btn.matrixWorld.elements; return [e[12], e[13], e[14]];
     });
