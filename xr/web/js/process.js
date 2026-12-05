@@ -90,13 +90,19 @@ function buildALD(p, g, pools) {
   const { G, D, LAYER, CYC, PULSE, PURGE } = ALD, steps = p.steps || [];
   let iM = steps.findIndex(s => s.kind === 'metal'), iC = steps.findIndex(s => s.kind === 'co');
   if (iC < 0) iC = steps.findIndex((s, k) => k !== iM);
+  // 막 원소: 금속 + 음이온 (O·N·S …)
+  const fc = counts(p.material), metal = p.metal || Object.keys(fc)[0];
+  const anion = Object.keys(fc).find(e => e !== metal && e !== 'H');
+  const nan = anion ? ((fc[anion] || 1) / (fc[metal] || 1) > 1.2 ? 2 : 1) : 0;
+  const term = anion && anion !== 'O' ? anion : 'O', termTxt = `-${term}H`;   // 표면 말단: 산화물 -OH, 질화물 -NH …
+
   const mat = chem(p.material), byp = s => (s.byproducts?.length ? s.byproducts.map(chem).join('·') : '부산물');
   const ph = [];
   steps.forEach((s, k) => {
     const kind = k === iM ? 'A' : k === iC ? 'B' : 'X', nm = chem(s.name) + (s.plasma && !/plasma/i.test(s.name) ? ' 플라즈마' : '');
     ph.push(kind === 'A'
       ? { kind, k, step: s, key: 'metal', name: `금속 전구체 펄스 (${nm})`,
-          text: `${nm} 분자가 표면 -OH 자리에 화학흡착하고 리간드 하나가 H와 함께 ${byp(s)}(으)로 떨어지며, 자리가 다 차면 더 붙지 않는다(자기제한).` }
+          text: `${nm} 분자가 표면 ${termTxt} 자리에 화학흡착하고 리간드 하나가 H와 함께 ${byp(s)}(으)로 떨어지며, 자리가 다 차면 더 붙지 않는다(자기제한).` }
       : kind === 'B'
       ? { kind, k, step: s, key: 'co', name: `반응물 펄스 (${nm})`,
           text: `${nm} 분자가 남은 리간드를 떼어 내고 ${mat} 한 층을 만든 뒤 표면을 다시 반응할 수 있는 상태로 되돌린다.` }
@@ -109,24 +115,22 @@ function buildALD(p, g, pools) {
   let t0 = 0; ph.forEach(f => { f.t0 = t0; t0 += f.dur; });
   const T = t0 || 1, A = ph.find(f => f.kind === 'A'), B = ph.find(f => f.kind === 'B');
 
-  // 막 원소: 금속 + 음이온 (O·N·S …)
-  const fc = counts(p.material), metal = p.metal || Object.keys(fc)[0];
-  const anion = Object.keys(fc).find(e => e !== metal && e !== 'H');
-  const nan = anion ? ((fc[anion] || 1) / (fc[metal] || 1) > 1.2 ? 2 : 1) : 0;
-
   // 기판: 회색 판, 윗면 y = 0
   const W = G * D + .8, sb = slab(new THREE.BoxGeometry(W, .7, W)); sb.position.y = -.35; g.add(sb);
 
   // 원자 풀 준비 (최대 개수)
-  const used = new Set(), want = (k, n) => { pools.get(k, n); used.add(k.replace('*', '')); };
+  const need = {}, want = (k, n) => { need[k] = (need[k] || 0) + n; };   // 같은 원소가 여러 역할이면 개수를 더함
   const N = G * G, molMax = N + 16;
-  want(metal, N * CYC + molMax); if (anion) want(anion, N * CYC * nan + molMax);
-  want('O', N + molMax * 3); want('H', N + molMax * 3); pools.get('purge', 40);
+  want(metal, N * CYC + molMax);
+  want(term, N * (CYC * nan + 2) + molMax * 3); if (anion) want(anion, N * (CYC * nan + 2) + molMax * 3); want('H', N + molMax * 3); pools.get('purge', 40);
   const keyOf = (e, plasma) => e + (plasma ? '*' : '');
   for (const s of steps) {
     if (s.kind === 'metal') { want(s.center, molMax); (s.lig_el || []).forEach(e => want(e, molMax * 6)); }
     else (s.atoms || []).forEach(e => want(keyOf(e, s.plasma), molMax * 4));
   }
+  want('H', N * 8);                                    // 떠나는 리간드와 함께 가는 H
+  for (const [k, n] of Object.entries(need)) pools.get(k, n);
+  const used = new Set(Object.keys(need).map(k => k.replace('*', '')));
 
   const sites = [];
   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
@@ -168,10 +172,10 @@ function buildALD(p, g, pools) {
         put(metal, s.x, L * LAYER + .62, s.z, .5 * fade);
         if (anion) [[D / 2, 0], [0, D / 2]].slice(0, nan).forEach(([dx, dz]) => put(anion, s.x + dx, L * LAYER + .3, s.z + dz, .34 * grow * fade));
       }
-      // 표면 -OH: 반응물 펄스가 끝나면 새 층 위에 다시 생김
+      // 표면 말단(-OH 등): 반응물 펄스가 끝나면 새 층 위에 다시 생김
       const fresh = committed ? ease((tc - tCom - .2) / .45) : 1, lvl = committed ? ft + LAYER : ft;
       const ohR = (committed ? fresh : born) * fade;
-      put('O', s.x, lvl + .1, s.z, .34 * ohR);
+      put(term, s.x, lvl + .1, s.z, .34 * ohR);
       // H는 첫 리간드와 함께 부산물로 떠남
       if (!arrived || committed) put('H', s.x, lvl + .5, s.z, .2 * ohR);
 
@@ -231,7 +235,7 @@ function buildALD(p, g, pools) {
   if (anion) add(anion, `${anion} (막)`);
   for (const s of steps) if (s.kind === 'metal') (s.lig_el || []).forEach(e => add(e, `${e} (리간드)`));
   for (const s of steps) (s.atoms || []).forEach(e => add(e, e));
-  add('O', 'O'); add('H', 'H');
+  add(term, term); add('H', 'H');
   legend.push([PURGE_COL, '퍼지 기체 (N₂·Ar)'], [SUB_COL, '기판']);
 
   const refs = (p.refs || []).join(' · ');
