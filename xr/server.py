@@ -20,6 +20,8 @@ import crystal                                  # noqa: E402
 import builder                                  # noqa: E402
 import recipes                                  # noqa: E402
 import measure                                  # noqa: E402
+import molecule                                 # noqa: E402
+from pymatgen.core import Molecule              # noqa: E402
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
@@ -189,6 +191,7 @@ class XRAgent(front.Agent):
         self.structures = {}     # id -> payload (이 세션에서 띄운 것: 결정·생성 구조·분자)
         self.objs = {}           # id -> pymatgen Structure (생성 도구·측정 시뮬레이션의 원본)
         self.counter = {}
+        self.mol_analysis = {}   # 업로드한 분자 id -> 분석값 (analyze_structure)
         self.current = None      # 화면에 떠 있는 구조 id (클라이언트 context가 우선)
         self.turn_structs, self.turn_view, self.turn_process = [], {}, None
 
@@ -225,6 +228,8 @@ class XRAgent(front.Agent):
 
     def _obj(self, sid):
         sid = sid or self.current
+        if sid and self.structures.get(sid, {}).get("kind") == "molecule":
+            raise builder.BuildError(f"{sid}는 분자라 결정 도구(초격자·결함·슬랩·XRD·측정)를 쓸 수 없습니다.")
         if not sid or sid not in self.objs:
             raise builder.BuildError(f"구조 {sid!r}가 없습니다. 먼저 get_material로 조회하거나 파일을 올리세요.")
         return sid, self.objs[sid]
@@ -232,8 +237,15 @@ class XRAgent(front.Agent):
     def add_upload(self, filename, data):
         s = builder.load_file(filename, data)
         sid = self._new_id(None, "upload")
-        p = self._bulk_payload(s, sid, name=Path(filename).name, source=f"업로드: {Path(filename).name}",
-                               standardize=False, kind="upload")
+        fname = Path(filename).name
+        if isinstance(s, Molecule):          # XYZ = 분자: 셀·공간군·XRD 없음, 점군과 공유결합(거리로 추정)
+            rec = molecule.from_xyz([x.specie.symbol for x in s], s.cart_coords.tolist(), sid, fname)
+            p = crystal.molecule_payload(rec, name=fname, key=rec["props"]["MolecularFormula"], source=f"업로드: {fname}")
+            an = builder.analyze_molecule(s, rec)
+            p["analysis"] = an
+            self.mol_analysis[sid] = an
+            return self._show(p), an
+        p = self._bulk_payload(s, sid, name=fname, source=f"업로드: {fname}", standardize=False, kind="upload", symmetry=True)
         return self._show(p, s), builder.analyze(s)
 
     # ---- 도구
@@ -335,6 +347,9 @@ class XRAgent(front.Agent):
             return dict(id=sid, **x), None
 
         if name == "analyze_structure":
+            mid = args.get("id") or self.current
+            if mid in self.mol_analysis:
+                return dict(id=mid, **self.mol_analysis[mid]), None
             sid, s = self._obj(args.get("id"))
             return dict(id=sid, **builder.analyze(s)), None
 
@@ -538,8 +553,9 @@ def upload(file: UploadFile = File(...), session_id: str = Form("", alias="sessi
             return dict(answer="", followups=[], structures=[p], show=p["mp"], view={}, process=None, analysis=analysis,
                         session=sid)
         try:
-            res = ag.ask_xr(f"방금 구조 파일 {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
-                            f"analyze_structure로 확인하고 어떤 구조인지 해석해줘.",
+            what = "분자 파일(XYZ, 셀 없음, 결합은 거리로 추정)" if p.get("kind") == "molecule" else "구조 파일"
+            res = ag.ask_xr(f"방금 {what} {Path(file.filename or '').name}을(를) 올렸다 (id {p['mp']}). "
+                            f"analyze_structure로 확인하고 어떤 {'분자' if p.get('kind') == 'molecule' else '구조'}인지 해석해줘.",
                             dict(id=p["mp"], formula=p["formula"], name=p["name"], mode="research"))
         except Exception as e:     # AI가 실패해도 구조와 계산값은 보여 준다
             print(f"[upload] AI 해석 실패: {type(e).__name__}: {e}")

@@ -113,9 +113,12 @@ export function build() {
   const d = cur(); if (!d) return;
   const k = kindOf(d);
   if (k === 'moire') return buildMoire(d);
-  const L = d.lattice.map(v3), n = S.sup ? 2 : 1, eps = 1e-3, atoms = [], seen = new Set();
+  // 분자: 셀 없이 데카르트 좌표(질량중심 = 원점)와 결합 목록 [i, j, 결합차수]
+  const mol = k === 'molecule';
+  const L = mol ? null : d.lattice.map(v3), n = !mol && S.sup ? 2 : 1, eps = 1e-3, atoms = [], seen = new Set();
   const periodic = k === 'bulk' || k === 'upload' || k === 'supercell';
-  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) d.frac.forEach((f, j) => {
+  if (mol) d.xyz.forEach((x, j) => atoms.push({ el: d.species[j], p: v3(x), j, f: x, cart: true }));
+  else for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) d.frac.forEach((f, j) => {
     // 주기 구조는 셀 경계(0 또는 1)에 걸친 원자를 반대편에도 그린다
     const reps = periodic ? 2 : 1;
     for (let sx = 0; sx < reps; sx++) for (let sy = 0; sy < reps; sy++) for (let sz = 0; sz < reps; sz++) {
@@ -125,15 +128,23 @@ export function build() {
       atoms.push({ el: d.species[j], p: f2c(L, g), j, f: g });
     }
   });
-  let centre = f2c(L, [n / 2, n / 2, n / 2]), span = Math.max(...L.map(v => v.length())) * n;
+  let centre, span;
+  if (mol) {          // 대칭 요소가 질량중심을 지나므로 중심은 원점, 크기는 원자 범위 + 원자 반지름
+    centre = new THREE.Vector3();
+    span = Math.max(4, 2 * Math.max(...atoms.map(a => a.p.length())) + 1.6);
+  } else { centre = f2c(L, [n / 2, n / 2, n / 2]); span = Math.max(...L.map(v => v.length())) * n; }
   if (k === 'slab') {   // 슬랩: 진공을 빼고 원자들이 있는 범위로 크기·중심을 잡는다
     const bb = new THREE.Box3().setFromPoints(atoms.map(a => a.p)); centre = bb.getCenter(new THREE.Vector3());
     span = Math.max(bb.getSize(new THREE.Vector3()).length() * 0.8, 4);
   }
   // 방향: 결정은 c축을 위로(VESTA와 같은 보기), 슬랩은 표면 법선(a×b)을 위로
-  const up = k === 'slab' ? L[0].clone().cross(L[1]).normalize() : new THREE.Vector3(0, 0, 1);
-  model.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
-  const sc = (k === 'slab' ? 0.42 : 0.34) / span; model.scale.setScalar(sc);
+  if (mol) model.quaternion.setFromEuler(new THREE.Euler(-0.32, 0.28, 0));   // 분자는 주축 정렬(평면 분자는 xy면)된 채 살짝 기울여 입체감
+  else {
+    const up = k === 'slab' ? L[0].clone().cross(L[1]).normalize() : new THREE.Vector3(0, 0, 1);
+    model.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+  }
+  // 분자는 셀 테두리가 없으니 원자들이 차지하는 공 지름(+원자 반지름)을 결정 셀과 비슷한 크기(약 0.55)로
+  const sc = mol ? 0.55 / Math.max(2.5, span - 0.4) : (k === 'slab' ? 0.42 : 0.34) / span; model.scale.setScalar(sc);
   model.position.copy(centre).applyQuaternion(model.quaternion).multiplyScalar(-sc);
   // 원자: 무광 재질 + 얇은 검은 윤곽선(뒷면을 조금 키워 그림, 논문 그림·VESTA 같은 인상, Quest에서도 가벼움)
   const sg = new THREE.SphereGeometry(1, 32, 20), olm = new THREE.MeshBasicMaterial({ color: 0x15181d, side: THREE.BackSide });
@@ -157,34 +168,39 @@ export function build() {
   }
   for (const v of d.extra?.vacancies || []) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
-    s.position.copy(f2c(L, v.frac)); model.add(s);
+    if (L) { s.position.copy(f2c(L, v.frac)); model.add(s); }
   }
   // 배위 다면체 (셀 안에 드는 것만, 고르는 규칙은 coordPolyhedra)
-  const poly = coordPolyhedra(d, L, atoms, periodic, n);
-  d._poly = poly.centers.size > 0;
+  const poly = mol ? null : coordPolyhedra(d, L, atoms, periodic, n);
+  d._poly = !!poly && poly.centers.size > 0;
   if (S.poly && d._poly) drawPolyhedra(d, poly, poly.clip ? cellPlanes(L, n) : null);
   if (S.bonds) {
     const bl = [];
-    for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+    if (mol) bl.push(...molBonds(d, atoms));
+    else for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
       const cut = d.bonds[[atoms[i].el, atoms[j].el].sort().join('-')]; if (!cut) continue;
       // 다면체를 그렸으면 양이온–음이온 결합은 다면체 안에 있으므로 뺀다 (VESTA 다면체 보기와 같음)
       if (S.poly && d._poly && ANION.has(atoms[i].el) !== ANION.has(atoms[j].el)) continue;
       if (atoms[i].p.distanceTo(atoms[j].p) < cut) bl.push([atoms[i], atoms[j]]);
     }
     // 결합은 가운데서 나눠 양쪽 원자 색으로 칠한다 (VESTA 기본과 같음)
+    // 이중·삼중 결합(분자)은 결합 평면 안에서 나란한 가는 막대 2·3개 (off = 옆으로 민 거리, w = 굵기 배율)
     const halves = {};
-    for (const [a, b] of bl) { const mid = a.p.clone().add(b.p).multiplyScalar(.5); (halves[a.el] ??= []).push([a.p, mid]); (halves[b.el] ??= []).push([mid, b.p]); }
+    for (const [a, b, off, w = 1] of bl) {
+      const pa = off ? a.p.clone().add(off) : a.p, pb = off ? b.p.clone().add(off) : b.p, mid = pa.clone().add(pb).multiplyScalar(.5);
+      (halves[a.el] ??= []).push([pa, mid, w]); (halves[b.el] ??= []).push([mid, pb, w]);
+    }
     const cg = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), R0 = 0.11;
     for (const [el, segs] of Object.entries(halves)) {
       const mesh = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .55 }), segs.length);
       const ol = new THREE.InstancedMesh(cg, olm, segs.length);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      segs.forEach(([p, r], i) => { const v = r.clone().sub(p), c = p.clone().add(r).multiplyScalar(.5); q.setFromUnitVectors(up, v.clone().normalize());
-        m.compose(c, q, new THREE.Vector3(R0, v.length(), R0)); mesh.setMatrixAt(i, m); m.compose(c, q, new THREE.Vector3(R0 * 1.45, v.length(), R0 * 1.45)); ol.setMatrixAt(i, m); });
+      segs.forEach(([p, r, w], i) => { const v = r.clone().sub(p), c = p.clone().add(r).multiplyScalar(.5), R1 = R0 * w; q.setFromUnitVectors(up, v.clone().normalize());
+        m.compose(c, q, new THREE.Vector3(R1, v.length(), R1)); mesh.setMatrixAt(i, m); m.compose(c, q, new THREE.Vector3(R1 * 1.45, v.length(), R1 * 1.45)); ol.setMatrixAt(i, m); });
       model.add(mesh, ol);
     }
   }
-  if (S.cell && k !== 'slab') {
+  if (S.cell && k !== 'slab' && !mol) {
     const pts = [];
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) {
       const C = (x, y, z) => f2c(L, [a + x, b + y, c + z]);
@@ -363,6 +379,25 @@ function drawTriad() {
   renderer.setScissorTest(true); renderer.setScissor(6, 6, S0, S0); renderer.setViewport(6, 6, S0, S0);
   renderer.render(triScene, triCam);
   renderer.setScissorTest(false); const sz = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, sz.x, sz.y); renderer.autoClear = true;
+}
+
+// 분자 결합: [원자a, 원자b, 옆으로 민 벡터, 굵기 배율]. 다중 결합은 이웃 원자로 결합 평면을 정해 그 안에서 나란히
+function molBonds(d, atoms) {
+  const out = [], nb = atoms.map(() => []);
+  for (const [i, j] of d.bonds || []) { nb[i].push(j); nb[j].push(i); }
+  for (const [i, j, o = 1] of d.bonds || []) {
+    const a = atoms[i], b = atoms[j]; if (!a || !b) continue;
+    if (o < 2) { out.push([a, b]); continue; }
+    const ab = b.p.clone().sub(a.p), k = [...nb[i].filter(x => x !== j), ...nb[j].filter(x => x !== i)][0];
+    let side = k != null ? atoms[k].p.clone().sub(a.p) : new THREE.Vector3(0, 0, 1);
+    let off = ab.clone().cross(side).cross(ab);
+    if (off.lengthSq() < 1e-6) off = ab.clone().cross(Math.abs(ab.z) < .9 * ab.length() ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0));
+    off.normalize();
+    const g = 0.11 * (o === 2 ? 1.25 : 1.6), w = o === 2 ? .62 : .5;
+    if (o === 2) out.push([a, b, off.clone().multiplyScalar(g), w], [a, b, off.clone().multiplyScalar(-g), w]);
+    else out.push([a, b, null, w], [a, b, off.clone().multiplyScalar(g), w], [a, b, off.clone().multiplyScalar(-g), w]);
+  }
+  return out;
 }
 
 // ---------- 배위 다면체 ----------

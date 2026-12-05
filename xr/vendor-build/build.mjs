@@ -41,7 +41,7 @@ const ICONS = ['sliders-horizontal', 'ellipsis', 'eye', 'ruler', 'mic', 'square'
   'chart-column', 'info', 'list', 'chevron-up', 'chevron-down', 'chevron-right', 'x', 'plus', 'minus', 'search', 'circle-dashed',
   'layers-2', 'file-up', 'wand-sparkles', 'book-open', 'refresh-cw', 'play', 'pause', 'message-square', 'triangle-alert', 'check',
   'orbit', 'hexagon', 'diamond', 'loader-circle', 'blend', 'move-3d', 'waves', 'keyboard', 'history', 'maximize-2', 'circle-help',
-  'arrow-up', 'scan', 'microscope', 'cpu', 'zap', 'shrink', 'expand', 'pencil', 'trash-2', 'download', 'file-down', 'database', 'loader'];
+  'arrow-up', 'scan', 'microscope', 'cpu', 'zap', 'shrink', 'expand', 'pencil', 'trash-2', 'download', 'file-down', 'database', 'loader', 'atom', 'search', 'circle-x', 'arrow-right'];
 const icons = {};
 for (const n of ICONS) {
   const f = path.join(NM, 'lucide-static', 'icons', n + '.svg');

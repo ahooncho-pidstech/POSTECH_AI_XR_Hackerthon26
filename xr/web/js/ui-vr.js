@@ -91,6 +91,15 @@ function chem(f, size = 30, weight = 'normal', color) {
   return r;
 }
 // 공간군: 글자는 이탤릭, -3 은 3 위에 줄, 4_2 는 4₂
+// 쇤플리스 점군(분자): 첫 글자 STIX 이탤릭 + 아래첨자 (∞는 STIX 글자판에 없어 Pretendard)
+function schVR(pg, size = 24, color = T2) {
+  const m = /^([A-Z])(.*)$/.exec(String(pg || '').replace('*', '∞')); if (!m) return null;
+  const r = row({ gap: 0, alignItems: 'flex-end' }, new UI.Text({ text: m[1], fontFamily: 'stixi', fontSize: size, color, lineHeight: 1.2 }));
+  for (const ch of m[2]) r.add(new UI.Text({ text: ch, fontFamily: ch === '∞' ? 'pretendard' : 'stix', fontSize: size * .66, color, lineHeight: 1.2, marginBottom: -size * .14 }));
+  return r;
+}
+const symVR = (x, size, color) => kindOf(x) === 'molecule' ? (x.pointgroup && x.pointgroup !== '?' ? schVR(x.pointgroup, size, color) : null)
+  : x.spacegroup && x.spacegroup !== '-' ? sgVR(x.spacegroup, size, color) : null;
 function sgVR(sg, size = 24, color = T2) {
   const r = row({ gap: 0, alignItems: 'flex-end' });
   for (const [, bar, a, b, L, o] of String(sg || '').matchAll(/-(\d)|(\d)_(\d)|([A-Za-z])|(.)/g)) {
@@ -126,7 +135,7 @@ function renderLeft() {
       const f = formulaOf(x);
       it.add(f ? chem(k === 'slab' ? shortName(x) : f, 26, 'normal', fg) : txt('그래핀 이중층', { fontSize: 20, color: fg }));
       it.add(txt(k === 'bulk' ? L.sub : k === 'moire' ? '' : L.sub.split(' · ').slice(-1)[0], { fontSize: 16, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
-      if (x.spacegroup && x.spacegroup !== '-') it.add(sgVR(x.spacegroup, 20, fg2));
+      const sy = symVR(x, 20, fg2); if (sy) it.add(sy);
       list.add(it);
     }
   }
@@ -203,7 +212,7 @@ function renderBottom() {
   P.add(row({ justifyContent: 'space-between', alignItems: 'center', gap: 16 },
     row({ gap: 16, alignItems: 'flex-end', flexShrink: 1 },
       k === 'moire' ? txt('그래핀 이중층', { fontSize: 34, fontWeight: 'semi-bold' }) : chem(k === 'slab' ? shortName(d) : d.formula, 42, 'semi-bold'),
-      d.spacegroup && d.spacegroup !== '-' ? sgVR(d.spacegroup, 28) : null,
+      symVR(d, 28),
       name ? txt(name, { fontSize: 21, color: T3, marginBottom: 6, wordBreak: 'keep-all', flexShrink: 1 }) : null),
     btn(S.spin ? '회전 멈춤' : '자동 회전', () => toggle('spin'), { Icon: S.spin ? Pause : Play, on: false, size: 'lg' })));
   if (k === 'moire') return renderMoire(P);
@@ -211,14 +220,14 @@ function renderBottom() {
   const tools = row({ gap: 8 });
   const tg = (label, Icon, key, dis) => tools.add(btn(label, () => { if (key === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(key); },
     { Icon, on: !!S[key], size: 'lg', disabled: dis, grow: true }));
-  tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
+  if (k !== 'molecule') tg('셀', Box, 'cell', k === 'slab'); tg('결합', Link, 'bonds');
   if (hasPoly(d)) tg('다면체', Hexagon, 'poly');
   if (hasSymmetry(d)) { tg('회전축', Axis3d, 'axes'); tg('거울면', FlipHorizontal2, 'mirrors'); }
   if (hasPlanes(d)) tg('면', Layers, 'plane');
   if (hasXRD(d)) tg('XRD', ChartColumn, 'xrd');
   P.add(tools);
   // 3) 핵심 수치: 작은 이름 위, 큰 값 아래 (계측기 판처럼). 입방정은 a 하나, 직각이면 "90°"
-  const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 4).map(r => [...r]);
+  const keyRows = F.rows.filter(r => /^(a, b, c|α, β, γ|원자 수|분자량|크기|밴드갭|치환|공공|표면|흡착|농도)$/.test(r[0])).slice(0, 4).map(r => [...r]);
   for (const r of keyRows) { const v = r[1].replace(/ Å$/, '').split(', ');
     if (r[0] === 'a, b, c' && v.every(x => x === v[0])) { r[0] = 'a'; r[1] = `${v[0]} Å`; }
     if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°'; }

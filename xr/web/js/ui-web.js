@@ -2,7 +2,7 @@
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
 import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
-  facts, planeView, label, sgHTML, ORD, vol, composition, parts } from './state.js';
+  facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML } from './state.js';
 import { LESSONS, EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
@@ -90,7 +90,7 @@ function renderPanes() {
 // 한 줄 = 화학식 · 이름(회색) · 공간군. 고른 줄만 설명이 펼쳐진다.
 const item = (d, i) => {
   const L = label(d), k = kindOf(d), on = S.i === i && !ui.lesson;
-  const r = k === 'moire' ? `<span class="f">θ</span> ${d.extra.moire.angle}°` : SG(d.spacegroup);
+  const r = k === 'moire' ? `<span class="f">θ</span> ${d.extra.moire.angle}°` : k === 'molecule' ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '') : SG(d.spacegroup);
   const name = k === 'bulk' ? esc(L.sub) : k === 'moire' ? '' : '';
   return `<button class="li ${on ? 'on' : ''}" data-act="sel:${i}"><b>${F(L.fHTML)}</b><span class="nm">${name}</span><span class="r">${r}</span>${on && k !== 'bulk' ? `<small>${L.subHTML}</small>` : ''}</button>`;
 };
@@ -129,13 +129,15 @@ function renderInfo() {
   const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
   // 머리: 화학식 · 이름 · 공간군 · 결정계 · 출처
   const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : esc(Fx.src);
-  const sg = d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)} <span class="dim">(${d.sg_number})</span>` : '';
+  const sg = isMol(d) ? (d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span> <span class="dim">점군</span>` : '')
+    : d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)} <span class="dim">(${d.sg_number})</span>` : '';
   let h = `<header class="ih"><h2>${F(Fx.titleHTML)}</h2>${Fx.subHTML ? `<p>${Fx.subHTML}</p>` : ''}
     <p class="meta">${[sg, d.system && k !== 'moire' ? esc(d.system) : '', src].filter(Boolean).join('<i class="sep"></i>')}</p></header>`;
-  const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|짧은|극성/.test(n));
+  const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|짧은|극성|덩어리/.test(n));
   if (warn.length) h += `<p class="note">${warn.map(esc).join(' ')}</p>`;
   // 결함·슬랩·모아레·분석: 만든 조건
   for (const s of Fx.sections.filter(s => /^(모델|슬랩|모아레)$/.test(s.h))) h += sec(s.h, kv(s.rows));
+  if (k === 'molecule') { $('pg-info').innerHTML = h + molInfo(d, Fx, sec, kv); return; }
   if (k === 'moire') {
     const info = Fx.notes.filter(n => !warn.includes(n));
     if (info.length) h += `<p class="foot is">${info.map(esc).join(' ')}</p>`;
@@ -181,11 +183,29 @@ function renderInfo() {
   $('pg-info').innerHTML = h;
 }
 
+// 분자 보고서: 분자(원자 수·분자량·점군·크기) → 결합 → 혼성 → 조성 → 원자 위치(데카르트, Å) → 출처 안내
+function molInfo(d, Fx, sec, kv) {
+  const get = h => Fx.sections.find(s => s.h === h);
+  let h = '';
+  const M = get('분자'); if (M) h += sec('분자', kv(M.rows));
+  const B = get('결합'); if (B) h += sec('결합', `<dl class="kv">${B.rows.map(r => `<dt><span class="f">${esc(r[0])}</span></dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`, `${(d.bonds || []).length}개`);
+  if (d.hyb_text) h += sec('혼성', `<p class="desc">${esc(d.hyb_text)}</p>`);
+  const C = composition(d), els = Object.keys(C), N = d.species.length;
+  h += sec('조성', `<div class="cbar">${els.map(e => `<i style="flex:${C[e]};background:${esc(d.colors?.[e] || '#adb5bd')}" title="${esc(e)} ${(100 * C[e] / N).toFixed(1)} at.%"></i>`).join('')}</div>
+    <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`, `원자 ${N}개`);
+  const rows = d.species.map((e, i) => `<tr><td><span class="f">${esc(e)}</span><sub>${i + 1}</sub></td>${d.xyz[i].map(v => `<td>${v.toFixed(3)}</td>`).join('')}</tr>`).join('');
+  const tbl = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
+  h += N <= 16 ? sec('원자 위치', tbl, 'Å · 질량중심 원점') : `<section class="is"><details><summary><h3>원자 위치<span>Å · ${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${tbl}</details></section>`;
+  const info = Fx.notes.filter(n => /추정/.test(n));
+  h += `<p class="foot is">${[...info, '분자는 주기 구조가 아니라서 단위격자·공간군·XRD가 없습니다. 좌표는 질량중심을 원점으로, 가장 넓게 퍼진 방향을 x축으로 맞춘 값입니다.'].map(esc).join(' ')}</p>`;
+  return h;
+}
+
 // ---------- 가운데 위: 제목 + 도구 ----------
 function renderTitle() {
   const d = cur(), k = kindOf(d), L = label(d);
-  const meta = k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' || k === 'upload' ? `<span class="f"><i>a</i></span> = ${d.abc[0].toFixed(3)} Å${d.system && d.system !== '입방정' ? `, <span class="f"><i>c</i></span> = ${d.abc[2].toFixed(3)} Å` : ''}` : L.subHTML;
-  $('title').innerHTML = `<h1>${F(L.fHTML)}</h1>${SG(d.spacegroup)}<span class="meta">${meta}</span>`;
+  const meta = k === 'molecule' ? [d.pointgroup && d.pointgroup !== '?' ? `<span class="sg">${schHTML(d.pointgroup)}</span>` : '', d.props?.mw ? `${fmt(+d.props.mw, 2)} g/mol` : ''].filter(Boolean).join(' · ') : k === 'moire' ? `<span class="f">θ</span> = ${S.twist.toFixed(2)}°` : k === 'bulk' || k === 'upload' ? `<span class="f"><i>a</i></span> = ${d.abc[0].toFixed(3)} Å${d.system && d.system !== '입방정' ? `, <span class="f"><i>c</i></span> = ${d.abc[2].toFixed(3)} Å` : ''}` : L.subHTML;
+  $('title').innerHTML = `<h1>${F(L.fHTML)}</h1>${k === 'molecule' ? '' : SG(d.spacegroup)}<span class="meta">${meta}</span>`;
   document.title = `${L.f} — Crystal XR`;
 }
 function renderTools() {
@@ -195,7 +215,7 @@ function renderTools() {
   let h = '';
   if (k !== 'moire') {
     h += `<div class="menu-wrap"><button class="tb ${ui.menu ? 'on' : ''}" data-act="menu" aria-haspopup="true" aria-expanded="${ui.menu}">${ic('sliders-horizontal', 15)}<span>표시</span>${ic('chevron-down', 13)}</button>`;
-    if (ui.menu) h += `<div class="menu" role="menu">${chk('cell', '단위격자', k === 'slab')}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '배위 다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
+    if (ui.menu) h += `<div class="menu" role="menu">${(k === 'molecule' ? '' : chk('cell', '단위격자', k === 'slab'))}${chk('bonds', '결합')}${hasPoly(d) ? chk('poly', '배위 다면체') : ''}${chk('sup', '2×2×2 반복', !(k === 'bulk' || k === 'upload'))}`
       + (sym ? `<hr>${chk('axes', '회전축')}${chk('mirrors', '거울면')}` : '') + `<hr>${chk('spin', '자동 회전')}</div>`;
     h += `</div>`;
     if (hasPlanes(d)) h += tg('t:plane', 'layers', 'Miller 면', S.plane);
@@ -205,9 +225,12 @@ function renderTools() {
     const ed = agent.edited(d) || d.extra?.changes?.length;
     h += `<div class="menu-wrap"><button class="ib ${ui.exp ? 'on' : ''}" data-act="exp" title="파일로 내보내기 (CIF · POSCAR)" aria-label="파일로 내보내기" aria-haspopup="true" aria-expanded="${ui.exp}">${ic('download', 15)}</button>`;
     if (ui.exp) h += `<div class="menu exp" role="menu"><div class="mh">파일로 내보내기 <span class="dim">원자 ${d.species.length}개</span></div>`
-      + `<button class="mi" role="menuitem" data-act="save:cif">${ic('file-down', 14)}<span><b>CIF</b> <span class="dim">.cif</span><small>VESTA · Materials Studio · pymatgen</small></span></button>`
-      + `<button class="mi" role="menuitem" data-act="save:poscar">${ic('file-down', 14)}<span><b>POSCAR</b> <span class="dim">.vasp</span><small>VASP 계산 입력</small></span></button>`
-      + `<p class="mf">${ed ? '만든 과정(원래 구조·편집 목록)이 파일 첫머리 주석에 들어갑니다.' : '보이는 셀 그대로, 모든 원자를 P1로 적습니다.'}</p></div>`;
+      + (lib.isMolecule(d)
+        ? `<button class="mi" role="menuitem" data-act="save:xyz">${ic('file-down', 14)}<span><b>XYZ</b> <span class="dim">.xyz</span><small>Avogadro · Gaussian · ORCA · VMD</small></span></button>`
+          + `<p class="mf">데카르트 좌표(Å, 질량중심 원점). 결합 정보는 들어가지 않습니다.</p></div>`
+        : `<button class="mi" role="menuitem" data-act="save:cif">${ic('file-down', 14)}<span><b>CIF</b> <span class="dim">.cif</span><small>VESTA · Materials Studio · pymatgen</small></span></button>`
+          + `<button class="mi" role="menuitem" data-act="save:poscar">${ic('file-down', 14)}<span><b>POSCAR</b> <span class="dim">.vasp</span><small>VASP 계산 입력</small></span></button>`
+          + `<p class="mf">${ed ? '만든 과정(원래 구조·편집 목록)이 파일 첫머리 주석에 들어갑니다.' : '보이는 셀 그대로, 모든 원자를 P1로 적습니다.'}</p></div>`);
     h += `</div>`;
   }
   h += `<button class="ib" data-act="reset-view" title="시점 처음으로" aria-label="시점 처음으로">${ic('refresh-cw', 15)}</button>`;
@@ -225,7 +248,7 @@ function renderStatus() {
   if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
   else if (!p.length) h = `<span>원자 ${d.species.length}개</span><span class="hint">원자를 누르면 좌표·편집, 두 개는 거리, 세 개는 각도</span>`;
   else {
-    if (p.length === 1) h = `<span>${at(p[0])}</span><span>(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})</span>`;
+    if (p.length === 1) h = `<span>${at(p[0])}</span><span>${p[0].cart ? `(${p[0].f.map(x => x.toFixed(3)).join(', ')}) Å` : `(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})`}</span>`;
     if (p.length === 2) h = `<span>${at(p[0])}–${at(p[1])}</span><span class="m">${p[0].p.distanceTo(p[1].p).toFixed(3)} Å</span>`;
     if (p.length === 3) { const v1 = p[0].p.clone().sub(p[1].p), v2 = p[2].p.clone().sub(p[1].p); h = `<span>${at(p[0])}–${at(p[1])}–${at(p[2])}</span><span class="m">${(v1.angleTo(v2) * 180 / Math.PI).toFixed(2)}°</span>`; }
     h += `<button class="lnk" data-act="unpick">선택 해제</button>`;
@@ -246,7 +269,7 @@ function renderStatus() {
   if (p.length !== 1 && ui.edit) closeEdit(); else renderEdit();
   if (A.editErr) { toast(A.editErr); A.editErr = ''; }
 }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); }
+function toast(msg, ok = false) { const t = $('toast'); t.textContent = msg; t.classList.toggle('ok', ok); t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); }
 // 편집 창: 원자 하나 → 다른 원소로(치환) 또는 지우기(공공). 처음 편집이면 만들 셀(초격자) 크기도 고른다
 function renderEdit() {
   const pop = $('editPop'), p = scene3d.picked?.() || [], d = cur();
@@ -391,7 +414,7 @@ function renderAI() {
   $('send').disabled = !!A.busy;
   renderPanes();
   const t = $('toast');
-  if (A.err && document.body.dataset.sheet !== 'ai' && narrow.matches) { t.textContent = A.err; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); }
+  if (A.err && document.body.dataset.sheet !== 'ai' && narrow.matches) { t.classList.remove('ok'); t.textContent = A.err; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); }
 }
 
 // 마이크: 짧게 누르면 켜고/끄기, 길게 누르면 떼는 순간 보냄 (무전기처럼)
@@ -423,7 +446,7 @@ function onClick(e) {
     case 'sheet': document.body.dataset.sheet = b; renderPanes(); renderDrawer(); break;
     case 'menu': ui.menu = !ui.menu; ui.exp = false; renderTools(); break;
     case 'exp': ui.exp = !ui.exp; ui.menu = false; renderTools(); break;
-    case 'save': { ui.exp = false; renderTools(); const n = lib.download(cur(), b); toast(`${n} 저장`); break; }
+    case 'save': { ui.exp = false; renderTools(); const n = lib.download(cur(), b); toast(`${n} 내려받음`, true); break; }
     case 'rm': if (ui.rm === b) { ui.rm = null; lib.remove(DATA.find(d => d.mp === b)); } else { ui.rm = b; renderLib(); } break;
     case 't': if (b === 'plane' && !S.plane && !S.hkl.some(x => x)) S.hkl = [1, 1, 1]; toggle(b); break;
     case 'twist': setTwist(+b); break;

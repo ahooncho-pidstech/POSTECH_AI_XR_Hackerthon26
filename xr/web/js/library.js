@@ -53,7 +53,8 @@ export function remove(d) {
 
 // ---------------- 내보내기 ----------------
 // 형식 호환을 위해 파일 안 내용은 ASCII(영문)로 쓴다. 편집 이력은 주석으로 남긴다.
-export const exportable = d => !!d && d.kind !== 'moire' && d.cell_kind !== 'molecule' && Array.isArray(d.lattice);
+export const exportable = d => !!d && d.kind !== 'moire' && (Array.isArray(d.lattice) || Array.isArray(d.xyz));
+export const isMolecule = d => d?.kind === 'molecule';
 
 const deg = r => r * 180 / Math.PI;
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
@@ -125,11 +126,26 @@ export function toPOSCAR(d) {
   return lines.join('\n') + '\n';
 }
 
+// 분자: XYZ (데카르트 Å). 둘째 줄(설명)에 출처·점군
+export function toXYZ(d) {
+  const src = (d.source || '').replace(/^업로드: /, 'uploaded ').replace(/[^\x20-\x7e]/g, '?');
+  const lines = [String(d.species.length), `${d.formula} | ${src || 'Crystal XR'} | point group ${String(d.pointgroup || '?').replace('*', 'inf')} | Crystal XR export ${stamp()}`];
+  d.species.forEach((e, i) => lines.push(`${e.padEnd(3)}${d.xyz[i].map(x => x.toFixed(6).padStart(14)).join('')}`));
+  return lines.join('\n') + '\n';
+}
+
 export function download(d, fmt) {
+  if (fmt === 'xyz') {
+    const name = `${safe(`${d.formula}_${d.mp || ''}`.replace(/\//g, '-'))}.xyz`;
+    return save1(toXYZ(d), name, 'chemical/x-xyz');
+  }
   const text = fmt === 'poscar' ? toPOSCAR(d) : toCIF(d);
   const base = safe(`${d.formula}_${d.mp || ''}`.replace(/\//g, '-'));
   const name = fmt === 'poscar' ? `${base}.vasp` : `${base}.cif`;
-  const url = URL.createObjectURL(new Blob([text], { type: fmt === 'poscar' ? 'text/plain' : 'chemical/x-cif' }));
+  return save1(text, name, fmt === 'poscar' ? 'text/plain' : 'chemical/x-cif');
+}
+function save1(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);

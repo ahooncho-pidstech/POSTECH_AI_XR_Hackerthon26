@@ -183,7 +183,7 @@ def viewer_cell(structure):
 
 
 def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source="Materials Project",
-            standardize=True, kind="bulk", highlight=(), extra=None, bonds=None):
+            standardize=True, kind="bulk", highlight=(), extra=None, bonds=None, symmetry=False):
     """standardize=False: 주어진 셀을 그대로 그린다 (결함 초격자·슬랩·업로드 원본).
     이때는 점군 대칭요소와 혼성 오비탈(orb)을 넣지 않는다 (결함·표면이 대칭과 결합을 깨므로).
     mp 필드는 물질 id다: MP면 mp-id, 생성·업로드 구조면 'mp-149/defect1', 'upload1' 같은 세션 내 id.
@@ -195,6 +195,11 @@ def payload(structure, mp_id, name=None, props=None, desc="", topics=(), source=
         sym = symmetry_elements(cell)
     else:
         cell, cell_kind, sym = structure, "as_is", dict(NO_SYMMETRY)
+        try:
+            if symmetry:
+                sym = symmetry_elements(cell)
+        except Exception:
+            pass
         try:
             sga = SpacegroupAnalyzer(cell, symprec=SYMPREC)
             sym.update(spacegroup=sga.get_space_group_symbol(), sg_number=sga.get_space_group_number())
@@ -238,7 +243,7 @@ def from_raw(raw, mp_id, **kw):
 
 
 # ---------------------------------------------------------------- 분자 payload
-def molecule_payload(rec, name=None, key=None, desc="", topics=()):
+def molecule_payload(rec, name=None, key=None, desc="", topics=(), source="PubChem"):
     """molecule.PubChem.get() 이 돌려준 레코드 → 뷰어 payload (결합차수·혼성 오비탈·Hückel MO 포함)."""
     sp = rec["species"]
     els = sorted(set(sp))
@@ -247,7 +252,7 @@ def molecule_payload(rec, name=None, key=None, desc="", topics=()):
     hu = rec.get("huckel")
     return dict(
         id=rec["id"], kind="molecule", highlight=[], extra={}, key=key or formula, name=name or props.get("IUPACName") or formula, formula=formula,
-        mp=rec["id"], source="PubChem", species=sp, Z=[int(Element(e).Z) for e in sp],
+        mp=rec["id"], source=source, species=sp, Z=[int(Element(e).Z) for e in sp],
         xyz=rec["xyz"], bonds=rec["bonds"], orb=[_slim(o) for o in rec["orb"]],
         huckel=dict(atoms=hu["atoms"], x=hu["x"], C=hu["C"], ne=hu["ne"], homo=hu["homo"]) if hu else None,
         colors={e: color_hex(e, "Jmol") for e in els}, radii={e: round(draw_radius(e) * 0.8, 3) for e in els},

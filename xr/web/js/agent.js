@@ -77,7 +77,7 @@ export async function upload(file, explain = true) {
     A.busy = '';
     if (!r.show && r.structures?.length) r.show = r.structures[r.structures.length - 1].mp;
     applyResponse({ ...r, answer: r.answer || `${file.name}을(를) 불러왔습니다.` }, `파일: ${file.name}`);
-  } catch (e) { A.busy = ''; A.err = '파일을 읽지 못했습니다: ' + e.message; emit('agent'); }
+  } catch (e) { A.busy = ''; A.err = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없어 파일을 열지 못했습니다.' : `${file.name}: ${e.message}`; emit('agent'); }
 }
 
 // ---------- 원자 직접 편집 (AI 없이): /api/edit ----------
@@ -85,7 +85,7 @@ export async function upload(file, explain = true) {
 const baseOf = d => ({ mp: d.mp, formula: d.formula, source: d.source, kind: d.kind, lattice: d.lattice, species: d.species,
   frac: d.frac, bonds: d.bonds, highlight: d.highlight || [] });
 const editHist = new Map();                       // id → 이전 판 payload (되돌리기를 바로 하려고)
-export const editable = d => !!d && d.kind !== 'moire' && d.cell_kind !== 'molecule';
+export const editable = d => !!d && d.kind !== 'moire' && d.kind !== 'molecule' && Array.isArray(d.lattice);
 export const edited = d => !!(d?.extra?.edit && d._base);
 // 첫 편집의 초격자 기본값: 원자가 적은 결정은 2×2×2 (단위격자에서 한 개 바꾸면 농도가 너무 높다)
 export const defaultScale = d => (d.kind === 'bulk' || d.kind === 'upload') && d.species.length * 8 <= 400 && d.species.length < 24 ? 2 : 1;

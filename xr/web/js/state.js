@@ -31,6 +31,7 @@ export const KIND = {
   defect: { label: '결함', icon: 'circle-dashed' },
   slab: { label: '표면 슬랩', icon: 'layers-2' },
   moire: { label: '모아레', icon: 'blend' },
+  molecule: { label: '분자', icon: 'atom' },
 };
 export const kindOf = d => d.kind || 'bulk';
 export const hasXRD = d => !!d.extra?.xrd?.peaks?.length && ['bulk', 'upload'].includes(kindOf(d));
@@ -38,7 +39,12 @@ export const hasPlanes = d => ['bulk', 'upload', 'supercell'].includes(kindOf(d)
 // 배위 다면체: 음이온(O·F·Cl·S…)이 있고 다른 원소가 있는 구조. 실제로 그릴 다면체가 있는지는 scene.js가 계산해 d._poly에 적는다
 export const ANION = new Set(['O', 'F', 'Cl', 'Br', 'I', 'S', 'Se', 'Te', 'N']);
 export const hasPoly = d => kindOf(d) !== 'moire' && (d._poly ?? (d.species.some(e => ANION.has(e)) && d.species.some(e => !ANION.has(e))));
-export const hasSymmetry = d => (d.axes?.length || d.mirrors?.length) && kindOf(d) === 'bulk';
+export const isMol = d => kindOf(d) === 'molecule';
+// 대칭 요소(방향): 결정(MP)·올린 결정(그 셀로 판정)·분자(질량중심 기준 점군)
+export const hasSymmetry = d => !!(d.axes?.length || d.mirrors?.length) && ['bulk', 'upload', 'molecule'].includes(kindOf(d));
+// 쇤플리스 점군 기호(분자): D6h → D₆ₕ 꼴, D*h → D∞h
+export const schText = pg => String(pg || '').replace('*', '∞');
+export const schHTML = pg => { const m = /^([A-Z])(.*)$/.exec(schText(pg)); return m ? `<i>${m[1]}</i>${m[2] ? `<sub>${m[2]}</sub>` : ''}` : ''; };
 
 // 모드에 맞는 첫 구조로: 연구 → 예시 모델, 수업 → 실리콘 (직접 고른 구조·AI가 만든 구조는 그대로 둔다)
 export function setMode(m) {
@@ -125,6 +131,11 @@ export function label(d) {
     return { f: t, fHTML: `${formulaHTML(host)}(${s.miller.join('')}) <span class="ko">슬랩</span>`, sub: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${s.adsorbate} ${SITE[s.site] || s.site} 흡착` : ''),
       subHTML: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${formulaHTML(s.adsorbate)} ${SITE[s.site] || s.site} 흡착` : '') };
   }
+  if (k === 'molecule') {
+    const nm = d.source?.startsWith('업로드') ? (d.source || '').replace(/^업로드:\s*/, '') : (d.name && d.name !== d.formula ? d.name : '');
+    const sub = ['분자', nm].filter(Boolean).join(' · ');
+    return { f: fT, fHTML: fH, sub, subHTML: esc(sub) };
+  }
   if (k === 'upload') return { f: fT, fHTML: fH, sub: (d.source || '').replace(/^업로드:\s*/, '') || '올린 파일', subHTML: esc((d.source || '').replace(/^업로드:\s*/, '') || '올린 파일') };
   if (k === 'supercell') return { f: fT, fHTML: fH, sub: `초격자 · 원자 ${d.species.length}개`, subHTML: `초격자 · 원자 ${d.species.length}개` };
   const [ko, type] = nameParts(d.name);
@@ -150,6 +161,7 @@ export function facts(d = cur()) {
     legend.push(['#1c7ed6', '아래층'], ['#e8590c', '위층 (회전)']);
     return finish(d, sec, notes, legend);
   }
+  if (k === 'molecule') return molFacts(d, add, sec, notes, legend);
   const ex = d.extra || {};
   if (k === 'defect') {
     add('모델', [...(ex.changes || []).map(c => c.kind === '치환' ? ['치환', `${c.element} → ${c.new}`, `${esc(c.new)}<sub>${esc(c.element)}</sub> (${esc(c.element)} → ${esc(c.new)})`] : ['공공', `${c.element} 자리 비움`, `V<sub>${esc(c.element)}</sub> (${esc(c.element)} 자리 비움)`]),
@@ -202,9 +214,27 @@ export function facts(d = cur()) {
   }
   return finish(d, sec, notes, legend);
 }
+function molFacts(d, add, sec, notes, legend) {
+  const P = d.props || {}, a = d.analysis || {}, N = d.species.length, C = composition(d);
+  const xyz = d.xyz, span = [0, 1, 2].map(k => Math.max(...xyz.map(p => p[k])) - Math.min(...xyz.map(p => p[k])));
+  add('분자', [['원자 수', `${N}`], P.mw ? ['분자량', `${fmt(+P.mw, 2)} g/mol`] : null,
+    d.pointgroup && d.pointgroup !== '?' ? ['점군', schText(d.pointgroup), schHTML(d.pointgroup)] : null,
+    ['크기', (() => { const w = span.filter(v => v > 0.05);      // 평면·직선 분자는 0인 방향을 빼고 모양을 적는다
+      return w.length === 3 ? w.map(v => fmt(v, 2)).join(' × ') + ' Å' : w.length === 2 ? w.map(v => fmt(v, 2)).join(' × ') + ' Å (평면)' : w.length === 1 ? `${fmt(w[0], 2)} Å (직선)` : '원자 하나'; })()],
+    hasSymmetry(d) ? ['대칭 요소', `회전축 ${d.axes.length} · 거울면 ${d.mirrors.length} · 반전 ${d.inversion ? '있음' : '없음'}`] : null]);
+  const bt = {}; const SYM = ['–', '=', '≡'];
+  for (const [i, j, o] of d.bonds || []) { const [x, y] = [d.species[i], d.species[j]].sort(); const key = `${x}${SYM[(o || 1) - 1]}${y}`; bt[key] = (bt[key] || 0) + 1; }
+  add('결합', Object.entries(bt).map(([k, n]) => [k, `${n}개`]));
+  if (d.hyb_text) add('혼성', [['혼성', d.hyb_text]]);
+  add('조성', Object.entries(C).map(([e, n]) => [e, `${n} (${(100 * n / N).toFixed(1)} at.%)`]));
+  if (a.too_close_pairs?.length) notes.unshift(`원자 간 거리가 비정상적으로 짧은 쌍 ${a.too_close_pairs.length}개. 파일 확인 필요.`);
+  if (a.fragments > 1) notes.push(`결합으로 이어지지 않은 덩어리가 ${a.fragments}개입니다 (분자 여러 개이거나 결합 판정이 빠진 곳).`);
+  if (a.bonds_guessed) notes.push('XYZ에는 결합 정보가 없어 원자 사이 거리로 결합과 결합차수를 추정했습니다.');
+  return finish(d, sec, notes, legend);
+}
 function finish(d, sec, notes, legend) {
   const L = label(d), k = kindOf(d);
-  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' ? '업로드' : d.preset && d.demo ? '예시 모델' : d.preset ? '' : 'AI 생성';
+  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' || d.source?.startsWith('업로드') ? '업로드' : d.source === 'PubChem' ? 'PubChem' : d.preset && d.demo ? '예시 모델' : d.preset ? '' : 'AI 생성';
   const rows = sec.flatMap(s => s.rows.map(r => [r[0], r[1]]));
   return { title: L.f, titleHTML: L.fHTML, sub: L.sub, subHTML: L.subHTML, src, sections: sec, rows, notes, legend,
     badges: [KIND[k]?.label || k], desc: d.desc || '', topics: d.topics || [] };

@@ -268,10 +268,15 @@ def point_group(species, xyz):
 
 def build(raw):
     """PubChem raw(props+sdf) → 분석이 끝난 분자 레코드."""
-    from pymatgen.core import Molecule
     species, xyz, bonds, charges = parse_sdf(raw["sdf"])
+    return _finish(raw, species, xyz, bonds, charges)
+
+
+def _finish(raw, species, xyz, bonds, charges):
+    """질량중심·주축 정렬 → 혼성·오비탈·Hückel → 점군. PubChem(SDF)과 업로드(XYZ)가 같이 쓴다."""
+    from pymatgen.core import Molecule
     com = Molecule(species, xyz).center_of_mass
-    xyz = np.array(xyz) - com
+    xyz = np.array(xyz, float) - com
     if len(xyz) >= 3:                    # 주축 정렬: 가장 넓게 퍼진 방향 x, 다음 y, 평면 분자의 법선은 z (뷰어가 기울여 보여준다)
         w, v = np.linalg.eigh(xyz.T @ xyz)
         R = v[:, ::-1]
@@ -290,6 +295,46 @@ def build(raw):
         pg, rots = "?", []
     return dict(raw, species=species, xyz=xyz.tolist(), bonds=bonds, charges=charges,
                 orb=orb, huckel=huckel, pointgroup=pg, rotations=rots)
+
+
+# ---------------------------------------------------------------- XYZ (결합 정보가 없는 좌표 파일)
+# 결합: 공유반지름 합의 1.2배 안이면 결합. 결합차수: 길이로 추정(pymatgen 결합길이 표) 뒤
+# 2주기 원소·H·할로젠은 원자가를 넘지 않게 낮춘다 (CO₂ O=C=O, 벤젠은 케쿨레 구조 하나).
+MAX_BONDS = {"H": 1, "B": 3, "C": 4, "N": 3, "O": 2, "F": 1, "Cl": 1, "Br": 1, "I": 1}
+
+
+def guess_bonds(species, xyz):
+    from pymatgen.core.bonds import get_bond_order
+    from pymatgen.analysis.molecule_structure_comparator import CovalentRadius
+    xyz = np.asarray(xyz, float)
+    rad = [CovalentRadius.radius.get(e, 1.5) for e in species]
+    bonds, frac = [], []
+    for i in range(len(species)):
+        d = np.linalg.norm(xyz[i + 1:] - xyz[i], axis=1)
+        for k in np.where((d < 1.2 * (rad[i] + np.array(rad[i + 1:]))) & (d > 0.4))[0]:
+            j = i + 1 + int(k)
+            try:
+                f = float(get_bond_order(species[i], species[j], float(d[k])))
+            except Exception:
+                f = 1.0
+            bonds.append([i, j, int(min(3, max(1, round(f))))]); frac.append(f)
+    for _ in range(4 * len(bonds) + 1):          # 원자가를 넘는 원자: 길이에 비해 가장 높게 매긴 결합부터 1씩 낮춘다
+        over = [sum(b[2] for b in bonds if a in b[:2]) - MAX_BONDS[e] if e in MAX_BONDS else 0 for a, e in enumerate(species)]
+        cand = [(b[2] - frac[n] + (over[b[1]] > 0) + (over[b[0]] > 0), n) for n, b in enumerate(bonds)
+                if b[2] > 1 and (over[b[0]] > 0 or over[b[1]] > 0)]
+        if not cand:
+            break
+        bonds[max(cand)[1]][2] -= 1
+    return bonds
+
+
+def from_xyz(species, xyz, mol_id, name):
+    """업로드한 XYZ → 분자 레코드 (PubChem 레코드와 같은 모양)."""
+    from pymatgen.core import Molecule
+    m = Molecule(species, xyz)
+    props = dict(MolecularFormula=m.composition.hill_formula.replace(" ", ""), MolecularWeight=round(float(m.composition.weight), 3))
+    return _finish(dict(id=mol_id, query=name, props=props, guessed_bonds=True), list(species), xyz, guess_bonds(species, xyz),
+                   [0] * len(species))
 
 
 # ---------------------------------------------------------------- 에이전트용 요약

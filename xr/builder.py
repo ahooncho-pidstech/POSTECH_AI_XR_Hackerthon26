@@ -30,30 +30,53 @@ def _check_size(s):
 
 
 # ---------------------------------------------------------------- 파일 불러오기
+FORMAT_HELP = {
+    "cif": "CIF를 해석하지 못했습니다. 셀 길이·각도(_cell_length_a, _cell_angle_alpha 등)와 원자 좌표(_atom_site_fract_x 등) 줄이 있는지 확인하세요.",
+    "poscar": "POSCAR를 해석하지 못했습니다. 둘째 줄 배율, 셋째–다섯째 줄 격자 벡터, 원소 이름 줄, 원자 수 줄, Direct/Cartesian 좌표 순서인지 확인하세요.",
+    "xyz": "XYZ를 해석하지 못했습니다. 첫 줄은 원자 수, 둘째 줄은 설명, 그다음 '원소 x y z' 줄이 원자 수만큼 있어야 합니다.",
+}
+
+
 def load_file(filename, data: bytes):
+    """CIF·POSCAR → pymatgen Structure(결정), XYZ → pymatgen Molecule(분자: 셀·주기성 없음).
+    실패하면 BuildError(한국어, 무엇을 확인할지). 파이썬 예외 이름은 사용자에게 보이지 않는다."""
     if len(data) > MAX_UPLOAD:
         raise BuildError("파일이 너무 큽니다 (최대 2MB).")
     name = Path(filename or "structure").name
     low = name.lower()
     text = data.decode("utf-8", errors="replace")
+    if not text.strip():
+        raise BuildError(f"{name}이(가) 비어 있습니다.")
+    if low.endswith(".xyz"):
+        fmt = "xyz"
+    elif low.endswith((".cif", ".mcif")):
+        fmt = "cif"
+    elif low.endswith(".vasp") or low.startswith(("poscar", "contcar")):
+        fmt = "poscar"
+    elif "_cell_length_a" in text:
+        fmt = "cif"
+    elif low.endswith(".txt") or "." not in low:
+        fmt = "poscar"
+    else:
+        raise BuildError(f"{name}: 지원하지 않는 형식입니다. CIF(.cif), POSCAR/CONTCAR(.vasp), XYZ(.xyz)를 올려 주세요.")
+    import warnings
     try:
-        if low.endswith(".xyz"):
-            mol = Molecule.from_str(text, fmt="xyz")
-            span = np.ptp(mol.cart_coords, axis=0) if len(mol) > 1 else np.zeros(3)
-            a, b, c = (span + 10.0).tolist()               # 분자 주위에 진공 10 Å
-            s = mol.get_boxed_structure(a, b, c)
-        elif low.endswith(".cif") or low.endswith(".mcif"):
-            s = Structure.from_str(text, fmt="cif")
-        elif low.endswith(".vasp") or low.startswith(("poscar", "contcar")):
-            s = Structure.from_str(text, fmt="poscar")
-        else:
-            s = Structure.from_str(text, fmt="cif") if "_cell_length_a" in text else Structure.from_str(text, fmt="poscar")
-    except BuildError:
-        raise
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            if fmt == "xyz":
+                s = Molecule.from_str(text, fmt="xyz")
+            else:
+                s = Structure.from_str(text, fmt=fmt)
     except Exception as e:
-        raise BuildError(f"{name}을(를) 읽지 못했습니다. CIF, POSCAR/CONTCAR(.vasp), XYZ만 지원합니다. ({type(e).__name__})")
-    if not s.is_ordered:
-        raise BuildError("부분 점유(무질서) 자리가 있는 구조는 아직 그릴 수 없습니다.")
+        print(f"[upload] {name} 읽기 실패: {type(e).__name__}: {e}")      # 원인은 서버 로그에만
+        raise BuildError(FORMAT_HELP[fmt])
+    if not len(s):
+        raise BuildError(f"{name}에서 원자를 찾지 못했습니다. " + FORMAT_HELP[fmt])
+    if fmt != "xyz":
+        if s.volume < 1e-3 or not np.isfinite(s.lattice.abc).all():
+            raise BuildError(f"{name}의 단위격자 부피가 0입니다. 격자 길이·각도를 확인하세요.")
+        if not s.is_ordered:
+            raise BuildError("부분 점유(무질서) 자리가 있는 구조는 아직 그릴 수 없습니다.")
     return _check_size(s)
 
 
@@ -244,6 +267,36 @@ def analyze(s, max_cn_sites=60):
         except Exception:
             pass
     return out
+
+
+def analyze_molecule(m, rec):
+    """업로드한 분자(XYZ) 점검. 결합은 거리로 추정한 것이다 (XYZ에는 결합 정보가 없다)."""
+    xyz = np.asarray(rec["xyz"])
+    sp = rec["species"]
+    dm = np.linalg.norm(xyz[:, None] - xyz[None], axis=2) + np.eye(len(sp)) * 1e9
+    bt = {}
+    for i, j, o in rec["bonds"]:
+        a, b = sorted([sp[i], sp[j]])
+        k = f"{a}{'-=≡'[o - 1]}{b}"
+        bt[k] = bt.get(k, 0) + 1
+    close = []
+    for i, j in zip(*np.where(np.triu(dm < 0.7))):
+        close.append(dict(i=int(i), j=int(j), pair=f"{sp[i]}-{sp[j]}", d=round(float(dm[i, j]), 3)))
+    return dict(formula=rec["props"]["MolecularFormula"], nsites=len(sp), molecular_weight=rec["props"]["MolecularWeight"],
+                pointgroup=rec["pointgroup"], bonds=bt, nbonds=len(rec["bonds"]),
+                size=[round(float(x), 2) for x in np.ptp(xyz, axis=0)] if len(sp) > 1 else [0, 0, 0],
+                shortest_distance=round(float(dm.min()), 3) if len(sp) > 1 else None,
+                too_close_pairs=close[:10], fragments=_fragments(len(sp), rec["bonds"]),
+                bonds_guessed="XYZ에는 결합 정보가 없어 원자 사이 거리로 결합과 결합차수를 추정했다")
+
+
+def _fragments(n, bonds):
+    """결합으로 이어진 덩어리 수 (2 이상이면 분자 여러 개 또는 결합 판정 실패)."""
+    par = list(range(n))
+    f = lambda x: x if par[x] == x else f(par[x])
+    for i, j, _ in bonds:
+        par[f(i)] = f(j)
+    return len({f(i) for i in range(n)})
 
 
 # ---------------------------------------------------------------- 모아레 (꼬인 이중층)

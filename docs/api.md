@@ -29,6 +29,9 @@
 | `explain` | `true`(기본)면 AI 해석까지 한 번에. `false`면 구조만 바로 돌려줌 (빠름) |
 
 응답: 공통 응답 + `analysis` (계산값: 공간군, 격자, 밀도, 배위수, 최단거리, 너무 가까운 원자쌍).
+- CIF·POSCAR → `kind: "upload"`. 셀은 파일 그대로(`as_is`) 그리되, **그 셀로 판정한 점군 대칭요소**(`axes`, `mirrors`, `inversion`, `pointgroup`)를 넣는다 (방향만 의미 있음, 화면은 셀 가운데를 지나게 그림).
+- XYZ → **분자** (`kind: "molecule"`, PubChem 분자와 같은 payload: `xyz`(Å, 질량중심 원점·주축 정렬), `bonds` = `[[i, j, 결합차수], ...]`, `pointgroup`(쇤플리스, `D*h` = D∞h), 점군 대칭요소, `orb`, `huckel`, `hyb_text`). 셀·공간군·XRD 없음. XYZ에는 결합 정보가 없어 공유반지름으로 결합을, 결합 길이로 결합차수를 추정하고 2주기 원소·H·할로젠은 원자가를 넘지 않게 낮춘다(CO₂ O=C=O, 벤젠 케쿨레). `analysis` = `formula, nsites, molecular_weight, pointgroup, bonds({"C=O": 2}), nbonds, size, shortest_distance, too_close_pairs, fragments, bonds_guessed`.
+- 오류 문구는 형식별로 "무엇을 확인할지"를 적는다 (파이썬 예외 이름은 서버 로그에만).
 AI 해석이 실패해도(키 오류 등) 구조와 `analysis`는 200으로 돌려주고, `answer`에 실패 사실을 적는다.
 잘못된 파일이면 `400` + `{"detail": "한국어 오류 메시지"}` → 그대로 화면에 보여주면 된다.
 
