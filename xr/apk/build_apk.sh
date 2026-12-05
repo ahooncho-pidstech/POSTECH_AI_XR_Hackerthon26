@@ -82,6 +82,9 @@ JSON
 
 cd "$work"
 bubblewrap update --skipVersionUpgrade
+# 처음 실행하면 bubblewrap은 JDK·Android SDK 설치만 하고 프로젝트를 만들지 않은 채 끝날 수 있다: 한 번 더 부른다
+[ -f app/build.gradle ] || bubblewrap update --skipVersionUpgrade
+[ -f app/build.gradle ] || { echo "Android 프로젝트가 만들어지지 않았습니다. 'bubblewrap doctor'로 JDK와 Android SDK 경로를 확인한 뒤 다시 실행하세요."; exit 1; }
 # Meta 문서: Quest용은 targetSdk 34, 사라진 jcenter 대신 mavenCentral
 sed -i.bak -E 's/targetSdkVersion 32/targetSdkVersion 34/' app/build.gradle
 sed -i.bak -E 's/jcenter\(\)/mavenCentral()/g' build.gradle
