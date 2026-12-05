@@ -200,7 +200,7 @@ export function facts(d = cur()) {
 }
 function finish(d, sec, notes, legend) {
   const L = label(d), k = kindOf(d);
-  const src = d.mp?.startsWith('mp-') ? d.mp : k === 'upload' ? '업로드' : d.preset && d.demo ? '예시 모델' : d.preset ? '' : 'AI 생성';
+  const src = d.extra?.edit ? '직접 편집' : /^mp-\d+$/.test(d.mp || '') ? d.mp : k === 'upload' ? '업로드' : d.preset && d.demo ? '예시 모델' : d.preset ? '' : 'AI 생성';
   const rows = sec.flatMap(s => s.rows.map(r => [r[0], r[1]]));
   return { title: L.f, titleHTML: L.fHTML, sub: L.sub, subHTML: L.subHTML, src, sections: sec, rows, notes, legend,
     badges: [KIND[k]?.label || k], desc: d.desc || '', topics: d.topics || [] };

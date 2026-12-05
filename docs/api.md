@@ -29,6 +29,24 @@
 AI 해석이 실패해도(키 오류 등) 구조와 `analysis`는 200으로 돌려주고, `answer`에 실패 사실을 적는다.
 잘못된 파일이면 `400` + `{"detail": "한국어 오류 메시지"}` → 그대로 화면에 보여주면 된다.
 
+### `POST /api/edit` — 원자 직접 편집 (AI 없이, JSON)
+화면에 떠 있는 구조를 사람이 직접 고칠 때 쓴다. 서버는 상태를 갖지 않는다: **뿌리 구조 + 편집 목록 전체**를 받아 매번 처음부터 다시 적용한다. 그래서 같은 요청이면 언제나 같은 구조가 나오고(재현), 되돌리기는 마지막 op를 뺀 목록을 다시 보내면 된다.
+
+| 필드 | 값 |
+|---|---|
+| `base` | 뿌리 구조 payload에서 `lattice`, `species`, `frac`, `bonds`, `highlight`, `formula`, `mp`, `source` (그대로 보내도 됨) |
+| `ops` | 편집 목록 (최대 64개, 순서대로 적용) |
+| `id` | 이미 만든 편집 모델을 고쳐 다시 만들 때 그 id. 비우면 `<뿌리>/edit1`처럼 새로 만듦 |
+| `session` | 세션 id (선택. 새 구조가 그 세션 AI의 맥락에도 들어감) |
+
+ops:
+- `{"op":"supercell","scale":[2,2,2]}` — 맨 앞에만. 이후 `site` 번호는 초격자 기준
+- `{"op":"sub","site":i,"to":"P"}` — i번 원자를 P로 (치환)
+- `{"op":"vac","site":i}` — i번 원자를 지움 (공공)
+- `"root": true`를 붙이면 `site`는 뿌리 구조 번호이고, 초격자 안의 같은 자리(평행이동 0) 원자로 바뀐다. 단위격자에서 누른 원자를 첫 편집에 그대로 쓰려고 있다
+
+응답: `{"structure": payload, "session": "..."}`. payload의 `kind`는 `defect`(치환·공공 있음) 또는 `supercell`, `extra.edit = {"root": "mp-149", "ops": [...], "scale": [2,2,2]}`가 붙는다 (내보내기·되돌리기·새로고침 뒤 복원에 씀). 잘못된 원소·번호, 원자 400개 초과는 `400` + 한국어 `detail`.
+
 ### `POST /api/stt` — 음성 → 텍스트
 multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/ask`를 다시 부른다.
 
@@ -66,7 +84,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 
 | 필드 | 예 | 설명 |
 |---|---|---|
-| `mp` | `"mp-149"`, `"upload1"`, `"mp-149/defect1"` | 구조 id (목록·전환·context 키). MP가 아닌 구조도 이 필드를 id로 쓴다 |
+| `mp` | `"mp-149"`, `"upload1"`, `"mp-149/defect1"`, `"mp-149/edit1"` | 구조 id (목록·전환·context 키). MP가 아닌 구조도 이 필드를 id로 쓴다 |
 | **`id`** | 위와 같음 | `mp`와 같은 값 (새 화면에서는 이걸 써도 됨) |
 | **`kind`** | `bulk` · `upload` · `supercell` · `defect` · `slab` · `moire` | 구조 종류. 화면 구성·아이콘·설명에 사용 |
 | `name`, `formula`, `source` | | 이름·화학식·출처 (`"업로드: x.cif"` 등) |
@@ -81,6 +99,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | **`extra.xrd`** | `{"wavelength":"CuKa","peaks":[{"two_theta":28.47,"intensity":100,"d":3.1356,"hkl":[1,1,1],"multiplicity":8}, ...]}` | bulk·upload 구조의 분말 XRD 상위 12개 피크 (2θ 10–90°, 2θ 순) |
 | **`extra.vacancies`** | `[{"element":"Si","frac":[0.375,0.375,0.375]}]` | 공공 자리 (원자는 없고 위치만) |
 | **`extra.changes`** | `[{"kind":"치환","element":"Si","new":"P"}, {"kind":"공공","element":"Si"}]` | 결함 목록 |
+| **`extra.edit`** | `{"root":"mp-149","ops":[{"op":"supercell","scale":[2,2,2]},{"op":"sub","site":3,"to":"P","root":true}],"scale":[2,2,2]}` | 직접 편집으로 만든 구조: 뿌리 구조 id와 편집 목록 (`/api/edit`) |
 | **`extra.slab`** | `{"miller":[1,1,1],"layers":4,"vacuum":12,"adsorbate":"CO","site":"hollow","polar":false}` | 슬랩 정보 |
 
 | **`extra.moire`** | `{"material":"graphene","a":2.46,"interlayer":3.35,"basis":[["C",0,0,0],["C",0.333,0.333,0]],"angle":5,"period":28.2,"radius":60,"magic_angle":1.08}` | 모아레: 화면이 직접 원판 두 장을 그리고 위층만 돌린다. `basis`는 (원소, f1, f2, z Å), 육방 격자 a1=(a,0), a2=(a/2, a√3/2). 주기 L = a/(2 sin(θ/2)) |

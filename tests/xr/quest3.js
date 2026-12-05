@@ -126,6 +126,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('컨트롤러 광선으로 VR 패널 버튼 누르기 (Si → Cu)', after === 'Cu', `${before} → ${after}`);
     await page.screenshot({ path: path.join(OUT, 'vr_panel_click.png') });
     // 아래 XRD 패널에서 두 번째 피크 누르기 → Miller 면이 그 피크로
+    await sleep(1000);   // 구조가 바뀐 뒤 아래 패널이 다시 배치될 때까지
     const want = await page.evaluate(() => window.__DATA[window.__S.i].extra.xrd.peaks[1].hkl.join(','));
     await pressAt(() => {
       const peaks = []; window.__vr().panels.bottom.traverse(o => { if (o.properties?.value?.onClick && o.properties?.value?.positionType === 'absolute') peaks.push(o); });
@@ -134,6 +135,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     });
     const got = await page.evaluate(() => window.__S.hkl.join(','));
     check('VR XRD 피크 누르기 → Miller 면 표시', got === want && await page.evaluate(() => window.__S.plane), `기대 (${want}) · 결과 (${got})`);
+    // 원자 직접 편집: Si로 돌아가 원자 하나를 고르고, 아래 패널 편집 카드의 'P' 버튼 → 새 편집 모델 (서버 /api/edit)
+    await page.evaluate(() => { window.__select(window.__DATA.findIndex(d => d.key === 'Si')); window.__S.xrd = false; window.__S.plane = false; });
+    await sleep(1200);
+    await page.evaluate(() => window.__scene.pickAtom(3)); await sleep(1200);
+    const nBefore = await page.evaluate(() => window.__DATA.length);
+    await pressAt(() => {
+      let hit = null; window.__vr().panels.bottom.traverse(o => { if (!hit && o.properties?.value?.text === 'P') hit = o; });
+      const btn = hit?.parent; if (!btn) return null; btn.updateWorldMatrix(true, false);
+      const e = btn.matrixWorld.elements; return [e[12], e[13], e[14]];
+    });
+    let formula = '';
+    for (let t = 0; t < 30 && !formula; t++) {
+      await sleep(500);
+      formula = await page.evaluate(n => window.__DATA.length > n ? window.__DATA[window.__S.i].formula : '', nBefore);
+    }
+    check('VR 원자 편집 (Si 한 자리 → P)', /P/.test(formula), formula || '편집 모델 안 생김');
+    await page.screenshot({ path: path.join(OUT, 'vr_edit.png') });
   }
   await page.screenshot({ path: path.join(OUT, 'vr_end.png') });
   finish();

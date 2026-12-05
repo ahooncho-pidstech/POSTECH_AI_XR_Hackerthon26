@@ -6,6 +6,7 @@ import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist,
 import { LESSONS, EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
+import { suggest, isElement, normSym } from './elements.js';
 
 export const ic = (n, s = 18, cls = '') => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +14,7 @@ const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
 const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/-(\d)/g, '<span class="ob">$1</span>')}</span>`;
-let scene3d, ui = { right: 'ai', lesson: null, menu: false };
+let scene3d, ui = { right: 'ai', lesson: null, menu: false, edit: null };   // edit: 편집 창 {scale}
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
 export function initWeb(sceneApi) {
@@ -22,7 +23,15 @@ export function initWeb(sceneApi) {
   $('bvr').querySelector('.ic').innerHTML = ic('glasses', 15);
   $('bar').querySelector('.ic').innerHTML = ic('scan-eye', 15);
   document.addEventListener('click', onClick);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.menu) { ui.menu = false; renderTools(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && ui.menu) { ui.menu = false; renderTools(); }
+    if (e.key === 'Escape' && ui.edit) { closeEdit(); }
+    if (e.target.closest?.('input, textarea')) return;
+    // 연구자용 단축키: Delete = 고른 원자 지우기(공공), Ctrl/Cmd+Z = 편집 되돌리기
+    const p = scene3d.picked?.() || [], d = cur();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && p.length === 1 && agent.editable(d) && A.online) { e.preventDefault(); doEdit({ op: 'vac', site: p[0].j }); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && agent.edited(d)) { e.preventDefault(); agent.undoEdit(d); }
+  });
   $('askForm').addEventListener('submit', e => { e.preventDefault(); const q = $('q'); if (q.value.trim()) agent.ask(q.value); q.value = ''; });
   setupMic(); setupUpload();
   phone.addEventListener('change', renderAll); narrow.addEventListener('change', renderAll);
@@ -99,7 +108,7 @@ function renderLib() {
       return `<button class="li lesson ${on ? 'on' : ''}" data-act="lesson:${L.id}"><b><span class="n">${j + 1}</span>${esc(L.title)}</b>${on ? `<small>${esc(L.line)}</small>` : ''}</button>`
         + (on ? `<button class="ask-link" data-act="lesson-ask:${L.id}">${ic('message-square', 13)}${esc(L.ask)}</button>` : '');
     }).join(''));
-    h += group('AI가 띄운 구조', mine);
+    h += group('작업', mine);
     h += group('결정', bulk) + group('2차원', moire);
   } else {
     h += group('작업', mine || `<p class="empty">파일을 열거나 AI에게 모델을 만들어 달라고 하면 여기에 쌓입니다.</p>`);
@@ -117,7 +126,7 @@ function renderInfo() {
   const sec = (h, body, aside = '') => `<section class="is"><h3>${h}${aside ? `<span>${aside}</span>` : ''}</h3>${body}</section>`;
   const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
   // 머리: 화학식 · 이름 · 공간군 · 결정계 · 출처
-  const src = d.mp?.startsWith('mp-') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : esc(Fx.src);
+  const src = /^mp-\d+$/.test(d.mp || '') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : esc(Fx.src);
   const sg = d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)} <span class="dim">(${d.sg_number})</span>` : '';
   let h = `<header class="ih"><h2>${F(Fx.titleHTML)}</h2>${Fx.subHTML ? `<p>${Fx.subHTML}</p>` : ''}
     <p class="meta">${[sg, d.system && k !== 'moire' ? esc(d.system) : '', src].filter(Boolean).join('<i class="sep"></i>')}</p></header>`;
@@ -203,14 +212,61 @@ function renderStatus() {
   const p = scene3d.picked?.() || [], d = cur(), at = a => `<b>${esc(a.el)}${a.j + 1}</b>`;
   let h = '';
   if (kindOf(d) === 'moire') { const L = moirePeriod(d.extra.moire.a, S.twist); h = `<span>모아레 주기 <span class="f"><i>L</i></span> = <b>${isFinite(L) ? L.toFixed(1) + ' Å' : '—'}</b></span>`; }
-  else if (!p.length) h = `<span>원자 ${d.species.length}개</span><span class="hint">원자를 누르면 좌표, 두 개는 거리, 세 개는 각도</span>`;
+  else if (!p.length) h = `<span>원자 ${d.species.length}개</span><span class="hint">원자를 누르면 좌표·편집, 두 개는 거리, 세 개는 각도</span>`;
   else {
-    if (p.length === 1) h = `<span>${at(p[0])}</span><span>(${p[0].f.map(x => x.toFixed(4)).join(', ')})</span>`;
+    if (p.length === 1) h = `<span>${at(p[0])}</span><span>(${p[0].f.map(x => (((x % 1) + 1) % 1).toFixed(4)).join(', ')})</span>`;
     if (p.length === 2) h = `<span>${at(p[0])}–${at(p[1])}</span><span class="m">${p[0].p.distanceTo(p[1].p).toFixed(3)} Å</span>`;
     if (p.length === 3) { const v1 = p[0].p.clone().sub(p[1].p), v2 = p[2].p.clone().sub(p[1].p); h = `<span>${at(p[0])}–${at(p[1])}–${at(p[2])}</span><span class="m">${(v1.angleTo(v2) * 180 / Math.PI).toFixed(2)}°</span>`; }
-    h += `<button data-act="unpick">지우기</button>`;
+    h += `<button class="lnk" data-act="unpick">선택 해제</button>`;
   }
+  // 오른쪽: 편집 (원자 하나를 골랐을 때) · 편집 이력·되돌리기
+  let r = '';
+  if (A.editing) r += `<span class="busy">${ic('loader-circle', 13, 'spin')}만드는 중…</span>`;
+  else {
+    if (agent.edited(d)) { const n = d.extra.edit.ops.filter(o => o.op !== 'supercell').length;
+      r += `<span class="dim">편집 ${n}</span><button class="tb sm" data-act="undo" title="되돌리기 (Ctrl+Z)">${ic('rotate-ccw', 13)}<span>되돌리기</span></button>`; }
+    if (p.length === 1 && agent.editable(d)) {
+      const off = A.online === false;
+      r += `<button class="tb sm ${ui.edit ? 'on' : ''}" data-act="edit" ${off ? 'disabled title="서버(xr/server.py)가 켜져 있어야 편집할 수 있습니다"' : 'title="원소 바꾸기·지우기"'}>${ic('pencil', 13)}<span>편집</span></button>`;
+    }
+  }
+  if (r) h += `<span class="r">${r}</span>`;
   $('status').innerHTML = h;
+  if (p.length !== 1 && ui.edit) closeEdit(); else renderEdit();
+  if (A.editErr) { const t = $('toast'); t.textContent = A.editErr; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 5000); A.editErr = ''; }
+}
+// 편집 창: 원자 하나 → 다른 원소로(치환) 또는 지우기(공공). 처음 편집이면 만들 셀(초격자) 크기도 고른다
+function renderEdit() {
+  const pop = $('editPop'), p = scene3d.picked?.() || [], d = cur();
+  if (!ui.edit || p.length !== 1 || !agent.editable(d)) { pop.hidden = true; return; }
+  const a = p[0], first = !agent.edited(d), N = d.species.length, sc = ui.edit.scale;
+  const sites = N * sc ** 3, sub = suggest(a.el, 8);
+  const seg = first ? `<div class="ep-row"><span class="ep-l">만들 셀</span><span class="seg">${[1, 2, 3].map(n => {
+      const dis = N * n ** 3 > 400;
+      return `<button class="${sc === n ? 'on' : ''}" data-act="escale:${n}" ${dis ? 'disabled title="원자가 400개를 넘습니다"' : ''}>${n === 1 ? '단위격자' : `${n}×${n}×${n}`}</button>`; }).join('')}</span>
+      <span class="dim">${sites}자리 중 1개 = ${(100 / sites).toFixed(2)}%</span></div>` : '';
+  pop.innerHTML = `<div class="ep-h"><b>${F(esc(a.el))}<sub>${a.j + 1}</sub> 편집</b><span class="dim">${first ? '새 모델로 만들어 목록 \'작업\'에 넣습니다' : esc(d.name)}</span>${closeBtn('edit-close')}</div>
+    ${seg}
+    <div class="ep-row"><span class="ep-l">바꾸기</span><span class="chips">${sub.map(s => `<button data-act="esub:${s}" class="f">${esc(s)}</button>`).join('')}</span>
+      <input id="epEl" class="f" placeholder="원소" maxlength="2" spellcheck="false" aria-label="바꿀 원소 기호" autocomplete="off"></div>
+    <div class="ep-row"><span class="ep-l">지우기</span><button class="tb sm" data-act="evac">${ic('trash-2', 13)}<span>이 원자 지우기 (공공)</span></button><span class="dim kbd">Delete</span></div>
+    <p class="ep-foot">구조 완화(DFT) 없이 자리만 바꾼 기하학적 모델입니다.</p>`;
+  pop.hidden = false;
+  const inp = $('epEl');
+  inp.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const s = normSym(inp.value);
+    if (!isElement(s)) { inp.classList.add('bad'); inp.select(); return; }
+    doEdit({ op: 'sub', site: a.j, to: s });
+  });
+  inp.addEventListener('input', () => inp.classList.remove('bad'));
+}
+function openEdit() { ui.edit = { scale: agent.defaultScale(cur()) }; renderStatus(); setTimeout(() => $('epEl')?.focus(), 0); }
+function closeEdit() { ui.edit = null; $('editPop').hidden = true; renderStatus(); }
+function doEdit(op) {
+  const d = cur(), sc = ui.edit?.scale ?? agent.defaultScale(d);
+  ui.edit = null; $('editPop').hidden = true;
+  agent.editAtom(d, op, agent.edited(d) ? 1 : sc);
 }
 
 // ---------- 가운데 아래: XRD · Miller 면 · 꼬임각 ----------
@@ -357,6 +413,12 @@ function onClick(e) {
     case 'twist': setTwist(+b); break;
     case 'reset-view': scene3d.resetView(); break;
     case 'unpick': scene3d.unpick?.(); break;
+    case 'edit': ui.edit ? closeEdit() : openEdit(); break;
+    case 'edit-close': closeEdit(); break;
+    case 'escale': ui.edit.scale = +b; renderEdit(); break;
+    case 'esub': doEdit({ op: 'sub', site: scene3d.picked()[0].j, to: b }); break;
+    case 'evac': doEdit({ op: 'vac', site: scene3d.picked()[0].j }); break;
+    case 'undo': agent.undoEdit(cur()); break;
     case 'lesson': openLesson(b); break;
     case 'lesson-ask': agent.ask(LESSONS.find(L => L.id === b).ask); break;
     case 'ex': agent.ask(EXAMPLES[S.mode][+b]); break;

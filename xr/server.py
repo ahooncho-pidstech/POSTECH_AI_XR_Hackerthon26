@@ -426,6 +426,41 @@ def upload(file: UploadFile = File(...), session_id: str = Form("", alias="sessi
         lock.release()
 
 
+class EditReq(BaseModel):
+    base: dict                 # 뿌리 구조 payload (lattice, species, frac, bonds, mp, formula, source 등)
+    ops: list                  # edit.py 참고. 매번 전체 목록을 보낸다 (재현·되돌리기)
+    id: str = ""               # 이미 편집 중인 구조면 그 id (같은 자리에 덮어씀)
+    session: str = ""
+
+
+@app.post("/api/edit")
+def edit_structure(req: EditReq):
+    """원자 직접 편집 (치환·공공·초격자). AI·API 키 없이 pymatgen만 쓴다."""
+    import edit
+    sid = req.session or uuid.uuid4().hex
+    ag, lock = session(sid)
+    if not lock.acquire(timeout=60):
+        raise HTTPException(429, "이전 요청을 처리 중입니다.")
+    try:
+        try:
+            r = edit.apply_ops(req.base, req.ops)
+        except builder.BuildError as e:
+            raise HTTPException(400, str(e))
+        root = str(req.base.get("mp") or req.base.get("id") or "구조")
+        pid = req.id or ag._new_id(root, "edit")
+        st = r["structure"]
+        p = crystal.payload(st, pid, name=edit.label(req.base, r), standardize=False, kind=r["kind"],
+                            highlight=r["highlight"], bonds=r["bonds"], source=req.base.get("source", ""),
+                            extra=dict(vacancies=r["vacancy_frac"], changes=r["changes"],
+                                       edit=dict(root=root, ops=req.ops, scale=r["scale"])))
+        ag._show(p, st)          # AI에게 물어볼 때 이 구조를 id로 가리킬 수 있게 세션에 등록
+        ag.turn_structs = []
+        print(f"[edit] {sid[:6]} {root} ops {len(req.ops)} → {pid} {len(st)}원자")
+        return dict(structure=p, session=sid)
+    finally:
+        lock.release()
+
+
 @app.get("/api/structure/{mp_id}")
 def structure(mp_id: str):
     raw, digest = mp().get(mp_id)

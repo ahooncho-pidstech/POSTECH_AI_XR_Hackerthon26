@@ -210,7 +210,8 @@ export function build() {
     p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(nv).normalize()); p.position.copy(centre); model.add(p);
   });
   if (S.plane && hasPlanes(d) && S.hkl.some(x => x)) drawPlanes(L, n);
-  const id = d.mp + '|' + S.sup; if (id !== pickId) { picks = []; pickId = id; emit('pick'); }
+  // 구조가 바뀌면(편집으로 원자 수·순서가 바뀐 경우 포함) 고른 원자를 비운다
+  const id = [d.mp, S.sup, d.species.length, d.extra?.edit?.ops?.length || 0].join('|'); if (id !== pickId) { picks = []; pickId = id; emit('pick'); }
   pickMarks();
 }
 
@@ -272,6 +273,8 @@ function setupControllers() {
     c.addEventListener('connected', e => { c.userData.gp = e.data.gamepad; c.userData.hand = e.data.handedness; });
     c.addEventListener('disconnected', () => { c.userData.gp = null; });
     c.addEventListener('squeezestart', () => { c.attach(root); c.userData.grab = true; });
+    // 트리거: 광선이 패널 위가 아니면 결정의 원자를 고른다 (VR은 하나만, 다시 누르면 해제)
+    c.addEventListener('selectend', () => { if (!c.userData.uiHit && session) xrPick(c); });
     c.addEventListener('squeezeend', () => { if (c.userData.grab) { scene.attach(root); c.userData.grab = false; } });
     const g = renderer.xr.getControllerGrip(i); g.add(cmf.createControllerModel(g)); scene.add(g);
   }
@@ -292,13 +295,27 @@ let twistT = 0;
 function twistLive() { const t = performance.now(); if (t - twistT > 200) { twistT = t; emit('twist-live'); } }
 
 // ---------- 원자 고르기: 1개 좌표 · 2개 거리 · 3개 각도 (웹. 상태줄에 표시) ----------
+const xrRay = new THREE.Raycaster();
+export function atomUnderRay(c) {
+  xrRay.setFromXRController(c);
+  const hit = xrRay.intersectObjects(pickables, false)[0];
+  return hit ? { hit, a: hit.object.userData.atoms[hit.instanceId], r: hit.object.userData.r } : null;
+}
+function xrPick(c) {
+  const h = atomUnderRay(c); if (!h) return;
+  picks = picks.length === 1 && picks[0].p.equals(h.a.p) ? [] : [{ ...h.a, r: h.r }];
+  S.spin = false; haptic(.4, 25); pickMarks(); emit('pick');
+}
 export const picked = () => picks;
 export function unpick() { picks = []; pickMarks(); emit('pick'); }
+// 시험·디버그용: j번 원자 하나를 고른다 (tests/xr, window.__scene.pickAtom)
+export function pickAtom(j) { for (const m of pickables) { const a = m.userData.atoms.find(a => a.j === j); if (a) { picks = [{ ...a, r: m.userData.r }]; pickMarks(); emit('pick'); return true; } } return false; }
 function setupPick(el) {
   const ray = new THREE.Raycaster(), nd = new THREE.Vector2(); let down = null;
   el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   el.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || session) return;
+    // 3D 위에 뜬 창(편집 창 등)을 누른 것은 원자 고르기가 아니다
+    if (!down || e.target !== renderer.domElement || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || session) return;
     const r = renderer.domElement.getBoundingClientRect();
     nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(nd, camera);

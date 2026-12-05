@@ -8,6 +8,7 @@ import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindO
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
 import * as agent from './agent.js';
+import { suggest } from './elements.js';
 
 const ACC = '#e5246d', ACC_H = '#f0407f', T2 = 'rgba(255,255,255,0.64)', T3 = 'rgba(255,255,255,0.55)', S2 = 'rgba(255,255,255,0.06)';
 const PX = 0.0009;                     // uikit 1단위 = 0.9 mm (폭 560 → 약 0.5 m)
@@ -40,7 +41,10 @@ export function initVR(api) {
     const ts = performance.now();
     for (const { p, c } of pointers) {
       p.move(root, { timeStamp: ts });
-      const hit = p.getIntersection(); c.userData.line && (c.userData.line.scale.z = hit?.object ? Math.max(.05, hit.distance) : 2);
+      const hit = p.getIntersection(); c.userData.uiHit = !!hit?.object;
+      // 패널 위가 아니면 원자에 닿는 곳까지만 광선을 그린다 (어느 원자를 고를지 보이게)
+      const at = hit?.object ? null : scene3d.atomUnderRay?.(c);
+      c.userData.line && (c.userData.line.scale.z = hit?.object ? Math.max(.05, hit.distance) : at ? Math.max(.05, at.hit.distance) : 2);
     }
     for (const k in panels) panels[k].update(dt * 1000);
   });
@@ -50,7 +54,7 @@ export function initVR(api) {
     if (!built && !root.visible) return;
     if (kind === 'agent') return renderAI();
     if (kind === 'twist-live' || kind === 'twist') return updateTwist();
-    if (kind === 'view') { renderBottom(); return; }
+    if (kind === 'view' || kind === 'pick') { renderBottom(); return; }
     renderAll();
   });
   if (root.visible) renderAll();
@@ -107,7 +111,7 @@ function renderLeft() {
       btn('연구', () => setMode('research'), { on: S.mode === 'research', size: 'sm' }))));
   const idx = DATA.map((x, i) => [x, i]);
   const groups = S.mode === 'class'
-    ? [['결정', idx.filter(([x]) => x.preset && kindOf(x) === 'bulk')], ['2차원', idx.filter(([x]) => kindOf(x) === 'moire')], ['AI가 띄운 구조', idx.filter(([x]) => !x.preset)]]
+    ? [['결정', idx.filter(([x]) => x.preset && kindOf(x) === 'bulk')], ['2차원', idx.filter(([x]) => kindOf(x) === 'moire')], ['작업', idx.filter(([x]) => !x.preset)]]
     : [['작업', idx.filter(([x]) => !x.preset)], ['예시 모델', idx.filter(([x]) => x.preset && kindOf(x) !== 'bulk')], ['결정', idx.filter(([x]) => x.preset && kindOf(x) === 'bulk')]];
   const list = new UI.Container({ height: 620, overflow: 'scroll', flexDirection: 'column', gap: 2, scrollbarWidth: 6, scrollbarColor: 'rgba(255,255,255,0.3)', scrollbarBorderRadius: 3 });
   for (const [g, items] of groups) {
@@ -223,6 +227,8 @@ function renderBottom() {
   P.add(stats);
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt('※ ' + warn, { fontSize: 17, color: '#ffd98a' }));
+  // 원자 편집: 트리거로 원자를 고르면 바꿀 원소·지우기·되돌리기 (AI 없이, 서버만 있으면 됨)
+  if (agent.editable(d)) P.add(editCard(d));
   // 4) Miller 면·XRD: 켰을 때만. 왼쪽 = 지수 고르기와 계산값, 오른쪽 = XRD (피크 누르면 그 면)
   if (hasPlanes(d) && (S.plane || (hasXRD(d) && S.xrd))) {
     const pv = planeView(d), I = pv.info;
@@ -244,6 +250,26 @@ function renderBottom() {
   }
 }
 // 기호 이름: 라틴 글자는 STIX 이탤릭, 그리스 글자(θ)는 STIX 글자판에 없어 Pretendard
+function editCard(d) {
+  const pk = scene3d.picked?.() || [], a = pk.length === 1 ? pk[0] : null, ed = agent.edited(d), off = A.online === false;
+  const card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 16 });
+  const head = row({ justifyContent: 'space-between', gap: 12 });
+  if (a) head.add(row({ gap: 10, alignItems: 'flex-end' }, chem(a.el, 30, 'semi-bold'), txt(`${a.j + 1}번 원자`, { fontSize: 18, color: T3, marginBottom: 4 }),
+    txt(`(${a.f.map(x => ((x % 1 + 1) % 1).toFixed(3)).join(', ')})`, { fontSize: 18, color: T3, marginBottom: 4 })));
+  else head.add(txt(off ? '원자 편집은 서버가 켜져 있어야 합니다' : '원자를 트리거로 누르면 다른 원소로 바꾸거나 지울 수 있습니다', { fontSize: 18, color: T3, flexShrink: 1 }));
+  if (A.editing) head.add(row({ gap: 8 }, new LoaderCircle({ width: 22, height: 22, color: T2 }), txt('만드는 중…', { fontSize: 18, color: T2 })));
+  else if (ed) head.add(btn(`되돌리기 · 편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}`, () => agent.undoEdit(d), { Icon: RotateCcw, size: 'lg' }));
+  card.add(head);
+  if (a && !off && !A.editing) {
+    const sc = ed ? 1 : agent.defaultScale(d), go = op => agent.editAtom(d, op, sc);
+    card.add(row({ gap: 8, flexWrap: 'wrap' },
+      ...suggest(a.el, 7).map(el => { const b = new H.Button({ variant: 'secondary', size: 'lg', onClick: () => go({ op: 'sub', site: a.j, to: el }), paddingX: 0, width: 72 });
+        b.add(new UI.Text({ text: el, fontFamily: 'stix', fontSize: 26, lineHeight: 1.2 })); return b; }),
+      btn('지우기', () => go({ op: 'vac', site: a.j }), { size: 'lg' })));
+    if (!ed && sc > 1) card.add(txt(`처음 편집은 ${sc}×${sc}×${sc} 초격자(${d.species.length * sc ** 3}자리)로 새 모델을 만듭니다. 구조 완화 없는 기하학적 모델.`, { fontSize: 16, color: T3 }));
+  }
+  return card;
+}
 const kv = (a, b) => row({ justifyContent: 'space-between' }, txt(a, { fontSize: 19, color: T3, ...(/^[A-Za-z]+$/.test(a) ? { fontFamily: 'stixi' } : {}) }), txt(b, { fontSize: 21, fontWeight: 'semi-bold' }));
 const stepBtn = (Icon, onClick) => { const b = new UI.Container({ width: 56, height: 40, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center',
   hover: { backgroundColor: 'rgba(255,255,255,0.2)' }, active: { backgroundColor: 'rgba(255,255,255,0.3)' }, onClick, cursor: 'pointer' }); b.add(new Icon({ width: 24, height: 24, color: 'rgba(255,255,255,0.9)' })); return b; };

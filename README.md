@@ -84,7 +84,7 @@ bash scripts/cloud_setup.sh          # PortAudio + .venv + 의존성 (여러 번
 
 ### Quest 3 에뮬레이션 시험 (실기기 없이 VR 모드 확인)
 
-Meta의 WebXR 에뮬레이터(IWER, Quest 3 프로필)로 VR 시작·스틱 회전·그립·A 버튼 녹음·구조 그리기·VR 패널 광선 누르기·XRD 피크 누르기를 자동으로 확인합니다 (12개 항목). Playwright(Chromium)가 필요합니다. 클라우드 세션에는 이미 있습니다.
+Meta의 WebXR 에뮬레이터(IWER, Quest 3 프로필)로 VR 시작·스틱 회전·그립·A 버튼 녹음·구조 그리기·VR 패널 광선 누르기·XRD 피크 누르기를 자동으로 확인합니다 (13개 항목, VR 원자 편집 포함). Playwright(Chromium)가 필요합니다. 클라우드 세션에는 이미 있습니다.
 
 ```bash
 cd tests/xr && npm install          # 처음 한 번

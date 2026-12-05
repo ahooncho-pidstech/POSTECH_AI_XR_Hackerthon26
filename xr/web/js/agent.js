@@ -1,5 +1,5 @@
 // 서버 연결: /api/ask, /api/upload, /api/stt, /api/health (docs/api.md). 음성 녹음·읽어주기.
-import { A, S, DATA, cur, emit, store, addStructures, selectId, applyView } from './state.js';
+import { A, S, DATA, cur, emit, store, addStructures, select, selectId, applyView } from './state.js';
 
 const QS = new URLSearchParams(location.search);
 const API = QS.get('api') || store.get('cx.api') || '';            // 기본: 같은 서버
@@ -79,6 +79,56 @@ export async function upload(file, explain = true) {
     applyResponse({ ...r, answer: r.answer || `${file.name}을(를) 불러왔습니다.` }, `파일: ${file.name}`);
   } catch (e) { A.busy = ''; A.err = '파일을 읽지 못했습니다: ' + e.message; emit('agent'); }
 }
+
+// ---------- 원자 직접 편집 (AI 없이): /api/edit ----------
+// 편집한 구조는 extra.edit = {root, ops}와 _base(뿌리 구조)를 갖는다. 서버는 매번 뿌리 + ops 전체로 다시 만든다.
+const baseOf = d => ({ mp: d.mp, formula: d.formula, source: d.source, kind: d.kind, lattice: d.lattice, species: d.species,
+  frac: d.frac, bonds: d.bonds, highlight: d.highlight || [] });
+const editHist = new Map();                       // id → 이전 판 payload (되돌리기를 바로 하려고)
+export const editable = d => !!d && d.kind !== 'moire' && d.cell_kind !== 'molecule';
+export const edited = d => !!(d?.extra?.edit && d._base);
+// 첫 편집의 초격자 기본값: 원자가 적은 결정은 2×2×2 (단위격자에서 한 개 바꾸면 농도가 너무 높다)
+export const defaultScale = d => (d.kind === 'bulk' || d.kind === 'upload') && d.species.length * 8 <= 400 && d.species.length < 24 ? 2 : 1;
+export async function editAtom(d, op, scale = 1) {
+  if (A.editing) return;
+  let base, ops, id = '';
+  if (edited(d)) { base = d._base; ops = [...d.extra.edit.ops, op]; id = d.mp; }
+  else {
+    base = baseOf(d);
+    ops = scale > 1 ? [{ op: 'supercell', scale: [scale, scale, scale] }, { ...op, root: true }] : [op];
+  }
+  return runEdit(base, ops, id, d);
+}
+export async function undoEdit(d) {
+  if (!edited(d) || A.editing) return;
+  const prev = editHist.get(d.mp)?.pop();
+  if (prev) { addStructures([prev]); selectId(prev.mp); return persist(); }
+  const ops = d.extra.edit.ops.slice(0, -1);
+  if (!ops.some(o => o.op !== 'supercell')) {     // 첫 편집을 되돌리면 편집본을 없애고 원래 구조로
+    const j = DATA.indexOf(d); if (j >= 0) DATA.splice(j, 1);
+    editHist.delete(d.mp);
+    const r = DATA.findIndex(x => x.mp === d._base.mp);
+    select(r >= 0 ? r : 0); emit('data');
+    return persist();
+  }
+  return runEdit(d._base, ops, d.mp, null);
+}
+async function runEdit(base, ops, id, prev) {
+  A.editing = true; A.editErr = ''; emit('pick');
+  try {
+    const r = await api('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base, ops, id, session: A.sid || '' }) });
+    if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
+    const p = r.structure; p._base = base;
+    if (id && prev) { const h = editHist.get(id) || []; h.push(prev); editHist.set(id, h.slice(-30)); }
+    addStructures([p]); selectId(p.mp);
+    persist();
+  } catch (e) {
+    A.editErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없어 편집하지 못했습니다.' : e.message;
+  } finally { A.editing = false; emit('pick'); }
+}
+export let persist = () => { };
+export const setPersist = f => { persist = f; };
 
 export function resetChat() {
   Object.assign(A, { sid: null, heard: '', err: '', followups: [], thread: [] }); store.set('cx.sid', ''); emit('agent');
