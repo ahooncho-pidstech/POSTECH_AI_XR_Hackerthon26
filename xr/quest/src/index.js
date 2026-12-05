@@ -27,6 +27,11 @@ initLibrary(); agent.setPersist(save);
 step('3D 준비 중');
 const container = document.getElementById('scene-container');
 const world = await World.create(container, projectOptions);
+// 화질: three.js 기본값은 해상도 배율 1.0, 시야 가장자리 해상도 낮추기(foveation) 1.0(최대)이라 글자와 결정 가장자리가 흐리다.
+// 장면이 가벼우니 해상도를 1.5배로 올리고 가장자리 낮추기는 약하게 (세션을 열기 전에 정해야 적용된다)
+world.renderer.xr.setFramebufferScaleFactor(1.5);
+world.renderer.xr.setFoveation(0.2);
+world.visibilityState.subscribe(v => { if (v === VisibilityState.Visible) world.renderer.xr.setFoveation(0.2); });
 scene.init(container, { renderer: world.renderer, scene: world.scene, camera: world.camera, parent: world.scene, home: new THREE.Vector3(0, 1.4, -0.9) });
 vr.initVR(Object.assign(Object.create(scene), { fontBase: '../' }));
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));
