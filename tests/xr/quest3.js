@@ -94,7 +94,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.screenshot({ path: path.join(OUT, 'vr_moire.png') });
   }
   // VR 패널 (Horizon uikit): 컨트롤러 광선으로 버튼·XRD 피크 누르기
-  await page.evaluate(() => window.__select(window.__DATA.findIndex(d => d.key === 'Si'))); await sleep(800);
+  await page.evaluate(() => window.__select(window.__DATA.findIndex(d => d.key === 'Si'))); await sleep(1500);   // 패널 다시 배치될 때까지
   const panelsOk = await page.evaluate(() => { const v = window.__vr?.(); return !!v && v.root.visible && Object.values(v.panels).every(p => p.children.length > 0); });
   check('VR 패널 3개 표시 (구조·AI·XRD)', panelsOk);
   if (panelsOk) {

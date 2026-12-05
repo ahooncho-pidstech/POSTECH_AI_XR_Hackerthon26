@@ -4,15 +4,16 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { S, cur, kindOf, hasPlanes, hasSymmetry, on, emit } from './state.js';
 
-const AXC = { 2: 0x38d39f, 3: 0xffd23f, 4: 0xff4d6d, 6: 0xb388ff };
-export const ACCENT = 0xe5246d;
+const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
+export const ACCENT = 0xd6336c;
+const ABC = ['#e03131', '#2f9e44', '#1c7ed6'];   // a·b·c 축 색 (VESTA와 같은 빨강·초록·파랑)
 export const HOME = new THREE.Vector3(0, 1.35, -0.7);
 
 export let renderer, scene, camera, controls, root, model, session = null;
 const hooks = { frame: [], xrstart: [], xrend: [] };
 export const onFrame = f => hooks.frame.push(f);
 export const onXR = (kind, f) => hooks[kind].push(f);
-let host, pulses = [], moireTop = null;
+let host, pulses = [], moireTop = null, pickables = [], lastLattice = null, picks = [], pickId = '', pickGroup = null;
 
 export function init(el) {
   host = el;
@@ -23,9 +24,11 @@ export function init(el) {
   el.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3140, 1.15));
-  const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(1, 3, 2); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9fc4ff, 0.6); rim.position.set(-2, 1, -2); scene.add(rim);
+  // 조명: 위에서 오는 부드러운 빛 + 주광 하나 + 약한 보조광 (원자 색이 VESTA 색 그대로 읽히도록 색조 없는 흰 빛)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8d939c, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(1.5, 4, 3); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-3, 1, 1); scene.add(fill);
+  setupTriad(); setupPick(el);
   root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // 잡고 돌리는 것
   model = new THREE.Group(); root.add(model);                              // Å 단위, 크기 맞춤
   controls = new OrbitControls(camera, renderer.domElement);
@@ -41,8 +44,9 @@ export function init(el) {
     if (session) xrInput(dt); else controls.update();
     for (const f of hooks.frame) f(dt, frame);
     renderer.render(scene, camera);
+    if (!session) drawTriad();
   });
-  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode') build(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
+  on(kind => { if (kind === 'struct' || kind === 'view' || kind === 'mode') build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
 }
 
 let shift = 0;
@@ -87,13 +91,13 @@ function buildMoire(d) {
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) for (const [el, f1, f2, z] of m.basis) {
     const x = (i + f1) * a + (j + f2) * a / 2, y = (j + f2) * a * s3; if (x * x + y * y > R * R) continue; (pts[el] ??= []).push([x, y, z]);
   }
-  const geo = new THREE.IcosahedronGeometry(1, 1), LAYER = [0x4fc3f7, 0xffb74d], els = Object.keys(pts);
+  const geo = new THREE.IcosahedronGeometry(1, 1), LAYER = [0x1c7ed6, 0xe8590c], els = Object.keys(pts);
   const sc = 0.62 / (2 * R); model.scale.setScalar(sc); model.position.set(0, 0, 0); model.quaternion.identity();
   for (let layer = 0; layer < 2; layer++) {
     const g = new THREE.Group(); g.position.z = (layer - 0.5) * m.interlayer;
     els.forEach((el, ei) => {
-      const list = pts[el], r = Math.min(d.radii?.[el] ?? .6, .7) * .9, col = new THREE.Color(LAYER[layer]);
-      if (ei > 0) col.offsetHSL(0, 0, -.2);
+      const list = pts[el], r = .42, col = new THREE.Color(LAYER[layer]);
+      if (ei > 0) col.offsetHSL(0, 0, -.12);
       const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: .5 }), list.length), mt = new THREE.Matrix4();
       list.forEach((p, i) => { mt.makeScale(r, r, r).setPosition(p[0], p[1], p[2]); mesh.setMatrixAt(i, mt); }); g.add(mesh);
     });
@@ -118,7 +122,7 @@ export function build() {
       const g = [f[0] + a + sx, f[1] + b + sy, f[2] + c + sz];
       if (g.some(v => v > n + eps)) continue;
       const key = g.map(v => v.toFixed(3)).join(',') + d.species[j]; if (seen.has(key)) continue; seen.add(key);
-      atoms.push({ el: d.species[j], p: f2c(L, g), j });
+      atoms.push({ el: d.species[j], p: f2c(L, g), j, f: g });
     }
   });
   let centre = f2c(L, [n / 2, n / 2, n / 2]), span = Math.max(...L.map(v => v.length())) * n;
@@ -131,36 +135,47 @@ export function build() {
   model.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
   const sc = (k === 'slab' ? 0.42 : 0.34) / span; model.scale.setScalar(sc);
   model.position.copy(centre).applyQuaternion(model.quaternion).multiplyScalar(-sc);
-  const sg = new THREE.SphereGeometry(1, 32, 20);
+  // 원자: 무광 재질 + 얇은 검은 윤곽선(뒷면을 조금 키워 그림, 논문 그림·VESTA 같은 인상, Quest에서도 가벼움)
+  const sg = new THREE.SphereGeometry(1, 32, 20), olm = new THREE.MeshBasicMaterial({ color: 0x15181d, side: THREE.BackSide });
+  const OL = 1 + 0.045 * Math.max(1, span / 6) ** 0.3;
+  pickables = []; lastLattice = L;
   for (const el of new Set(atoms.map(a => a.el))) {
-    const list = atoms.filter(a => a.el === el), r = d.radii?.[el] ?? .6;
-    const mesh = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .32, metalness: .08 }), list.length);
-    const m = new THREE.Matrix4(); list.forEach((a, i) => { m.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, m); });
-    model.add(mesh);
+    const list = atoms.filter(a => a.el === el), r = (d.radii?.[el] ?? .6) * (S.bonds ? .82 : 1);
+    const mesh = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .55, metalness: 0 }), list.length);
+    const ol = new THREE.InstancedMesh(sg, olm, list.length);
+    const m = new THREE.Matrix4(); list.forEach((a, i) => { m.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, m); m.makeScale(r * OL, r * OL, r * OL).setPosition(a.p); ol.setMatrixAt(i, m); });
+    mesh.userData.atoms = list; mesh.userData.r = r; pickables.push(mesh);
+    model.add(mesh, ol);
   }
   // 결함·흡착 강조: highlight 원자에 노란 껍질(깜빡임), 공공 자리에 빨간 와이어 구
   const hl = new Set(d.highlight || []);
   if (hl.size) {
     // 다른 원자에 가려도 보이도록 깊이 검사 없이 그린다 (엑스레이처럼 비치는 노란 후광)
-    const hg = new THREE.SphereGeometry(1, 24, 16), hm = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: .4, depthWrite: false, depthTest: false });
+    const hg = new THREE.SphereGeometry(1, 24, 16), hm = new THREE.MeshBasicMaterial({ color: 0xf59f00, transparent: true, opacity: .4, depthWrite: false, depthTest: false });
     pulses.push(hm);
     atoms.filter(a => hl.has(a.j)).forEach(a => { const s = new THREE.Mesh(hg, hm); s.renderOrder = 5; s.scale.setScalar((d.radii?.[a.el] ?? .6) * 1.8); s.position.copy(a.p); model.add(s); });
   }
   for (const v of d.extra?.vacancies || []) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff6b6b, wireframe: true, transparent: true, opacity: .85 }));
+    const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
     s.position.copy(f2c(L, v.frac)); model.add(s);
   }
   if (S.bonds) {
     const bl = [];
     for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
       const cut = d.bonds[[atoms[i].el, atoms[j].el].sort().join('-')]; if (!cut) continue;
-      if (atoms[i].p.distanceTo(atoms[j].p) < cut) bl.push([atoms[i].p, atoms[j].p]);
+      if (atoms[i].p.distanceTo(atoms[j].p) < cut) bl.push([atoms[i], atoms[j]]);
     }
-    if (bl.length) {
-      const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .1, 1, 10), new THREE.MeshStandardMaterial({ color: 0xb8c2d6, roughness: .5 }), bl.length);
+    // 결합은 가운데서 나눠 양쪽 원자 색으로 칠한다 (VESTA 기본과 같음)
+    const halves = {};
+    for (const [a, b] of bl) { const mid = a.p.clone().add(b.p).multiplyScalar(.5); (halves[a.el] ??= []).push([a.p, mid]); (halves[b.el] ??= []).push([mid, b.p]); }
+    const cg = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), R0 = 0.11;
+    for (const [el, segs] of Object.entries(halves)) {
+      const mesh = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .55 }), segs.length);
+      const ol = new THREE.InstancedMesh(cg, olm, segs.length);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      bl.forEach(([p, r], i) => { const v = r.clone().sub(p); q.setFromUnitVectors(up, v.clone().normalize()); m.compose(p.clone().add(r).multiplyScalar(.5), q, new THREE.Vector3(1, v.length(), 1)); mesh.setMatrixAt(i, m); });
-      model.add(mesh);
+      segs.forEach(([p, r], i) => { const v = r.clone().sub(p), c = p.clone().add(r).multiplyScalar(.5); q.setFromUnitVectors(up, v.clone().normalize());
+        m.compose(c, q, new THREE.Vector3(R0, v.length(), R0)); mesh.setMatrixAt(i, m); m.compose(c, q, new THREE.Vector3(R0 * 1.45, v.length(), R0 * 1.45)); ol.setMatrixAt(i, m); });
+      model.add(mesh, ol);
     }
   }
   if (S.cell && k !== 'slab') {
@@ -170,8 +185,7 @@ export function build() {
       [[0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1], [1, 1, 0, 0, 1, 0], [1, 1, 0, 1, 0, 0], [1, 1, 0, 1, 1, 1], [1, 0, 1, 0, 0, 1], [1, 0, 1, 1, 1, 1], [1, 0, 1, 1, 0, 0], [0, 1, 1, 1, 1, 1], [0, 1, 1, 0, 0, 1], [0, 1, 1, 0, 1, 0]]
         .forEach(e => pts.push(C(e[0], e[1], e[2]), C(e[3], e[4], e[5])));
     }
-    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 })));
-    ['a', 'b', 'c'].forEach((t, i) => { const s = textSprite(t, '#aeb7c8'); s.position.copy(L[i].clone().multiplyScalar(1.1)); s.scale.setScalar(span * .07); model.add(s); });
+    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: session && !isAR ? 0xc9ced6 : 0x30353d })));
   }
   if (S.axes && hasSymmetry(d)) {
     const len = span * 1.55;
@@ -183,13 +197,15 @@ export function build() {
       const s = textSprite(lab, '#' + col.toString(16).padStart(6, '0')); s.position.y = len / 2 + span * .07; s.scale.setScalar(span * .09); g.add(s);
       g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.position.copy(centre); model.add(g);
     });
-    if (d.inversion) { const s = new THREE.Mesh(new THREE.SphereGeometry(span * .025, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); s.position.copy(centre); model.add(s); }
+    if (d.inversion) { const s = new THREE.Mesh(new THREE.SphereGeometry(span * .025, 16, 12), new THREE.MeshBasicMaterial({ color: 0x15181d })); s.position.copy(centre); model.add(s); }
   }
   if (S.mirrors && hasSymmetry(d)) d.mirrors.forEach(nv => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(span * 1.25, span * 1.25), new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false }));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(span * 1.25, span * 1.25), new THREE.MeshBasicMaterial({ color: 0x339af0, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
     p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(nv).normalize()); p.position.copy(centre); model.add(p);
   });
   if (S.plane && hasPlanes(d) && S.hkl.some(x => x)) drawPlanes(L, n);
+  const id = d.mp + '|' + S.sup; if (id !== pickId) { picks = []; pickId = id; emit('pick'); }
+  pickMarks();
 }
 
 function drawPlanes(L, n) {
@@ -197,8 +213,8 @@ function drawPlanes(L, n) {
   for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) for (let z = 0; z < 2; z++) corners.push([x * n, y * n, z * n]);
   const val = f => hk[0] * f[0] + hk[1] * f[1] + hk[2] * f[2], vs = corners.map(val), lo = Math.min(...vs), hi = Math.max(...vs);
   const edges = []; corners.forEach((p, i) => corners.forEach((q, j) => { if (j > i && [0, 1, 2].filter(t => p[t] !== q[t]).length === 1) edges.push([p, q]); }));
-  const fill = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false });
-  const line = new THREE.LineBasicMaterial({ color: 0xff7aa8 });
+  const fill = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false });
+  const line = new THREE.LineBasicMaterial({ color: 0xa61e4d });
   for (let m = Math.ceil(lo); m <= Math.floor(hi); m++) {
     const P = []; edges.forEach(([p, q]) => { const a = val(p) - m, b = val(q) - m; if (a === 0) P.push(p); if (a * b < 0) { const t = a / (a - b); P.push(p.map((v, i) => v + (q[i] - v) * t)); } });
     const uniq = []; P.forEach(p => { if (!uniq.some(u => u.every((v, i) => Math.abs(v - p[i]) < 1e-6))) uniq.push(p); }); if (uniq.length < 3) continue;
@@ -227,16 +243,17 @@ export async function startXR(mode) {
   if (session) { session.end(); return; }
   session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking'] });
   renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(session);
-  scene.background = mode === 'immersive-ar' ? null : new THREE.Color(0x0d0f13);
+  isAR = mode === 'immersive-ar';
+  scene.background = isAR ? null : new THREE.Color(0x0d0f13); build();
   floor.visible = mode !== 'immersive-ar';
   root.position.copy(HOME); root.scale.setScalar(1);
   hooks.xrstart.forEach(f => f(mode));
   session.addEventListener('end', () => {
     session = null; scene.background = null; floor.visible = false; scene.attach(root); root.position.copy(HOME);
-    hooks.xrend.forEach(f => f()); resize();
+    hooks.xrend.forEach(f => f()); resize(); build();
   });
 }
-let floor;
+let floor, isAR = false;
 function setupControllers() {
   // VR 바닥: 은은한 원형 격자 (방향 감각용)
   floor = new THREE.PolarGridHelper(1.2, 8, 6, 48, 0x2a3242, 0x1c222d); floor.visible = false; scene.add(floor);
@@ -267,3 +284,60 @@ function xrInput(dt) {
 }
 let twistT = 0;
 function twistLive() { const t = performance.now(); if (t - twistT > 200) { twistT = t; emit('twist-live'); } }
+
+// ---------- 원자 고르기: 1개 좌표 · 2개 거리 · 3개 각도 (웹. 상태줄에 표시) ----------
+export const picked = () => picks;
+export function unpick() { picks = []; pickMarks(); emit('pick'); }
+function setupPick(el) {
+  const ray = new THREE.Raycaster(), nd = new THREE.Vector2(); let down = null;
+  el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || session) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(nd, camera);
+    const hit = ray.intersectObjects(pickables, false)[0];
+    if (!hit) { if (picks.length) unpick(); return; }
+    const a = hit.object.userData.atoms[hit.instanceId];
+    const k = picks.findIndex(p => p.p.equals(a.p));
+    if (k >= 0) picks.splice(k, 1); else { if (picks.length >= 3) picks = []; picks.push({ ...a, r: hit.object.userData.r }); }
+    S.spin = false; pickMarks(); emit('pick'); emit('view');
+  });
+}
+function pickMarks() {
+  if (pickGroup) { disposeAll(pickGroup); model.remove(pickGroup); }
+  pickGroup = new THREE.Group(); model.add(pickGroup);
+  if (!picks.length) return;
+  const mm = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .45, depthTest: false, depthWrite: false });
+  for (const p of picks) { const m = new THREE.Mesh(new THREE.SphereGeometry(p.r * 1.35, 24, 16), mm); m.position.copy(p.p); m.renderOrder = 6; pickGroup.add(m); }
+  if (picks.length > 1) {
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(picks.map(p => p.p)), new THREE.LineDashedMaterial({ color: ACCENT, dashSize: .25, gapSize: .15, depthTest: false }));
+    l.computeLineDistances(); l.renderOrder = 7; pickGroup.add(l);
+  }
+}
+
+// ---------- 왼쪽 아래 축 표시 (a·b·c 방향, 웹 화면에서만) ----------
+let triScene, triCam, triAxes = [];
+function setupTriad() {
+  triScene = new THREE.Scene(); triCam = new THREE.OrthographicCamera(-1.3, 1.3, 1.3, -1.3, 0.1, 10); triCam.position.z = 5;
+  ['a', 'b', 'c'].forEach((t, i) => {
+    const col = new THREE.Color(ABC[i]), g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .8, 8), new THREE.MeshBasicMaterial({ color: col })); shaft.position.y = .4;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(.1, .25, 12), new THREE.MeshBasicMaterial({ color: col })); head.position.y = .9;
+    const s = textSprite(t, ABC[i]); s.position.y = 1.22; s.scale.set(.9, .45, 1);
+    g.add(shaft, head, s); triScene.add(g); triAxes.push(g);
+  });
+}
+const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+function drawTriad() {
+  const d = cur(); if (!d || !lastLattice || kindOf(d) === 'moire') return;
+  // 결정 방향(root·model 회전) → 카메라 시점 기준으로 돌린 a·b·c
+  const rq = root.getWorldQuaternion(new THREE.Quaternion()).multiply(model.quaternion);
+  const vq = camera.quaternion.clone().invert().multiply(rq);
+  lastLattice.forEach((v, i) => { const dir = v.clone().normalize().applyQuaternion(vq); triAxes[i].quaternion.setFromUnitVectors(_up, dir); });
+  const S0 = 76, pr = renderer.getPixelRatio();
+  renderer.autoClear = false; renderer.clearDepth();
+  renderer.setScissorTest(true); renderer.setScissor(6, 6, S0, S0); renderer.setViewport(6, 6, S0, S0);
+  renderer.render(triScene, triCam);
+  renderer.setScissorTest(false); const sz = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, sz.x, sz.y); renderer.autoClear = true;
+}

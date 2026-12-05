@@ -1,6 +1,6 @@
 // 앱 셸만 캐시한다 (API 응답은 캐시하지 않음). 네트워크 우선, 실패하면 캐시 → 한 번 열면 오프라인에서도 시연 가능.
 // 셸 파일을 바꾸면 CACHE 이름을 올린다.
-const CACHE = 'crystal-xr-v4';
+const CACHE = 'crystal-xr-v5';
 const SHELL = ['./', './index.html', './app.css', './presets.json', './manifest.webmanifest',
   './js/main.js', './js/state.js', './js/science.js', './js/content.js', './js/agent.js', './js/scene.js', './js/ui-web.js', './js/ui-vr.js',
   './vendor/icons.js', './vendor/uikit.js', './vendor/pretendard/pretendardvariable-dynamic-subset.css',

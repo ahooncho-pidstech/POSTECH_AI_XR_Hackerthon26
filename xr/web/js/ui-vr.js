@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
   ChevronUp, ChevronDown, ChevronRight, Box, Link, Grid3x3, Axis3d, FlipHorizontal2, Layers, Play, Pause, LoaderCircle, TriangleAlert, Blend, RefreshCw } from '../vendor/uikit.js';
-import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, facts, planeView, displayName } from './state.js';
+import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, KIND, hasXRD, hasPlanes, hasSymmetry, facts, planeView, displayName, label, sgText } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod } from './science.js';
 import * as agent from './agent.js';
@@ -81,9 +81,9 @@ function renderLeft() {
       btn('수업', () => setMode('class'), { on: S.mode === 'class', size: 'sm', Icon: GraduationCap }),
       btn('연구', () => setMode('research'), { on: S.mode === 'research', size: 'sm', Icon: FlaskConical }))));
   P.add(col({ gap: 2 },
-    txt(`${KIND[k]?.label || k}${d.mp?.startsWith('mp-') ? ' · ' + d.mp : ''}`, { fontSize: 17, color: T2 }),
-    txt(displayName(d), { fontSize: 32, fontWeight: 'semi-bold', lineHeight: 1.25 }),
-    txt(F.sub, { fontSize: 17, color: T3 })));
+    txt([sgText(d.spacegroup), F.src].filter(Boolean).join(' · ') || ' ', { fontSize: 17, color: T2 }),
+    txt(vrText(F.title), { fontSize: 32, fontWeight: 'semi-bold', lineHeight: 1.25 }),
+    txt(vrText(F.sub), { fontSize: 17, color: T3 })));
   // 구조 고르기: 모드에 맞는 것부터
   const list = DATA.map((x, i) => [x, i]).filter(([x]) => S.mode === 'class' ? (x.preset ? kindOf(x) === 'bulk' || kindOf(x) === 'moire' : true) : (!x.preset || kindOf(x) !== 'bulk' || ['Si', 'TiO2', 'Cu', 'SrTiO3'].includes(x.key)));
   P.add(sec(S.mode === 'class' ? '결정 고르기' : '구조 고르기'));
@@ -110,7 +110,9 @@ function renderLeft() {
   const warn = F.notes.find(n => /모델|가까운/.test(n));
   if (warn) P.add(row({ gap: 10, alignItems: 'flex-start', backgroundColor: 'rgba(255,176,32,0.12)', borderRadius: 12, padding: 12 }, new TriangleAlert({ width: 20, height: 20, color: '#ffb020' }), txt(warn, { fontSize: 17, color: '#ffd98a', flexShrink: 1 })));
 }
-const shortName = x => vrText(x.key && x.preset ? x.key : (KIND[kindOf(x)]?.label || '') + ' ' + (x.formula || '')).slice(0, 12);
+const shortName = x => { const k = kindOf(x), s = x.extra?.slab;
+  const t = k === 'slab' && s ? `${(x.name || '').split('(')[0].trim()}(${s.miller.join('')})${s.adsorbate ? '+' + s.adsorbate : ''}` : k === 'moire' ? '그래핀 이중층' : label(x).f;
+  return vrText(t).slice(0, 12); };
 
 // ---------- 오른쪽: AI 조교 ----------
 let ai = {};

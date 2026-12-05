@@ -23,7 +23,7 @@ async function toggleXR(mode) {
     await scene.startXR(mode);
   } catch (e) { console.error(e); A.err = 'XR을 시작하지 못했습니다: ' + e.message; emit('agent'); }
 }
-initWeb({ resetView: scene.resetView, setViewShift: scene.setViewShift, toggleXR });
+initWeb({ resetView: scene.resetView, setViewShift: scene.setViewShift, toggleXR, picked: scene.picked, unpick: scene.unpick });
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));
 agent.setHaptic(scene.haptic);
 emit('struct');
