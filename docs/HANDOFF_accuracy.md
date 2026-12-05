@@ -1,4 +1,42 @@
-# 세션 인수인계: 엔진 정확도 개발 (2026-12-05, Windows CPU → GPU 서버)
+# 세션 인수인계: 엔진 정확도 개발 — 완료 (2026-12-05)
+
+**상태: 엔진 정확도 개발 완료, main에 병합.** UI는 팀원이 이어받는다. 아래 '0. 최종 결과'와 'UI 담당에게'만 읽으면 되고, 1절부터는 개발 과정 기록이다.
+
+## 0. 최종 결과 (3차, A100 GPU)
+
+| 영역 | 개발 전 | 최종 | 시험 |
+|---|---|---|---|
+| 도핑 종류 / 결함당 전자 수 | 77% / 74% | 98.8% / 98.3% (173건, holdout2 96.6%) | `run_doping.py` |
+| 누른 원자 매핑 · AI 경로 농도 | 9건 실패 · 2/4 | 0건 · 5/5 | `run_integrity.py` |
+| 실제 캐리어 농도 | 없음 | 11/11 | `run_carriers.py` |
+| 구조 완화 (출처 확인 국소 16건) | CHGNet 9/16 | **SevenNet-MF-ompa 16/16** (치환 MAE 0.0079 Å), ORB v3 16/16 (0.0086) | `run_structure.py --only local` |
+| 배치 에너지 순위 (MP GGA 26조성) | CHGNet ΔE MAE 9.5 meV | MF-ompa 3.9, ORB 4.7 meV (뚜렷한 바닥 구조 9/9, 8/9) | `run_energy.py` |
+| 71원자 완화 시간 | CPU 15 s | GPU 1.7 s (첫 호출은 불러오기로 약 12 s) | `run_speed.py` |
+
+- **기본 완화 모델 = `7net-mf-ompa`** (사용자 결정: 정확도 최우선). 없으면 `orb-v3` → `7net-0` → `chgnet`. `RELAX_MODEL`로 바꿈.
+- **GPU TF32 버그 수정**: NVIDIA 컨테이너는 `TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1`로 TF32를 켜서 힘이 흔들리고 LBFGS가 수렴 못 함. `relax.device()`와 벤치 `models._dev()`가 cuda일 때 끈다.
+- **기준값 정정**: CdTe:Zn 2.685 → 2.658 Å (Feng Tao 외 2013 EXAFS 원문 표 2). ZnTe:Cd(2.75 Å)는 같은 Martins & Zunger 인용이라 미확인으로 내림.
+- 검증 스크립트 개선: `run_energy.py` 뚜렷한 바닥 구조 점수(1·2등 차이 ≥ 10 meV인 조성만) + `--rescore`, `run_speed.py`는 CPU/GPU 결과를 `speed_<m>[_gpu].json`으로 따로 저장.
+- 보고서: `docs/validation/substitution_engine.md` (3차가 맨 위), 온라인판 https://claude.ai/artifact/KMVHZbh5yQnLMvtnEhBbF6 (맨 위 '지금 결과' 다섯 절).
+
+### UI 담당에게
+
+- 엔진 API·payload는 바뀌지 않았다. `extra.relax.model`이 이제 `"SevenNet-MF-ompa"`로 온다 (화면 문구는 `relax.model_name()`에서 옴).
+- 서버 GPU 환경: `uv venv -p 3.11 .venv` → `uv pip install torch --index-url https://download.pytorch.org/whl/cu126` → `-r requirements-front.txt -r requirements-relax.txt`. 첫 완화는 모델 불러오기로 약 12 s, 이후 64–71원자 1–2 s. CPU 서버면 수십 초 걸리니 로딩 표시가 필요하다.
+- `/api/health`의 `relax`가 false면 버튼 숨김 (sevenn·orb-models·chgnet 모두 없을 때).
+- 하전 결함 계산 불가, 공공은 캐리어 추정 생략 — 화면 문구 유지.
+
+### 남은 것 (엔진 쪽, 급하지 않음)
+
+- 팀원 브랜치 `origin/ag/research-engine` (relax.py 재작성: ORB omat, `MLIP_MODEL`, 셀 완화, phonopy) 병합은 팀원과 정할 것. 모델 선택은 이 벤치마크로, omat판은 `models.py`에 넣어 따로 재야 한다.
+- ZnTe:Cd 기준값 원문 확인 (Martins & Zunger PRB 30, 6217 표, 유료).
+- 에너지 시험은 MP 구조(학습 데이터) 보간 성능. 도펀트 쌍 배치의 DFT 기준 사례는 아직 없음.
+- Quest 에뮬레이션 `tests/xr/quest3.js` GPU 서버 재실행 안 함 (Windows 11/13, 두 건은 변경 전부터 실패).
+- 도핑 남은 3건(MgO:Cu, TiO₂:W, Si:Fe_i)은 과적합 방지로 그대로.
+
+---
+
+# (기록) 이전 인수인계 원문
 
 새 세션은 이 파일을 먼저 끝까지 읽고 이어서 진행한다. 프로젝트 전체 맥락은 `CLAUDE.md`, `docs/HANDOFF.md`, 검증 결과 상세는 `docs/validation/substitution_engine.md` (2차 결과가 맨 위).
 

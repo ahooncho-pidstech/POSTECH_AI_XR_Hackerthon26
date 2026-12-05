@@ -1,0 +1,29 @@
+cuequivariance or cuequivariance_torch is not available. Cuequivariance acceleration will be disabled.
+Using medium MPA-0 model as default MACE-MP model, to use previous (before 3.10) default model please specify 'medium' as model argument
+Using Materials Project MACE for MACECalculator with /home/work/.cache/mace/macempa0mediummodel
+Using float64 for MACECalculator, which is slower but more accurate. Recommended for geometry optimization.
+[mace-mpa0] 불러오기 8.6s — MACE-MPA-0 medium (MPtrj+sAlex)
+## local (2×2×2, 셀 고정, 문헌 대비. 결합은 모체 실험/모델 결합 비로 보정)
+  Si:Ge  완화 2.394 보정 2.388 문헌 2.38 오차 +0.008 OK  6걸음 3.4s
+  Si:Ga  완화 2.376 보정 2.371 문헌 2.38 오차 -0.009 OK  4걸음 0.4s
+  Si:As  완화 2.432 보정 2.427 문헌 2.42 오차 +0.002 OK  8걸음 1.6s
+  Si:P   완화 2.345 보정 2.340 문헌 2.33 오차 +0.010 OK  6걸음 0.9s
+  Si:C   완화 2.045 보정 2.040 문헌 2.00 오차 +0.045 NG  10걸음 2.0s
+  Si:Sn  완화 2.538 보정 2.532 문헌 2.53 오차 -0.001 OK  11걸음 1.5s
+  Si:Pb  완화 2.591 보정 2.585 문헌 2.58 오차 -0.000 OK  11걸음 1.6s
+  Ge:Si  완화 2.402 보정 2.395 문헌 2.41 오차 -0.012 OK  6걸음 1.0s
+  Ge:Sn  완화 2.586 보정 2.578 문헌 2.58 오차 -0.003 OK  10걸음 1.4s
+  Ge:C   완화 2.088 보정 2.082 문헌 2.09 오차 -0.005 OK  15걸음 2.0s
+  GaAs:Bi  완화 2.691 보정 2.646 문헌 2.63 오차 +0.014 OK  12걸음 1.8s
+  ZnTe:Cd  완화 2.791 보정 2.787 문헌 2.75 오차 +0.037 NG  13걸음 1.9s
+  CdTe:Zn  완화 2.684 보정 2.650 문헌 2.66 오차 -0.008 OK  11걸음 1.5s
+  ZnO:Co  완화 1.978 보정 1.982 문헌 1.97 오차 +0.017 OK  2걸음 0.3s
+  Si:B   완화 2.094 보정 2.089 문헌 2.07 오차 +0.019 OK  10걸음 1.2s
+  Si:Sb  완화 2.572 보정 2.566 문헌 2.56 오차 +0.006 OK  11걸음 1.2s
+  GaAs:In  완화 2.627 보정 2.583 문헌 2.59 오차 -0.007 OK  13걸음 1.7s
+  GaAs:Al  완화 2.479 보정 2.437 문헌 2.45 오차 -0.013 OK  2걸음 0.4s
+  Si:V_Si 이웃 2.357 → 2.057 (-12.7%) 기대 안 OK  10걸음 1.3s
+  ZnO:V_O  이웃 1.975 → 1.666 (-15.6%) 기대 안 OK  19걸음 2.5s
+  TiO2:V_O  이웃 1.961 → 2.239 (+14.2%) 기대 밖 OK  22걸음 3.4s
+  → 출처 확인된 시험 15/16 (치환 MAE 0.0104 Å)   전체 19/21 (치환 MAE 0.0121 Å)
+전체 42s

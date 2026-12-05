@@ -1,0 +1,5 @@
+cuequivariance or cuequivariance_torch is not available. Cuequivariance acceleration will be disabled.
+Using medium MPA-0 model as default MACE-MP model, to use previous (before 3.10) default model please specify 'medium' as model argument
+Using Materials Project MACE for MACECalculator with /home/work/.cache/mace/macempa0mediummodel
+Using float64 for MACECalculator, which is slower but more accurate. Recommended for geometry optimization.
+{'model': 'mace-mpa0', 'threads': 12, 'cpus': 12, 'load': 5.0, 'force_64': 0.196, 'Si:P': {'atoms': 64, 'steps': 6, 'sec': 0.2}, 'ZnO:V_O': {'atoms': 71, 'steps': 19, 'sec': 1.9}}

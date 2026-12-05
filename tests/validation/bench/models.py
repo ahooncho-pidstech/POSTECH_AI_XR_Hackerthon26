@@ -6,11 +6,13 @@ import os
 
 
 def _dev():
-    d = os.environ.get("RELAX_DEVICE")
-    if d:
-        return d
     import torch
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    d = os.environ.get("RELAX_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+    if d.startswith("cuda"):
+        # A100 등의 TF32 행렬곱은 힘이 흔들려 fmax 0.02에 못 닿는다 (NVIDIA 컨테이너는 TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1로 기본 켬)
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+    return d
 
 
 def _chgnet():

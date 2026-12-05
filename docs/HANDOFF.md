@@ -66,8 +66,8 @@
 
 ## 5. 환경과 테스트
 
-- Python 3.11 `.venv`. 구조 완화는 선택 설치 `requirements-relax.txt` (SevenNet `sevenn==0.13.0` 기본, CHGNet 예비, torch 포함 약 5–6 GB). 없으면 `/api/health`가 `relax: false`, 버튼이 숨겨짐. 모델은 `RELAX_MODEL`, 장치는 `RELAX_DEVICE` (없으면 GPU가 보이면 cuda).
-- 완화 속도: 원자 47–64개에 4코어 CPU로 10–15초. 같은 기기에서 headless Chrome 테스트를 같이 돌리면 약 5배 느려짐.
+- Python 3.11 `.venv`. 구조 완화는 선택 설치 `requirements-relax.txt` (SevenNet `sevenn==0.13.0`, 기본 모델 SevenNet-MF-ompa, ORB·CHGNet 예비, torch 포함 약 5–6 GB). 없으면 `/api/health`가 `relax: false`, 버튼이 숨겨짐. 모델은 `RELAX_MODEL`, 장치는 `RELAX_DEVICE` (없으면 GPU가 보이면 cuda).
+- 완화 속도: GPU(A100)에서 64–71원자 1–2초 (첫 호출은 모델 불러오기로 약 12초). CPU에서는 MF-ompa·ORB가 수십 초~100초, 같은 기기에서 headless Chrome 테스트를 같이 돌리면 더 느려짐.
 - **MP id 형식 변경**: MP가 새 형식 id(`mp-aaaaaaft` = mp-149)를 내기 시작. 정규식은 전부 `mp-[0-9a-z]+`로 바꿈 (`measure.py`, `server.py`, `agent.js`, `library.js`, `state.js`, `ui-vr.js`, `ui-web.js`). 새 코드도 이 형식을 따를 것.
 - 서버 실행 (Mac): `.venv/bin/python xr/server.py` → http://localhost:8000
 - Quest 에뮬레이션 테스트: `cd tests/xr && node quest3.js http://localhost:8000` → 마지막 결과 **13/13 통과**. 편집 검사는 서버가 켜져 있어야 함.
@@ -81,8 +81,8 @@
 
 검증 프레임워크 v2는 `tests/validation/bench/`, 보고서는 `docs/validation/substitution_engine.md` (2차 결과가 맨 위).
 - 도핑 규칙 v3.1 (d¹⁰ 닫힌 껍질) 98.8%, 캐리어 모델 `xr/carriers.py` 11/11, 매핑·AI 경로 농도 버그 수정.
-- 구조 완화 모델 비교 (`run_structure.py`): CHGNet 8/11 → SevenNet-0 9/11 (기본값), ORB v3·MF-ompa·MACE 두 종 11/11. 공공 이완 방향은 CHGNet만 틀림 (모델 오차, 전하 상태·출발 대칭 탓 아님).
-- 아직 안 한 것: ① 확장된 구조 시험 (출처 확인 17건, `cases/structure.json`)을 모든 모델로 다시 돌리기 ② 에너지 순위 시험 `run_energy.py` (MP GGA 다형체·질서 배치 26조성, `energy_ref.json`에 저장돼 MP 접속 불필요) 전 모델 실행 ③ GPU에서 `run_speed.py`로 속도 재고 기본 모델 결정 (CPU에서는 ORB가 SevenNet-0보다 2.4배 느려 보류. ORB는 Windows에서만 torch.compile을 끔).
+- 구조 완화 모델 비교 (`run_structure.py`, 2차 CPU): CHGNet 8/11, SevenNet-0 9/11, ORB v3·MF-ompa·MACE 두 종 11/11. 공공 이완 방향은 CHGNet만 틀림 (모델 오차, 전하 상태·출발 대칭 탓 아님).
+- 3차 (GPU, 완료): 확장 구조 시험·에너지 순위·GPU 속도를 6개 MLIP로 돌려 기본 모델을 **SevenNet-MF-ompa**로 정함 (출처 확인 16/16, ΔE MAE 3.9 meV, 71원자 1.7 s). GPU TF32 수렴 버그 수정, CdTe:Zn 기준값 정정. 상세 `docs/HANDOFF_accuracy.md` 0절.
 
 GPU 서버 (Linux) 준비:
 ```bash

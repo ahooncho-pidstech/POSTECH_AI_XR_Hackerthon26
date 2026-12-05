@@ -1,0 +1,29 @@
+## polymorph
+  TiO2     바닥 OK  쌍 10/10  ΔE MAE   2.3 meV  C2/m:0/0.0  I4_1/amd:6/8.5  C2/c:8/8.4  Pnma:10/16.4  Pbca:20/22.9  Pbcn:32/31.4
+  SiO2     바닥 OK  쌍 0/0  ΔE MAE   1.0 meV  I-42d:0/0.0  Ama2:1/0.6  Pna2_1:3/0.9  P4_32_12:3/2.2  P4_12_12:3/2.2  Cc:3/2.1
+  ZnO      바닥 OK  쌍 5/5  ΔE MAE   1.3 meV  P6_3mc:0/0.0  F-43m:7/8.7  P4_2/mnm:23/24.4  Fm-3m:147/148.3
+  ZnS      바닥 OK  쌍 0/0  ΔE MAE   0.6 meV  F-43m:0/0.0  P3m1:0/1.2  P3m1:1/1.3  P6_3mc:1/1.2  P6_3mc:1/1.5  P6_3mc:1/2.0
+  CdS      바닥 OK  쌍 4/4  ΔE MAE   0.5 meV  P6_3mc:0/0.0  F-43m:2/1.2  Fm-3m:133/133.2  Pmmn:134/133.3
+  GaN      바닥 OK  쌍 0/0  ΔE MAE   1.7 meV  P6_3mc:0/0.0  F-43m:5/3.6
+  AlN      바닥 OK  쌍 3/3  ΔE MAE   2.2 meV  P6_3mc:0/0.0  F-43m:21/19.5  P6_3/mmc:115/117.8
+  SiC      바닥 NG  쌍 0/0  ΔE MAE   3.0 meV  P3m1:0/0.0  P6_3mc:0/-1.4  P6_3mc:0/2.0  P6_3mc:0/-2.4  F-43m:1/-5.8  P3m1:1/-0.7
+  BN       바닥 OK  쌍 0/0  ΔE MAE   2.6 meV  P6_3/mmc:0/0.0  P6_3/mmc:0/7.0  R3m:2/5.4  P6_3/mmc:4/4.8  P-6m2:4/5.4  Fmm2:6/6.0
+  Al2O3    바닥 OK  쌍 12/12  ΔE MAE   1.1 meV  R-3c:0/0.0  C2/m:9/9.3  Cmc2_1:46/43.7  C2/m:53/50.5  R-3:66/66.0  P-31c:72/72.7
+  ZrO2     바닥 OK  쌍 7/7  ΔE MAE   2.2 meV  P2_1/c:0/0.0  Pbca:9/10.2  I4_1/amd:15/11.2  Pbca:19/21.3  Pca2_1:22/24.5  Pnma:22/21.4
+  HfO2     바닥 OK  쌍 11/11  ΔE MAE   0.7 meV  P2_1/c:0/0.0  Pbca:10/10.6  Pbca:24/24.7  P4_2/mnm:25/26.0  Pca2_1:29/28.3  P4_2/nmc:55/54.2
+  Ga2O3    바닥 OK  쌍 1/1  ΔE MAE   0.8 meV  C2/m:0/0.0  R-3c:30/30.6
+  GeO2     바닥 NG  쌍 5/5  ΔE MAE   1.8 meV  P3_121:0/0.0  P3_221:0/-0.0  P4_12_12:1/1.4  P4_2/mnm:4/6.9  Pnnm:6/6.9  Pbcn:41/45.0
+  SnO2     바닥 NG  쌍 12/12  ΔE MAE   1.2 meV  P4_2/mnm:0/0.0  Imma:0/-0.0  Pnnm:2/0.0  Pbcn:18/17.5  I4_1/amd:57/54.3  I4/m:69/68.3
+  CaCO3    바닥 OK  쌍 6/6  ΔE MAE   2.3 meV  R-3c:0/0.0  P321:1/7.7  P2_1/c:2/0.2  C2:7/7.8  Pnma:14/15.8  P-1:16/15.6
+  Si       바닥 OK  쌍 12/13  ΔE MAE   7.5 meV  Fd-3m:0/0.0  P6_3/mmc:13/16.1  C2/m:74/65.3  I-43m:82/91.0  Cmcm:96/83.8  I4/mmm:103/99.3
+  C        바닥 NG  쌍 0/0  ΔE MAE   6.4 meV  R-3m:0/0.0  R-3m:2/4.8  R-3m:3/-1.4  Fmmm:6/-0.7  Cmme:8/-0.5  Cmme:8/-0.7
+## ordering
+  SiGe     바닥 OK  쌍 1/1  ΔE MAE   8.7 meV  F-43m:0/0.0  P6_3mc:16/7.7
+  GaInAs2  바닥 OK  쌍 1/1  ΔE MAE   9.0 meV  P-4m2:0/0.0  R3m:16/7.2
+  AlGaN2   바닥 OK  쌍 0/0  ΔE MAE   2.4 meV  P3m1:0/0.0  P-4m2:6/3.7
+  ZnCdTe2  바닥 OK  쌍 1/1  ΔE MAE   5.2 meV  I-42d:0/0.0  R3m:20/15.1
+  MgZnO2   바닥 OK  쌍 1/1  ΔE MAE   2.2 meV  P3m1:0/0.0  R-3m:40/42.1
+  CuAu     바닥 OK  쌍 2/2  ΔE MAE   6.1 meV  P4/mmm:0/0.0  Imma:9/3.6  R-3m:72/65.4
+  NiAl     바닥 OK  쌍 1/1  ΔE MAE  26.6 meV  Pm-3m:0/0.0  P4/mmm:27/0.2
+  Li2TiO3  바닥 OK  쌍 3/3  ΔE MAE   0.9 meV  C2/c:0/0.0  C2/c:11/10.2  Immm:24/24.9
+→ 바닥 구조 22/26  쌍 순서 98/99  ΔE MAE 3.9 meV/원자  (375s)
