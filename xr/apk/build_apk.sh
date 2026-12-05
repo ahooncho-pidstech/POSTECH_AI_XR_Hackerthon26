@@ -25,9 +25,10 @@ token="${2:-}"
 # 토큰을 안 주면 저장소의 .env에서 APP_TOKEN을 읽는다 (긴 토큰을 명령줄에 붙여 넣지 않아도 되게)
 envf="$here/../../.env"
 if [ -z "$token" ] && [ -f "$envf" ]; then
-  token="$(grep -E '^[[:space:]]*APP_TOKEN[[:space:]]*=' "$envf" | tail -1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//; s/^["'\'']//; s/["'\'']$//')"
+  token="$( (grep -E '^[[:space:]]*APP_TOKEN[[:space:]]*=' "$envf" | tail -1 || true) | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//; s/^["'\'']//; s/["'\'']$//')"
   [ -n "$token" ] && echo ".env의 APP_TOKEN을 씁니다 (${#token}자)."
 fi
+[ -n "$token" ] || echo "알림: APP_TOKEN이 없습니다. 토큰 없이 만듭니다 (서버 .env에도 APP_TOKEN이 없어야 AI가 동작합니다)."
 version="${3:-1}"
 package="${PACKAGE:-com.crystalxr.amse208}"
 pass="${KEYSTORE_PASSWORD:-crystalxr-key}"     # 팀 안에서만 쓰는 시연용 키. 바꾸려면 KEYSTORE_PASSWORD=...
