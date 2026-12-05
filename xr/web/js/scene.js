@@ -7,6 +7,7 @@ import { buildOrbitals, hasOrb } from './orbitals.js';
 import { buildRecip } from './recip.js';
 import { buildWulff } from './measure.js';
 
+const DISP_X = 6;           // 원자 위치 풀기 화살표: 실제 이동의 6배로 그림 (범례에 적음)
 const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
 export const ACCENT = 0xd6336c;
 const ABC = ['#e03131', '#2f9e44', '#1c7ed6'];   // a·b·c 축 색 (VESTA와 같은 빨강·초록·파랑)
@@ -179,6 +180,22 @@ function drawStructure(d, tg, { primary = true, fit = 0.34, orient = null } = {}
   for (const v of d.extra?.vacancies || []) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(d.radii?.[v.element] ?? .6, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe03131, wireframe: true, transparent: true, opacity: .85 }));
     if (L) { s.position.copy(f2c(L, v.frac)); tg.add(s); }
+  }
+  // 원자 위치 풀기 결과: 0.02 Å 넘게 움직인 원자에 이동 방향 화살표 (길이는 이동의 DISP_X배 + 원자 반지름, 가려도 보이게)
+  const disp = d.extra?.relax?.disp;
+  if (disp) {
+    const am = new THREE.MeshBasicMaterial({ color: 0x1c7ed6, depthTest: false, depthWrite: false });
+    const shaft = new THREE.CylinderGeometry(.05, .05, 1, 8), head = new THREE.ConeGeometry(.15, .34, 12);
+    const cut = Math.max(.03, .3 * (d.extra.relax.max_disp || 0));   // 크게 움직인 원자만 (작은 화살표가 많으면 어지럽다)
+    for (const a of atoms) {
+      const v = disp[a.j]; if (!v) continue;
+      const dv = new THREE.Vector3(...v), m = dv.length(); if (m < cut) continue;
+      const len = (d.radii?.[a.el] ?? .6) + m * DISP_X, dir = dv.clone().normalize();
+      const g = new THREE.Group(); g.position.copy(a.p); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const sh = new THREE.Mesh(shaft, am); sh.scale.y = len - .3; sh.position.y = (len - .3) / 2;
+      const hd = new THREE.Mesh(head, am); hd.position.y = len - .17;
+      sh.renderOrder = hd.renderOrder = 6; g.add(sh, hd); tg.add(g);
+    }
   }
   // 배위 다면체 (셀 안에 드는 것만, 고르는 규칙은 coordPolyhedra)
   const poly = mol ? null : coordPolyhedra(d, L, atoms, periodic, n);

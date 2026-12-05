@@ -4,7 +4,7 @@
 // 물질 목록은 "다른 물질"을 누를 때만 결정 앞에 뜬다. 컨트롤러 광선은 @pmndrs/pointer-events (트리거 = 누르기).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
-  Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2 } from '../vendor/uikit.js';
+  Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d } from '../vendor/uikit.js';
 import { S, A, DATA, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
@@ -81,7 +81,7 @@ export function initVR(api) {
     if (!built && !root.visible) return;
     if (kind === 'agent') { renderAI(); renderStrip(); return; }
     if (kind === 'twist-live' || kind === 'twist') return updateTwist();
-    if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc') { renderLeft(); renderStrip(); return; }
+    if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc' || kind === 'relax') { renderLeft(); renderStrip(); return; }
     renderAll();
   });
   if (root.visible) renderAll();
@@ -220,6 +220,14 @@ function structCard(P, d) {
   P.add(grid);
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt(warn, { fontSize: 17, color: '#ffd98a' }));
+  // 바뀐 점 (결함 모델): 도핑 종류·운반자 농도, 원자 위치를 풀었으면 이동·거리·에너지
+  const ch = ['바뀐 점', '원자 위치 풀기'].flatMap(h => F.sections.find(x => x.h === h)?.rows || [])
+    .filter(r => /^(종류|운반자 농도|최대 이동|에너지)$|거리$/.test(r[0]));
+  if (ch.length) P.add(col({ gap: 6 }, ...ch.map(r => row({ gap: 12, alignItems: 'flex-end' },
+    txt(r[0], { fontSize: 17, color: T3, width: 150 }), txt(r[1], { fontSize: 21, fontWeight: 'semi-bold', lineHeight: 1.25 })))));
+  if (agent.relaxable(d) || A.relaxing === d.mp) P.add(row({ gap: 10 },
+    btn(A.relaxing === d.mp ? '계산 중…' : '원자 위치 풀기', () => agent.relaxStructure(d), { Icon: A.relaxing === d.mp ? LoaderCircle : Move3d }),
+    A.relaxErr ? txt(A.relaxErr, { fontSize: 16, color: '#ffb3b6', flexShrink: 1 }) : null));
   if (agent.edited(d)) P.add(row({ gap: 10 }, btn('되돌리기', () => agent.undoEdit(d), { Icon: RotateCcw }),
     txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 17, color: T3 })));
   // 나란히 보기: 무엇이 어느 쪽인지 + 끄기

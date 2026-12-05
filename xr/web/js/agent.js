@@ -48,7 +48,7 @@ export async function health() {
   try {
     const r = await fetch(API + '/api/health', { headers: { 'ngrok-skip-browser-warning': '1' } });
     const j = await r.json();
-    A.online = !!j.ok; A.tokenRequired = !!j.token_required;
+    A.online = !!j.ok; A.tokenRequired = !!j.token_required; A.relax = !!j.relax;
   } catch { A.online = false; }
   emit('agent');
 }
@@ -149,6 +149,24 @@ async function runEdit(base, ops, id, prev) {
   } catch (e) {
     A.editErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message;
   } finally { A.editing = false; emit('pick'); }
+}
+// ---------- 원자 위치 풀기 (/api/relax, CHGNet): 결함 모델을 완화한 새 구조를 목록에 더한다 ----------
+// A.relaxing = 완화 중인 구조 id, A.relaxErr = 실패 문구. 원본은 그대로 둔다 (전후 비교).
+export const relaxable = d => !!A.relax && !!d && d.kind === 'defect' && Array.isArray(d.lattice) && !d.extra?.relax;
+export async function relaxStructure(d) {
+  if (A.relaxing || !relaxable(d)) return;
+  A.relaxing = d.mp; A.relaxErr = ''; emit('relax');
+  try {
+    const ex = d.extra || {};
+    const base = { ...baseOf(d), name: d.name, extra: { vacancies: ex.vacancies, changes: ex.changes, delta: ex.delta } };
+    const r = await api('/api/relax', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base, session: A.sid || '' }) });
+    if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
+    addStructures([r.structure]); selectId(r.structure.mp);
+    persist();
+  } catch (e) {
+    A.relaxErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message;
+  } finally { A.relaxing = null; emit('relax'); }
 }
 // ---------- 물질 찾기 (AI 없이): /api/search → /api/structure ----------
 // A.find = { q, busy, res, err } (왼쪽 목록이 그린다). 같은 검색어는 다시 묻지 않는다.

@@ -166,7 +166,8 @@ export function label(d) {
     const tag = (c, h) => c.kind === '치환' ? (h ? `${esc(c.new)}<sub>${esc(c.element)}</sub> 치환` : `${c.element} 자리에 ${c.new}`) : (h ? `V<sub>${esc(c.element)}</sub> 공공` : `${c.element} 공공`);
     const ch = ex.changes || [];
     const txt = ch.map(c => tag(c, false)).join(', ') || '결함', html = ch.map(c => tag(c, true)).join(', ') || '결함';
-    return { f: fT, fHTML: fH, sub: txt, subHTML: html };
+    const rx = ex.relax ? ', 완화' : '';
+    return { f: fT, fHTML: fH, sub: txt + rx, subHTML: html + rx };
   }
   if (k === 'slab' && ex.slab) {
     const s = ex.slab, host = (d.name || '').split('(')[0].trim() || d.formula;
@@ -197,6 +198,10 @@ export const vol = d => { const [a, b, c] = d.lattice; return Math.abs(a[0] * (b
 export const composition = d => { const n = {}; d.species.forEach(e => n[e] = (n[e] || 0) + 1); return n; };
 
 // 정보 표: sections = [{ h: 제목, rows: [[이름, 값(평문), 값HTML?]] }], rows = 전체 평문 (VR용)
+// 7.8e20 → '7.8 × 10²⁰'
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+export const sciText = x => { const k = Math.floor(Math.log10(x)); return `${(x / 10 ** k).toFixed(1)} × 10${String(k).replace(/\d/g, c => SUP[c])}`; };
+const sciHTML = x => { const k = Math.floor(Math.log10(x)); return `${(x / 10 ** k).toFixed(1)} × 10<sup>${k}</sup>`; };
 export function facts(d = cur()) {
   const k = kindOf(d), P = d.props || {}, notes = [], legend = [], sec = [];
   const add = (h, rows) => { rows = rows.filter(Boolean); if (rows.length) sec.push({ h, rows }); };
@@ -216,7 +221,27 @@ export function facts(d = cur()) {
     const Ns = d.species.length + (ex.vacancies?.length || 0), nd = (ex.changes || []).length;
     add('모델', [...(ex.changes || []).map(c => c.kind === '치환' ? ['치환', `${c.element} 자리에 ${c.new}`] : ['공공', `${c.element} 자리`]),
       ['자리 수', `${Ns}개`], ['농도', `${(100 * nd / Ns).toFixed(2)}%`]]);
-    notes.push('구조 완화 전 모델입니다.');
+    const dl = ex.delta, rx = ex.relax;
+    if (dl) {
+      const e = Math.abs(dl.electrons), hole = dl.electrons < 0;
+      add('바뀐 점', [
+        ['종류', dl.type ? `${dl.type}형` : '운반자 없음'],
+        dl.type ? [hole ? '내놓는 정공' : '내놓는 전자', `${e}개`] : null,
+        dl.type ? ['운반자 농도', `${sciText(dl.carriers)} cm⁻³`, `${sciHTML(dl.carriers)} cm⁻³`] : null,
+        ['밀도', `${dl.density[0].toFixed(3)} → ${dl.density[1].toFixed(3)} g/cm³`],
+      ]);
+    }
+    if (rx) {
+      add('원자 위치 풀기', [
+        ['최대 이동', `${rx.max_disp.toFixed(2)} Å, ${rx.max_el}`],
+        ...rx.pairs.map(q => [`${q.label.replace(/V<sub>(\w+)<\/sub>/, '$1 공공')} 거리`, `${q.before.toFixed(2)} → ${q.after.toFixed(2)} Å`,
+          null, `${q.label} 거리`]),
+        ['에너지', `${Math.abs(rx.de).toFixed(2)} eV 낮아짐`],
+      ]);
+      notes.push('CHGNet으로 원자 위치를 풀었습니다. 셀 크기는 그대로입니다.');
+      if (rx.max_disp >= 0.03) legend.push(['#1c7ed6', '이동 방향, 6배']);
+    } else notes.push('구조 완화 전 모델입니다.');
+    if (dl?.type) notes.push('운반자 농도는 결함이 모두 이온화된다고 본 값입니다.');
     if (d.highlight?.length) legend.push(['#f59f00', '치환 원자']);
     if (ex.vacancies?.length) legend.push(['#e03131', '공공 자리']);
   }

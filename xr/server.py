@@ -18,6 +18,7 @@ if __name__ == "__main__":
 import front                                    # noqa: E402  (load_dotenv, MP, Agent, STT)
 import crystal                                  # noqa: E402
 import builder                                  # noqa: E402
+import change                                   # noqa: E402
 import recipes                                  # noqa: E402
 import measure                                  # noqa: E402
 import molecule                                 # noqa: E402
@@ -72,6 +73,7 @@ XR 화면 규칙 (이 답변은 Meta Quest·휴대폰의 XR 결정구조·분자
   예) "Si에 P 도핑" → make_defect(base=Si의 mp-id, substitutions=[{from:Si,to:P}]) / "Pt(111) 표면에 CO" → make_slab(miller=[1,1,1], adsorbate=CO)
   base 물질을 아직 조회하지 않았으면 먼저 search_materials → get_material로 가져온다.
 - 만든 구조는 원자를 기하학적으로 놓기만 한 모델이다. 구조 완화(DFT relaxation)를 하지 않았으므로 실제 결함·표면에서는 원자 위치가 달라진다고 한 번 밝힌다.
+  "원자 위치 풀어줘", "완화해줘", "원자가 어떻게 움직여?" → relax_structure. 결과는 CHGNet(머신러닝 퍼텐셜) 값이지 DFT가 아니고 셀은 고정했다고 밝힌다. 화면에는 크게 움직인 원자에 파란 화살표(6배)가 그려진다.
   농도·원자 수·층 수 같은 숫자는 도구 결과에서만 말한다.
 - xrd_pattern은 Cu Kα 분말 XRD 피크와 (hkl)을 계산하고 화면에 패턴을 띄운다. 피크를 설명할 때 set_view(plane=[h,k,l])로 그 면을 함께 보여 준다.
 - make_moire는 꼬인 이중층(그래핀·hBN·MoS₂)을 띄운다. 학생이 각도를 직접 돌려 보며 무늬 주기가 바뀌는 것을 보게 한다.
@@ -116,6 +118,12 @@ XR_TOOLS = front.TOOLS + [{
          "substitutions": {"type": "array", "items": {"type": "object", "properties": {
              "from": {"type": "string"}, "to": {"type": "string"}, "count": {"type": "integer"}},
              "required": ["from", "to"]}}},
+         "required": ["base"]}},
+    {"name": "relax_structure",
+     "description": "결함·표면 모델의 원자 위치를 CHGNet(범용 머신러닝 퍼텐셜)으로 풀어(구조 완화, 셀은 고정) 새 구조로 띄운다. "
+                    "원자가 얼마나 움직였는지, 결함 둘레 거리 전후, 낮아진 에너지를 돌려준다. 원자 100개 안팎이면 10~30초.",
+     "input_schema": {"type": "object", "properties": {
+         "base": {"type": "string", "description": "완화할 구조 id (make_defect 등으로 만든 것)"}},
          "required": ["base"]}},
     {"name": "make_slab",
      "description": "bulk 구조에서 (hkl) 표면 슬랩을 만들어 띄운다. 원하면 흡착 분자 하나를 가운데 흡착 자리에 올린다.",
@@ -227,6 +235,25 @@ class XRAgent(front.Agent):
             self.objs[mp_id] = obj
         return self.structures[mp_id]
 
+    def relax_payload(self, b, s0):
+        """b: 구조 payload, s0: 그 Structure → 완화한 새 payload (세션에 등록). relax.relax의 ValueError는 그대로 올린다."""
+        import relax
+        ex = dict(b.get("extra") or {})
+        t0 = time.time()
+        s1, info = relax.relax(s0, b.get("highlight") or (), ex.get("vacancies") or ())
+        info["seconds"] = round(time.time() - t0, 1)
+        root = str(b.get("mp") or b.get("id") or "구조")
+        pid = self._new_id(root, "relax")
+        name = str(b.get("name") or s1.composition.reduced_formula)
+        p = crystal.payload(s1, pid, name=f"{name} 완화", standardize=False, kind=b.get("kind") or "defect",
+                            highlight=b.get("highlight") or [], bonds=b.get("bonds") or {}, source=b.get("source", ""),
+                            extra=dict(vacancies=ex.get("vacancies") or [], changes=ex.get("changes") or [],
+                                       delta=ex.get("delta"), relax=info, relaxed_from=root,
+                                       before=[[round(float(x), 5) for x in f] for f in s0.frac_coords]))
+        self._show(p, s1)
+        print(f"[relax] {root} → {pid} {len(s1)}원자 {info['steps']}걸음 {info['seconds']}s 최대 {info['max_disp']} Å")
+        return p, info
+
     def _obj(self, sid):
         sid = sid or self.current
         if sid and self.structures.get(sid, {}).get("kind") == "molecule":
@@ -307,13 +334,29 @@ class XRAgent(front.Agent):
                               for c in d["changes"])
             p = crystal.payload(st, sid, name=f"{s.composition.reduced_formula} 결함 ({label})", standardize=False,
                                 kind="defect", highlight=d["highlight"], bonds=d["bonds"],
-                                extra=dict(vacancies=d["vacancy_frac"], changes=d["changes"]),
+                                extra=dict(vacancies=d["vacancy_frac"], changes=d["changes"],
+                                           delta=change.summary(builder.conventional(s), st, d["changes"])),
                                 source=self.structures.get(base, {}).get("source", ""))
             self._show(p, st)
             return dict(id=sid, supercell=d["scale"], parent_sites=n_parent, nsites=len(st),
                         formula=st.composition.formula, changes=d["changes"],
                         concentration_percent=round(100 * len(d["changes"]) / n_parent, 2),
+                        change=p["extra"]["delta"],
                         note="기하학적 모델 (구조 완화 안 함)"), None
+
+        if name == "relax_structure":
+            import relax
+            if not relax.available():
+                return None, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않다."
+            base, s = self._obj(args.get("base"))
+            try:
+                p, info = self.relax_payload(self.structures.get(base, {}), s)
+            except ValueError as e:
+                return None, str(e)
+            return dict(id=p["mp"], model="CHGNet (머신러닝 퍼텐셜, DFT 아님)", fixed_cell=True, steps=info["steps"],
+                        max_displacement_A=info["max_disp"], max_displaced_element=info["max_el"],
+                        energy_drop_eV=round(-info["de"], 3),
+                        defect_neighbor_distance_A=[{k: q[k] for k in ("label", "n", "before", "after")} for q in info["pairs"]]), None
 
         if name == "make_slab":
             base, s = self._obj(args.get("base"))
@@ -497,7 +540,8 @@ class AskBody(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "model": front.MODEL, "token_required": bool(APP_TOKEN)}
+    import relax
+    return {"ok": True, "model": front.MODEL, "token_required": bool(APP_TOKEN), "relax": relax.available()}
 
 
 @app.post("/api/ask")
@@ -600,10 +644,46 @@ def edit_structure(req: EditReq):
         p = crystal.payload(st, pid, name=edit.label(req.base, r), standardize=False, kind=r["kind"],
                             highlight=r["highlight"], bonds=r["bonds"], source=req.base.get("source", ""),
                             extra=dict(vacancies=r["vacancy_frac"], changes=r["changes"],
+                                       delta=change.summary(edit.root_structure(req.base), st, r["changes"]),
                                        edit=dict(root=root, ops=req.ops, scale=r["scale"])))
         ag._show(p, st)          # AI에게 물어볼 때 이 구조를 id로 가리킬 수 있게 세션에 등록
         ag.turn_structs = []
         print(f"[edit] {sid[:6]} {root} ops {len(req.ops)} → {pid} {len(st)}원자")
+        return dict(structure=p, session=sid)
+    finally:
+        lock.release()
+
+
+class RelaxReq(BaseModel):
+    base: dict                 # 화면의 구조 payload (lattice, species, frac, bonds, highlight, extra.vacancies/changes/delta, mp, name)
+    session: str = ""
+
+
+@app.post("/api/relax")
+def relax_structure(req: RelaxReq):
+    """원자 위치 풀기: CHGNet으로 셀은 고정하고 원자 위치만 완화. 새 구조로 돌려준다 (원본은 그대로)."""
+    import edit
+    import relax
+    if not relax.available():
+        raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+    sid = req.session or uuid.uuid4().hex
+    ag, lock = session(sid)
+    if not lock.acquire(timeout=120):
+        raise HTTPException(429, "이전 요청을 처리 중입니다.")
+    try:
+        b = req.base
+        try:
+            s0 = edit.root_structure(b)
+        except builder.BuildError as e:
+            raise HTTPException(400, str(e))
+        try:
+            p, info = ag.relax_payload(b, s0)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:
+            print(f"[relax] 실패: {type(e).__name__}: {e}")
+            raise HTTPException(500, "구조 완화에 실패했습니다.")
+        ag.turn_structs = []
         return dict(structure=p, session=sid)
     finally:
         lock.release()
