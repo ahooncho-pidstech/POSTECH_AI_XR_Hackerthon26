@@ -1,0 +1,16 @@
+# 비밀 키 — 절대 커밋하지 말 것 (.env.example을 복사해서 사용)
+.env
+
+# 가상환경·캐시
+.venv/
+__pycache__/
+*.pyc
+
+# 실행 결과 (MP raw 데이터, 대화 로그)
+out/
+
+# 대용량·빌드 산출물
+*.zip
+xr/apk/*.apk
+xr/apk/manifest.apk.json
+tools/

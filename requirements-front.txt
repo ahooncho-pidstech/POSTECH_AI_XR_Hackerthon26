@@ -1,0 +1,11 @@
+anthropic>=0.40
+mp-api
+pymatgen
+faster-whisper
+sounddevice
+numpy>=2
+python-dotenv
+fastapi
+uvicorn[standard]
+python-multipart
+pyyaml

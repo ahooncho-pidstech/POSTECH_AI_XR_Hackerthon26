@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crystal XR · 소재구조론</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Red+Hat+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab bench, precise and calm
+   IDEA: a crystal model kit you pick up off the bench
+   PICTURE: the live 3D crystal itself, full screen
+   COLOUR/TYPE: oxford blue night ground, white panels, magenta for the "result" (F_hkl)
+   LAYOUT: crystal fills the screen, control card floats left; stacks under it on phones */
+:root{color-scheme:dark;--bg:#070f26;--card:rgba(11,31,75,.92);--ink:#eef2ff;--mute:#9fb0d9;--acc:#e0115f;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#ui{position:fixed;left:16px;top:16px;bottom:16px;width:340px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 20px;backdrop-filter:blur(6px)}
+h1{font:700 26px/1.1 "Red Hat Display","Noto Sans KR",sans-serif;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 12px}
+.sec{margin:14px 0 6px;font-weight:700;font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 8px;cursor:pointer}
+button.on{background:#fff;color:#0b1f4b;border-color:#fff;font-weight:700}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hkl{font:700 20px "Red Hat Display",sans-serif;min-width:92px;text-align:center}
+.info{background:rgba(0,0,0,.22);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px}
+.info b{color:#fff}.res{color:#ff5c93;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.kv span:nth-child(odd){color:var(--mute)}
+ul{margin:6px 0 0;padding-left:18px}
+#xr{display:flex;gap:6px;margin-top:6px}
+#xr button{flex:1;min-height:44px;font-weight:700;background:var(--acc);border-color:var(--acc)}
+#xr button[disabled]{opacity:.4;cursor:default}
+.hint{font-size:12px;color:var(--mute);margin-top:8px}
+@media(max-width:700px){#ui{top:auto;left:8px;right:8px;width:auto;height:46vh}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<aside id="ui">
+  <h1>Crystal XR</h1>
+  <p class="sub">소재구조론(AMSE208) 결정구조를 손에 들고 돌려보기 · 데이터: Materials Project</p>
+  <div id="xr"><button id="bvr" disabled>VR 시작</button><button id="bar" disabled>AR(패스스루)</button></div>
+  <div id="panel"></div>
+  <p class="hint">PC: 드래그 회전 · 휠 확대. Quest: 그립(중지)으로 결정 잡고 돌리기, 트리거로 패널 클릭, 스틱 좌우 회전·상하 확대.</p>
+</aside>
+<script id="crystal-data" type="application/json">[{"bonds": {"Cu-Cu": 2.761}, "key": "Cu", "name": "구리 (FCC)", "formula": "Cu", "mp": "mp-30", "source": "표준 격자상수", "lattice": [[3.615, 0.0, 0.0], [0.0, 3.615, 0.0], [0.0, 0.0, 3.615]], "abc": [3.615, 3.615, 3.615], "angles": [90.0, 90.0, 90.0], "species": ["Cu", "Cu", "Cu", "Cu"], "Z": [29, 29, 29, 29], "frac": [[0.0, 0.0, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]], "system": "입방정", "desc": "면심입방(FCC). 배위수 12, 충진율 74%. 조밀면 {111}이 ABCABC로 쌓임.", "topics": ["결정구조·단위격자", "조밀충진 (ABC)", "FCC 소멸규칙: h,k,l 모두 짝수 또는 모두 홀수"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, -0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, -0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Fm-3m", "sg_number": 225, "pointgroup": "m-3m"}, {"bonds": {"Fe-Fe": 2.681}, "key": "Fe", "name": "α-철 (BCC)", "formula": "Fe", "mp": "mp-13", "source": "표준 격자상수", "lattice": [[2.866, 0.0, 0.0], [0.0, 2.866, 0.0], [0.0, 0.0, 2.866]], "abc": [2.866, 2.866, 2.866], "angles": [90.0, 90.0, 90.0], "species": ["Fe", "Fe"], "Z": [26, 26], "frac": [[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]], "system": "입방정", "desc": "체심입방(BCC). 배위수 8, 충진율 68%. 가장 조밀한 면은 {110}.", "topics": ["결정구조·단위격자", "BCC 소멸규칙: h+k+l 짝수만 회절"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, 0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Im-3m", "sg_number": 229, "pointgroup": "m-3m"}, {"bonds": {"Mg-Mg": 3.453}, "key": "Mg", "name": "마그네슘 (HCP)", "formula": "Mg", "mp": "mp-153", "source": "표준 격자상수", "lattice": [[1.6045, -2.77908, 0.0], [1.6045, 2.77908, 0.0], [0.0, 0.0, 5.211]], "abc": [3.209, 3.209, 5.211], "angles": [90.0, 90.0, 120.0], "species": ["Mg", "Mg"], "Z": [12, 12], "frac": [[0.33333, 0.66667, 0.25], [0.66667, 0.33333, 0.75]], "system": "육방정", "desc": "육방조밀(HCP). 배위수 12, 충진율 74%. 조밀면이 ABAB로 쌓임. 6₃ 나사축.", "topics": ["조밀충진 (AB)", "육방정계", "나사축 6₃ (공간군)"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 6}, {"dir": [0.866, -0.5, 0.0], "n": 2}, {"dir": [0.5, -0.866, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 2}, {"dir": [0.5, 0.866, -0.0], "n": 2}, {"dir": [0.866, 0.5, 0.0], "n": 2}, {"dir": [1.0, 0.0, 0.0], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 6}], "mirrors": [[0.0, 0.0, 1.0], [0.866, -0.5, 0.0], [0.5, -0.866, 0.0], [0.0, 1.0, 0.0], [0.5, 0.866, -0.0], [0.866, 0.5, 0.0], [1.0, 0.0, 0.0]], "inversion": true, "spacegroup": "P6_3/mmc", "sg_number": 194, "pointgroup": "6/mmm"}, {"bonds": {"Si-Si": 2.54}, "key": "Si", "name": "실리콘 (다이아몬드)", "formula": "Si", "mp": "mp-149", "source": "표준 격자상수", "lattice": [[5.431, 0.0, 0.0], [0.0, 5.431, 0.0], [0.0, 0.0, 5.431]], "abc": [5.431, 5.431, 5.431], "angles": [90.0, 90.0, 90.0], "species": ["Si", "Si", "Si", "Si", "Si", "Si", "Si", "Si"], "Z": [14, 14, 14, 14, 14, 14, 14, 14], "frac": [[0.0, 0.0, 0.0], [0.75, 0.25, 0.75], [0.0, 0.5, 0.5], [0.75, 0.75, 0.25], [0.5, 0.0, 0.5], [0.25, 0.25, 0.25], [0.5, 0.5, 0.0], [0.25, 0.75, 0.75]], "system": "입방정", "desc": "다이아몬드 입방. FCC 격자 + 2원자 basis (0,0,0),(¼,¼,¼). 사면체 배위(4). 점군 m-3m.", "topics": ["격자 + basis", "점군 m-3m (강의 14 정정 내용)", "다이아몬드 구조인자: 모두 짝수면 h+k+l=4n일 때만"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, -0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, 0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, -0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Fd-3m", "sg_number": 227, "pointgroup": "m-3m"}, {"bonds": {"Cl-Na": 3.046}, "key": "NaCl", "name": "염화나트륨 (암염)", "formula": "NaCl", "mp": "mp-22862", "source": "표준 격자상수", "lattice": [[5.64, 0.0, 0.0], [0.0, 5.64, 0.0], [0.0, 0.0, 5.64]], "abc": [5.64, 5.64, 5.64], "angles": [90.0, 90.0, 90.0], "species": ["Na", "Na", "Na", "Na", "Cl", "Cl", "Cl", "Cl"], "Z": [11, 11, 11, 11, 17, 17, 17, 17], "frac": [[0.0, 0.0, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0], [0.0, 0.0, 0.5], [0.0, 0.5, 0.0], [0.5, 0.0, 0.0], [0.5, 0.5, 0.5]], "system": "입방정", "desc": "암염 구조. 두 FCC 부격자가 (½,0,0)만큼 어긋남. 8면체 배위(6).", "topics": ["이온결정", "구조인자: 모두 짝수→f_Na+f_Cl, 모두 홀수→f_Cl−f_Na"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, -0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, -0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Fm-3m", "sg_number": 225, "pointgroup": "m-3m"}, {"bonds": {"Cl-Cs": 3.856}, "key": "CsCl", "name": "염화세슘", "formula": "CsCl", "mp": "mp-22865", "source": "표준 격자상수", "lattice": [[4.123, 0.0, 0.0], [0.0, 4.123, 0.0], [0.0, 0.0, 4.123]], "abc": [4.123, 4.123, 4.123], "angles": [90.0, 90.0, 90.0], "species": ["Cs", "Cl"], "Z": [55, 17], "frac": [[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]], "system": "입방정", "desc": "단순입방 격자 + 2원자 basis. BCC처럼 보이지만 BCC가 아님! 배위수 8.", "topics": ["격자 vs 구조 구분", "BCC와 달리 h+k+l 홀수도 (약하게) 회절"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, 0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, 0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Pm-3m", "sg_number": 221, "pointgroup": "m-3m"}, {"bonds": {"S-Zn": 2.53}, "key": "ZnS", "name": "섬아연석 ZnS", "formula": "ZnS", "mp": "mp-10695", "source": "표준 격자상수", "lattice": [[5.409, 0.0, 0.0], [0.0, 5.409, 0.0], [0.0, 0.0, 5.409]], "abc": [5.409, 5.409, 5.409], "angles": [90.0, 90.0, 90.0], "species": ["Zn", "Zn", "Zn", "Zn", "S", "S", "S", "S"], "Z": [30, 30, 30, 30, 16, 16, 16, 16], "frac": [[0.0, 0.0, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0], [0.75, 0.25, 0.75], [0.75, 0.75, 0.25], [0.25, 0.25, 0.25], [0.25, 0.75, 0.75]], "system": "입방정", "desc": "다이아몬드 구조에서 두 자리를 서로 다른 원소로. 반전대칭이 사라져 점군 -43m.", "topics": ["반전중심 유무", "점군 -43m vs m-3m 비교 (Si와 나란히)"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 2}, {"dir": [1.0, 0.0, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.707, -0.707, -0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": false, "spacegroup": "F-43m", "sg_number": 216, "pointgroup": "-43m"}, {"bonds": {"O-Zn": 2.132}, "key": "ZnO", "name": "산화아연 (우르짜이트)", "formula": "ZnO", "mp": "mp-2133", "source": "표준 격자상수", "lattice": [[1.625, -2.81458, 0.0], [1.625, 2.81458, 0.0], [0.0, 0.0, 5.207]], "abc": [3.25, 3.25, 5.207], "angles": [90.0, 90.0, 120.0], "species": ["Zn", "Zn", "O", "O"], "Z": [30, 30, 8, 8], "frac": [[0.66667, 0.33333, 0.5], [0.33333, 0.66667, 0.0], [0.66667, 0.33333, 0.882], [0.33333, 0.66667, 0.382]], "system": "육방정", "desc": "육방정 사면체 배위 구조. HCP 부격자 두 개. 극성(polar) 결정, 점군 6mm.", "topics": ["육방정계", "극성 점군 6mm (압전성)"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 6}], "rotoinv": [], "mirrors": [[0.866, -0.5, 0.0], [0.5, -0.866, 0.0], [0.0, 1.0, 0.0], [0.5, 0.866, -0.0], [0.866, 0.5, 0.0], [1.0, -0.0, 0.0]], "inversion": false, "spacegroup": "P6_3mc", "sg_number": 186, "pointgroup": "6mm"}, {"bonds": {"Ca-F": 2.555}, "key": "CaF2", "name": "형석 CaF₂", "formula": "CaF2", "mp": "mp-2741", "source": "표준 격자상수", "lattice": [[5.463, 0.0, 0.0], [0.0, 5.463, 0.0], [0.0, 0.0, 5.463]], "abc": [5.463, 5.463, 5.463], "angles": [90.0, 90.0, 90.0], "species": ["Ca", "Ca", "Ca", "Ca", "F", "F", "F", "F", "F", "F", "F", "F"], "Z": [20, 20, 20, 20, 9, 9, 9, 9, 9, 9, 9, 9], "frac": [[0.0, 0.0, 0.0], [0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0], [0.25, 0.75, 0.75], [0.25, 0.25, 0.75], [0.25, 0.25, 0.25], [0.25, 0.75, 0.25], [0.75, 0.75, 0.25], [0.75, 0.25, 0.25], [0.75, 0.25, 0.75], [0.75, 0.75, 0.75]], "system": "입방정", "desc": "Ca는 FCC, F는 모든 사면체 자리를 채움. Ca 배위수 8, F 배위수 4.", "topics": ["침입형 자리 (사면체/8면체)", "AX₂ 구조"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, 0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Fm-3m", "sg_number": 225, "pointgroup": "m-3m"}, {"bonds": {"O-Sr": 2.982, "O-Ti": 2.109}, "key": "SrTiO3", "name": "티탄산스트론튬 (페로브스카이트)", "formula": "SrTiO3", "mp": "mp-5229", "source": "표준 격자상수", "lattice": [[3.905, 0.0, 0.0], [0.0, 3.905, 0.0], [0.0, 0.0, 3.905]], "abc": [3.905, 3.905, 3.905], "angles": [90.0, 90.0, 90.0], "species": ["Sr", "Ti", "O", "O", "O"], "Z": [38, 22, 8, 8, 8], "frac": [[0.0, 0.0, 0.0], [0.5, 0.5, 0.5], [0.5, 0.0, 0.5], [0.0, 0.5, 0.5], [0.5, 0.5, 0.0]], "system": "입방정", "desc": "ABO₃ 입방 페로브스카이트. Ti가 O 8면체 중심, Sr이 꼭짓점.", "topics": ["다원자 basis", "8면체 배위", "기능성 산화물"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, -0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, -0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Pm-3m", "sg_number": 221, "pointgroup": "m-3m"}, {"bonds": {"Cu-O": 1.997}, "key": "Cu2O", "name": "산화구리(I) Cu₂O", "formula": "Cu2O", "mp": "mp-361", "source": "표준 격자상수", "lattice": [[4.27, 0.0, 0.0], [0.0, 4.27, 0.0], [0.0, 0.0, 4.27]], "abc": [4.27, 4.27, 4.27], "angles": [90.0, 90.0, 90.0], "species": ["Cu", "Cu", "Cu", "Cu", "O", "O"], "Z": [29, 29, 29, 29, 8, 8], "frac": [[0.75, 0.25, 0.75], [0.25, 0.75, 0.75], [0.75, 0.75, 0.25], [0.25, 0.25, 0.25], [0.0, 0.0, 0.0], [0.5, 0.5, 0.5]], "system": "입방정", "desc": "O는 BCC 배열, Cu는 O 사이에 선형(2배위). 강의 14 점군 예시 물질.", "topics": ["점군 예시 (강의 14 정정)", "선형 배위"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 4}, {"dir": [0.707, -0.707, -0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.707, 0.707, 0.0], "n": 2}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.707, -0.0, 0.707], "n": 2}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.707, 0.0, -0.707], "n": 2}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [0.0, 0.707, 0.707], "n": 2}, {"dir": [0.0, 0.707, -0.707], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [0.577, 0.577, 0.577], "n": 3}, {"dir": [0.577, -0.577, 0.577], "n": 3}, {"dir": [0.0, 1.0, 0.0], "n": 4}, {"dir": [0.577, 0.577, -0.577], "n": 3}, {"dir": [0.577, -0.577, -0.577], "n": 3}, {"dir": [1.0, -0.0, 0.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, -0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0], [0.707, -0.0, 0.707], [0.707, 0.0, -0.707], [0.0, 0.707, 0.707], [0.0, 0.707, -0.707]], "inversion": true, "spacegroup": "Pn-3m", "sg_number": 224, "pointgroup": "m-3m"}, {"bonds": {"O-Ti": 2.104}, "key": "TiO2", "name": "루타일 TiO₂", "formula": "TiO2", "mp": "mp-2657", "source": "표준 격자상수", "lattice": [[4.594, 0.0, 0.0], [0.0, 4.594, 0.0], [0.0, 0.0, 2.959]], "abc": [4.594, 4.594, 2.959], "angles": [90.0, 90.0, 90.0], "species": ["Ti", "Ti", "O", "O", "O", "O"], "Z": [22, 22, 8, 8, 8, 8], "frac": [[0.0, 0.0, 0.0], [0.5, 0.5, 0.5], [0.305, 0.305, 0.0], [0.805, 0.195, 0.5], [0.195, 0.805, 0.5], [0.695, 0.695, 0.0]], "system": "정방정", "desc": "정방정계. Ti가 찌그러진 O 8면체 중심. c축 방향으로 8면체가 모서리 공유 사슬.", "topics": ["정방정계", "4₂ 나사축, 미끄럼면 (공간군)"], "axes": [{"dir": [0.0, 0.0, 1.0], "n": 4}, {"dir": [1.0, 0.0, 0.0], "n": 2}, {"dir": [0.707, -0.707, 0.0], "n": 2}, {"dir": [0.0, 1.0, 0.0], "n": 2}, {"dir": [0.707, 0.707, 0.0], "n": 2}], "rotoinv": [{"dir": [0.0, 0.0, 1.0], "n": 4}], "mirrors": [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.707, -0.707, 0.0], [0.0, 1.0, 0.0], [0.707, 0.707, 0.0]], "inversion": true, "spacegroup": "P4_2/mnm", "sg_number": 136, "pointgroup": "4/mmm"}]</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+{
+const DATA = JSON.parse(document.getElementById('crystal-data').textContent);
+const COL = {Cu:0xc88033,Fe:0xe06633,Mg:0x8aff00,Si:0xf0c8a0,Na:0xab5cf2,Cl:0x1ff01f,Cs:0x57178f,Zn:0x7d80b0,S:0xffff30,O:0xff0d0d,Ca:0x3dff00,F:0x90e050,Sr:0x00ff27,Ti:0xbfc2c7};
+const RAD = {Cu:.64,Fe:.63,Mg:.7,Si:.55,Na:.5,Cl:.75,Cs:.85,Zn:.6,S:.7,O:.45,Ca:.7,F:.45,Sr:.8,Ti:.55};
+const AXC = {2:0x38d39f,3:0xffd23f,4:0xff4d6d,6:0xb388ff};
+const LAMBDA = 1.5406; // Cu Kα, Å
+const S = {i:3, cell:true, bonds:true, sup:false, axes:false, mirrors:false, plane:false, spin:true, h:1,k:1,l:1};
+
+// ---------- three setup ----------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x070f26);
+scene.background = BG;
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.01, 50);
+camera.position.set(0.35, 1.5, 0.25);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.2));
+const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(1,3,2); scene.add(dl);
+const HOME = new THREE.Vector3(0, 1.35, -0.7);
+const root = new THREE.Group(); root.position.copy(HOME); scene.add(root);   // grabbed/rotated
+const model = new THREE.Group(); root.add(model);                             // Å units, scaled
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME); controls.enableDamping = true; controls.update();
+
+// ---------- math helpers ----------
+const M = d => d.lattice.map(r=>new THREE.Vector3(...r));            // a,b,c vectors (Å)
+const f2c = (L,f) => L[0].clone().multiplyScalar(f[0]).add(L[1].clone().multiplyScalar(f[1])).add(L[2].clone().multiplyScalar(f[2]));
+function recip(L){ const V=L[0].dot(L[1].clone().cross(L[2]));
+  return [L[1].clone().cross(L[2]).divideScalar(V), L[2].clone().cross(L[0]).divideScalar(V), L[0].clone().cross(L[1]).divideScalar(V)]; }
+function sfactor(d,h,k,l){ let re=0,im=0;
+  d.frac.forEach((f,j)=>{const p=2*Math.PI*(h*f[0]+k*f[1]+l*f[2]); re+=d.Z[j]*Math.cos(p); im+=d.Z[j]*Math.sin(p);});
+  return Math.hypot(re,im); }
+function axisLabel(d,dir,n){ const r=(d.rotoinv||[]).find(x=>Math.abs(Math.abs(new THREE.Vector3(...x.dir).normalize().dot(new THREE.Vector3(...dir).normalize()))-1)<1e-3);
+  if(r && (r.n>n || r.n===3)) return '-'+r.n; return String(n); }
+
+// ---------- build crystal ----------
+const disposeAll = g => { g.traverse(o=>{o.geometry?.dispose(); if(o.material){[].concat(o.material).forEach(m=>{m.map?.dispose();m.dispose();});}}); g.clear(); };
+function textSprite(t, color='#fff'){ const c=document.createElement('canvas'); c.width=128;c.height=64; const x=c.getContext('2d');
+  x.font='700 44px "Red Hat Display",sans-serif'; x.fillStyle=color; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,64,34);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); s.renderOrder=10; return s; }
+
+function build(){
+  disposeAll(model);
+  const d = DATA[S.i], L = M(d), n = S.sup?2:1, eps=1e-3;
+  // atoms incl. boundary images
+  const atoms=[]; const seen=new Set();
+  for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++) d.frac.forEach((f,j)=>{
+    for(let sx=0;sx<2;sx++)for(let sy=0;sy<2;sy++)for(let sz=0;sz<2;sz++){
+      const g=[f[0]+a+sx,f[1]+b+sy,f[2]+c+sz];
+      if(g.some(v=>v>n+eps)) continue;
+      const key=g.map(v=>v.toFixed(3)).join(',')+d.species[j]; if(seen.has(key)) continue; seen.add(key);
+      atoms.push({el:d.species[j], p:f2c(L,g)}); }});
+  const centre = f2c(L,[n/2,n/2,n/2]);
+  const span = Math.max(...L.map(v=>v.length()))*n;
+  const sc = 0.34/span; model.scale.setScalar(sc); model.position.copy(centre).multiplyScalar(-sc);
+  // spheres per element
+  const sg = new THREE.SphereGeometry(1,28,18);
+  for(const el of new Set(atoms.map(a=>a.el))){
+    const list=atoms.filter(a=>a.el===el);
+    const mesh=new THREE.InstancedMesh(sg,new THREE.MeshStandardMaterial({color:COL[el]??0xcccccc,roughness:.35,metalness:.1}),list.length);
+    const m=new THREE.Matrix4(); list.forEach((a,i)=>{m.makeScale(RAD[el],RAD[el],RAD[el]).setPosition(a.p); mesh.setMatrixAt(i,m);});
+    model.add(mesh);
+  }
+  // bonds
+  if(S.bonds){ const bl=[];
+    for(let i=0;i<atoms.length;i++)for(let j=i+1;j<atoms.length;j++){
+      const k=[atoms[i].el,atoms[j].el].sort().join('-'), cut=d.bonds[k]; if(!cut) continue;
+      if(atoms[i].p.distanceTo(atoms[j].p)<cut) bl.push([atoms[i].p,atoms[j].p]); }
+    if(bl.length){ const cg=new THREE.CylinderGeometry(.11,.11,1,10); const mesh=new THREE.InstancedMesh(cg,new THREE.MeshStandardMaterial({color:0xc9d3ee,roughness:.5}),bl.length);
+      const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+      bl.forEach(([p,r],i)=>{const v=r.clone().sub(p); q.setFromUnitVectors(up,v.clone().normalize()); m.compose(p.clone().add(r).multiplyScalar(.5),q,new THREE.Vector3(1,v.length(),1)); mesh.setMatrixAt(i,m);});
+      model.add(mesh);} }
+  // unit cell edges
+  if(S.cell){ const pts=[]; const E=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]];
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++){
+      const o=[a,b,c]; const C=(x,y,z)=>f2c(L,[o[0]+x,o[1]+y,o[2]+z]);
+      [[0,0,0,1,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[1,1,0,0,1,0],[1,1,0,1,0,0],[1,1,0,1,1,1],[1,0,1,0,0,1],[1,0,1,1,1,1],[1,0,1,1,0,0],[0,1,1,1,1,1],[0,1,1,0,0,1],[0,1,1,0,1,0]]
+        .forEach(e=>pts.push(C(e[0],e[1],e[2]),C(e[3],e[4],e[5]))); }
+    model.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75})));
+    // a,b,c labels at the origin cell
+    ['a','b','c'].forEach((t,i)=>{const s=textSprite(t,'#9fb0d9'); s.position.copy(L[i].clone().multiplyScalar(1.08)); s.scale.setScalar(span*.07); model.add(s);}); }
+  // symmetry elements (point-group directions through the centre)
+  if(S.axes){ const len=span*1.55;
+    d.axes.forEach(ax=>{ const dir=new THREE.Vector3(...ax.dir).normalize(), lab=axisLabel(d,ax.dir,ax.n);
+      const g=new THREE.Group(); const col=AXC[ax.n]??0xffffff;
+      const rod=new THREE.Mesh(new THREE.CylinderGeometry(span*.006,span*.006,len,8),new THREE.MeshBasicMaterial({color:col})); g.add(rod);
+      const seg = ax.n===2?24:ax.n; const mk=new THREE.CylinderGeometry(span*.035,span*.035,span*.012,seg);
+      [1,-1].forEach(sg=>{const t=new THREE.Mesh(mk,new THREE.MeshBasicMaterial({color:col})); if(ax.n===2) t.scale.set(1,1,.45); t.position.y=sg*len/2; g.add(t);});
+      const s=textSprite(lab,'#'+col.toString(16).padStart(6,'0')); s.position.y=len/2+span*.07; s.scale.setScalar(span*.09); g.add(s);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); g.position.copy(centre); model.add(g); });
+    if(d.inversion){ const s=new THREE.Mesh(new THREE.SphereGeometry(span*.025,16,12),new THREE.MeshBasicMaterial({color:0xffffff})); s.position.copy(centre); model.add(s);} }
+  if(S.mirrors){ d.mirrors.forEach(nv=>{ const p=new THREE.Mesh(new THREE.PlaneGeometry(span*1.25,span*1.25),
+      new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
+    p.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...nv).normalize()); p.position.copy(centre); model.add(p); }); }
+  // Miller planes hx+ky+lz=m clipped to the (super)cell
+  if(S.plane && (S.h||S.k||S.l)){ const hk=[S.h,S.k,S.l];
+    const corners=[]; for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++) corners.push([x*n,y*n,z*n]);
+    const val=f=>hk[0]*f[0]+hk[1]*f[1]+hk[2]*f[2]; const vs=corners.map(val); const lo=Math.min(...vs), hi=Math.max(...vs);
+    const edges=[]; corners.forEach((p,i)=>corners.forEach((q,j)=>{ if(j>i && [0,1,2].filter(t=>p[t]!==q[t]).length===1) edges.push([p,q]); }));
+    for(let m=Math.ceil(lo);m<=Math.floor(hi);m++){
+      const P=[]; edges.forEach(([p,q])=>{const a=val(p)-m,b=val(q)-m; if(a===0)P.push(p); if(a*b<0){const t=a/(a-b); P.push(p.map((v,i)=>v+(q[i]-v)*t));}});
+      const uniq=[]; P.forEach(p=>{if(!uniq.some(u=>u.every((v,i)=>Math.abs(v-p[i])<1e-6)))uniq.push(p);}); if(uniq.length<3) continue;
+      const C=uniq.map(f=>f2c(L,f)); const cen=C.reduce((s,v)=>s.add(v),new THREE.Vector3()).divideScalar(C.length);
+      const nrm=new THREE.Vector3().subVectors(C[1],C[0]).cross(new THREE.Vector3().subVectors(C[2],C[0])).normalize();
+      const u=new THREE.Vector3().subVectors(C[0],cen).normalize(), w=nrm.clone().cross(u);
+      C.sort((A,B)=>Math.atan2(A.clone().sub(cen).dot(w),A.clone().sub(cen).dot(u))-Math.atan2(B.clone().sub(cen).dot(w),B.clone().sub(cen).dot(u)));
+      const pos=[]; for(let i=1;i<C.length-1;i++) pos.push(...C[0].toArray(),...C[i].toArray(),...C[i+1].toArray());
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      model.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xe0115f,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false})));
+      model.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(C),new THREE.LineBasicMaterial({color:0xff5c93}))); } }
+}
+
+// ---------- panel model (shared by HTML and in-VR canvas) ----------
+function info(){ const d=DATA[S.i], L=M(d), R=recip(L), {h,k,l}=S;
+  const G=R[0].clone().multiplyScalar(h).add(R[1].clone().multiplyScalar(k)).add(R[2].clone().multiplyScalar(l)).length();
+  const dsp = G? 1/G : 0, F = G? sfactor(d,h,k,l):0, Fmax=d.Z.reduce((a,b)=>a+b,0);
+  const s = LAMBDA/(2*dsp); const tth = G && s<=1 ? (2*Math.asin(s)*180/Math.PI).toFixed(2)+'°' : '관측 불가';
+  const hex = d.system==='육방정' ? ` = (${h} ${k} ${-(h+k)} ${l})` : '';
+  return {d, dsp, F, Fmax, tth, hex, ext: G && F<1e-3*Fmax}; }
+const MODEL = () => [
+  {sec:'물질', grid:3, items:DATA.map((d,i)=>({id:'m'+i,label:d.key,on:S.i===i,act:()=>{S.i=i; if(DATA[i].system==='육방정'){S.h=0;S.k=0;S.l=1;}}}))},
+  {sec:'보기', grid:3, items:[['cell','단위격자'],['bonds','결합'],['sup','2×2×2'],['spin','자동회전']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
+  {sec:'대칭 요소 (점군)', grid:3, items:[['axes','회전축'],['mirrors','거울면']].map(([k,t])=>({id:k,label:t,on:S[k],act:()=>S[k]=!S[k]}))},
+  {sec:'Miller 면 · 구조인자', grid:7, items:[{id:'plane',label:'면 표시',on:S.plane,act:()=>S.plane=!S.plane},
+    ...['h','k','l'].flatMap(c=>[{id:c+'-',label:c+'−',act:()=>{S[c]=Math.max(-3,S[c]-1);S.plane=true;}},{id:c+'+',label:c+'+',act:()=>{S[c]=Math.min(3,S[c]+1);S.plane=true;}}])]},
+];
+const fmt = n => n<0 ? '̅'+(-n) : String(n);
+function infoLines(){ const I=info(), d=I.d;
+  return { head:`${d.name}`, sub:`${d.formula} · ${d.mp} · ${d.source}`,
+    kv:[['공간군',`${d.spacegroup} (#${d.sg_number})`],['점군',d.pointgroup],['결정계',d.system],['격자상수',`a=${d.abc[0]} b=${d.abc[1]} c=${d.abc[2]} Å`],['각',d.angles.join('°, ')+'°']],
+    hkl:`(${S.h} ${S.k} ${S.l})${I.hex}`,
+    res: I.dsp ? `d = ${I.dsp.toFixed(3)} Å · 2θ(Cu Kα) = ${I.tth}` : '(000)은 면이 아님',
+    F: I.dsp ? (I.ext ? `|F| ≈ 0 → 소멸 (회절 안 됨)` : `|F| = ${I.F.toFixed(1)} → 회절 허용`) : '',
+    desc:d.desc, topics:d.topics }; }
+
+// HTML renderer
+const panel=document.getElementById('panel');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderHTML(){ const T=infoLines();
+  panel.innerHTML = MODEL().map((s,si)=>`<div class="sec">${s.sec}</div>`+(s.grid===7
+    ? `<div class="row">${s.items.map(b=>`<button data-b="${b.id}" class="${b.on?'on':''}">${esc(b.label)}</button>`).join('')}<span class="hkl">${esc(T.hkl)}</span></div>`
+    : `<div class="grid">${s.items.map(b=>`<button data-b="${b.id}" class="${b.on?'on':''}">${esc(b.label)}</button>`).join('')}</div>`)).join('')
+  + `<div class="info"><b>${esc(T.head)}</b><div class="sub" style="margin:0 0 6px">${esc(T.sub)}</div>
+     <div class="kv">${T.kv.map(([a,b])=>`<span>${a}</span><span>${esc(b)}</span>`).join('')}</div>
+     <div style="margin-top:8px">${esc(T.res)}<br><span class="res">${esc(T.F)}</span></div>
+     <p style="margin:8px 0 0">${esc(T.desc)}</p><ul>${T.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+     <div class="hint">대칭 요소는 점군(거시적 대칭)의 방향을 단위격자 중심에 표시합니다. 구조인자는 원자산란인자를 원자번호 Z로 근사.</div></div>`; }
+panel.addEventListener('click',e=>{const b=e.target.closest('button'); if(b) press(b.dataset.b);});
+function press(id){ for(const s of MODEL()) for(const b of s.items) if(b.id===id){ b.act(); build(); renderHTML(); drawVR(); return; } }
+
+// In-VR canvas panel
+const PW=1024, PH=1600; const pc=document.createElement('canvas'); pc.width=PW; pc.height=PH; const px=pc.getContext('2d');
+const ptex=new THREE.CanvasTexture(pc); ptex.colorSpace=THREE.SRGBColorSpace;
+const vrPanel=new THREE.Mesh(new THREE.PlaneGeometry(.42,.42*PH/PW),new THREE.MeshBasicMaterial({map:ptex,transparent:true}));
+vrPanel.position.set(-.52,1.38,-.55); vrPanel.rotation.y=.55; vrPanel.visible=false; scene.add(vrPanel);
+let hits=[];
+function wrap(t,x,y,w,lh){ let line=''; for(const ch of t){ if(px.measureText(line+ch).width>w){px.fillText(line,x,y);y+=lh;line=ch;} else line+=ch; } px.fillText(line,x,y); return y+lh; }
+function drawVR(){ const F='"Noto Sans KR",sans-serif'; hits=[];
+  px.clearRect(0,0,PW,PH); px.fillStyle='rgba(11,31,75,.94)'; px.beginPath(); px.roundRect(0,0,PW,PH,36); px.fill();
+  px.fillStyle='#fff'; px.font=`700 54px "Red Hat Display",${F}`; px.fillText('Crystal XR',40,80);
+  let y=120;
+  for(const s of MODEL()){ px.fillStyle='#9fb0d9'; px.font=`700 30px ${F}`; px.fillText(s.sec,40,y+30); y+=46;
+    const cols = s.grid===7?7:s.grid, gap=12, bw=(PW-80-gap*(cols-1))/cols, bh=s.grid===7?70:72;
+    s.items.forEach((b,i)=>{ const c=i%cols, r=Math.floor(i/cols), x=40+c*(bw+gap), yy=y+r*(bh+gap);
+      px.fillStyle=b.on?'#ffffff':'rgba(255,255,255,.1)'; px.beginPath(); px.roundRect(x,yy,bw,bh,14); px.fill();
+      px.fillStyle=b.on?'#0b1f4b':'#eef2ff'; px.font=`700 ${s.grid===7?30:32}px ${F}`; px.textAlign='center'; px.fillText(b.label,x+bw/2,yy+bh/2+11); px.textAlign='left';
+      hits.push({id:b.id,x,y:yy,w:bw,h:bh}); });
+    y += Math.ceil(s.items.length/cols)*(bh+gap)+8; }
+  const T=infoLines(); px.fillStyle='#fff'; px.font=`700 40px ${F}`; px.fillText(T.hkl,40,y+40); y+=60;
+  px.font=`32px ${F}`; px.fillText(T.res,40,y+30); y+=44; px.fillStyle='#ff5c93'; px.font=`700 34px ${F}`; px.fillText(T.F,40,y+30); y+=60;
+  px.fillStyle='#fff'; px.font=`700 40px ${F}`; px.fillText(T.head,40,y+36); y+=50;
+  px.fillStyle='#9fb0d9'; px.font=`28px ${F}`; px.fillText(T.sub,40,y+28); y+=44;
+  px.fillStyle='#eef2ff'; px.font=`30px ${F}`; T.kv.slice(0,3).forEach(([a,b])=>{px.fillText(`${a}  ${b}`,40,y+30); y+=42;});
+  y=wrap(T.desc,40,y+40,PW-80,40);
+  ptex.needsUpdate=true; }
+
+// ---------- XR ----------
+const bvr=document.getElementById('bvr'), bar=document.getElementById('bar');
+let session=null;
+async function setupXR(){ if(!navigator.xr){bvr.textContent='WebXR 미지원'; return;}
+  if(await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false)) bvr.disabled=false;
+  if(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)) bar.disabled=false; }
+async function start(mode){ if(session){session.end();return;}
+  try{ session = await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
+    renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(session);
+    scene.background = mode==='immersive-ar' ? null : BG; vrPanel.visible=true; root.position.copy(HOME); drawVR();
+    session.addEventListener('end',()=>{session=null; scene.background=BG; vrPanel.visible=false; scene.attach(root);});
+  }catch(e){ session=null; bvr.textContent='XR 시작 실패'; console.error(e); } }
+bvr.onclick=()=>start('immersive-vr'); bar.onclick=()=>start('immersive-ar');
+
+const ray=new THREE.Raycaster(); const tmp=new THREE.Matrix4();
+const cmf=new XRControllerModelFactory();
+for(let i=0;i<2;i++){
+  const c=renderer.xr.getController(i); scene.add(c);
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));
+  line.scale.z=2; c.add(line);
+  c.addEventListener('connected',e=>{c.userData.gp=e.data.gamepad;});
+  c.addEventListener('select',()=>{ tmp.identity().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
+    const h=ray.intersectObject(vrPanel)[0]; if(!h) return; const X=h.uv.x*PW, Y=(1-h.uv.y)*PH;
+    const b=hits.find(b=>X>=b.x&&X<=b.x+b.w&&Y>=b.y&&Y<=b.y+b.h); if(b) press(b.id); });
+  c.addEventListener('squeezestart',()=>{ c.attach(root); c.userData.grab=true; });
+  c.addEventListener('squeezeend',()=>{ if(c.userData.grab){ scene.attach(root); c.userData.grab=false; } });
+  const g=renderer.xr.getControllerGrip(i); g.add(cmf.createControllerModel(g)); scene.add(g);
+}
+
+// ---------- loop ----------
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{ const dt=clock.getDelta();
+  const grabbed=[0,1].some(i=>renderer.xr.getController(i).userData.grab);
+  if(S.spin && !grabbed) root.rotateY(dt*0.35);
+  if(session) for(let i=0;i<2;i++){ const gp=renderer.xr.getController(i).userData.gp; if(!gp||gp.axes.length<4) continue;
+    const x=gp.axes[2], y=gp.axes[3]; if(Math.abs(x)>.2) root.rotateY(x*dt*2); if(Math.abs(y)>.2) root.scale.multiplyScalar(1-y*dt); }
+  else controls.update();
+  renderer.render(scene,camera); });
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+build(); renderHTML(); setupXR(); document.fonts?.ready.then(drawVR); drawVR();
+window.__S=S; window.__press=press; window.__pc=pc;
+}
+</script>
+</body>
+</html>
