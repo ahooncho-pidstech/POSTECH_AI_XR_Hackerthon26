@@ -36,7 +36,7 @@ await esbuild.build({ entryPoints: [path.join(HERE, 'uikit-entry.js')], bundle: 
   logLevel: 'warning' });
 
 // 3) 웹 화면용 아이콘 (lucide, ISC): 이름 → <svg> 안쪽 내용
-const ICONS = ['mic', 'square', 'send', 'volume-2', 'volume-x', 'rotate-ccw', 'glasses', 'scan-eye', 'upload', 'box', 'atom',
+const ICONS = ['sliders-horizontal', 'ellipsis', 'eye', 'ruler', 'mic', 'square', 'send', 'volume-2', 'volume-x', 'rotate-ccw', 'glasses', 'scan-eye', 'upload', 'box', 'atom',
   'layers', 'grid-3x3', 'link', 'rotate-3d', 'axis-3d', 'flip-horizontal-2', 'graduation-cap', 'flask-conical', 'sparkles',
   'chart-column', 'info', 'list', 'chevron-up', 'chevron-down', 'chevron-right', 'x', 'plus', 'minus', 'search', 'circle-dashed',
   'layers-2', 'file-up', 'wand-sparkles', 'book-open', 'refresh-cw', 'play', 'pause', 'message-square', 'triangle-alert', 'check',
@@ -57,6 +57,19 @@ fs.rmSync(FD, { recursive: true, force: true }); fs.mkdirSync(path.join(FD, 'wof
 for (const f of fs.readdirSync(path.join(PD, 'woff2-dynamic-subset'))) fs.copyFileSync(path.join(PD, 'woff2-dynamic-subset', f), path.join(FD, 'woff2-dynamic-subset', f));
 fs.copyFileSync(path.join(PD, 'pretendardvariable-dynamic-subset.css'), path.join(FD, 'pretendardvariable-dynamic-subset.css'));
 fs.copyFileSync(path.join(NM, 'pretendard', 'dist', 'LICENSE.txt'), path.join(FD, 'LICENSE.txt'));
+
+// 5) STIX Two Text 웹폰트 (OFL): 과학 학술지 조판 글꼴. 화학식·공간군·Miller 지수·수식 기호에만 쓴다 (app.css의 --sci)
+const SX = path.join(NM, '@fontsource', 'stix-two-text'), SD = path.join(V, 'stix');
+fs.rmSync(SD, { recursive: true, force: true }); fs.mkdirSync(SD, { recursive: true });
+let css = '/* STIX Two Text (OFL) — @fontsource/stix-two-text에서 라틴·그리스 부분만 */\n';
+for (const [w, st] of [[400, 'normal'], [400, 'italic'], [600, 'normal'], [600, 'italic']]) for (const sub of ['latin', 'greek']) {
+  const f = `stix-two-text-${sub}-${w}-${st}.woff2`; fs.copyFileSync(path.join(SX, 'files', f), path.join(SD, f));
+  const all = fs.readFileSync(path.join(SX, `${w}${st === 'italic' ? '-italic' : ''}.css`), 'utf8');
+  const range = new RegExp(`stix-two-text-${sub}-${w}-${st} \\*/[^}]*?unicode-range:\\s*([^;]+);`).exec(all)[1];
+  css += `@font-face{font-family:'STIX Two Text';font-style:${st};font-weight:${w};font-display:swap;src:url(./${f}) format('woff2');unicode-range:${range}}\n`;
+}
+fs.writeFileSync(path.join(SD, 'stix.css'), css);
+fs.copyFileSync(path.join(SX, 'LICENSE'), path.join(SD, 'LICENSE.txt'));
 
 const size = p => (fs.statSync(p).size / 1024).toFixed(0) + ' KB';
 console.log('three.core', size(path.join(V, 'three/build/three.core.js')), '· three.module', size(path.join(V, 'three/build/three.module.js')),

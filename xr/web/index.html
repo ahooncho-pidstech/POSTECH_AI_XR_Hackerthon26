@@ -9,51 +9,49 @@
 <link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="app.css">
+<link rel="preload" href="vendor/stix/stix-two-text-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="presets.json" as="fetch" crossorigin>
 </head>
 <body data-sheet="ai">
 <div id="app">
   <header id="top">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff" stroke="#d9dde3"/><path d="M16 3.6 27.1 10v12.8L16 29.2 4.9 22.8V10z" fill="none" stroke="#15181d" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 16.4 27.1 10M16 16.4v12.8M16 16.4 4.9 10" stroke="#15181d" stroke-opacity=".38" stroke-width="1.4"/><circle cx="16" cy="16.4" r="3.4" fill="#d6336c"/><circle cx="16" cy="3.6" r="2" fill="#15181d"/><circle cx="4.9" cy="22.8" r="2" fill="#15181d"/><circle cx="27.1" cy="22.8" r="2" fill="#15181d"/></svg>
-      <b>Crystal XR</b><small id="subtitle"></small>
+      <img class="logo" src="icons/logo.svg" alt="" width="26" height="26">
+      <b>Crystal XR</b>
     </div>
     <div class="seg" id="modeSeg" role="tablist" aria-label="사용 모드"></div>
     <div class="spacer"></div>
-    <span id="srv" class="srv" title="AI 서버 연결 상태"><span class="dot"></span><span class="txt">연결 확인 중</span></span>
+    <span id="srv" class="srv"><span class="dot"></span><span class="txt"></span></span>
     <button id="bar" class="btn" data-act="ar" disabled title="패스스루(현실 위)로 띄우기 — Quest·Android"><span class="ic"></span><span class="txt">AR</span></button>
     <button id="bvr" class="btn primary" data-act="vr" disabled><span class="ic"></span><span class="txt">VR</span></button>
   </header>
 
   <nav id="sheetTabs" class="tabs" aria-label="패널"></nav>
 
-  <aside id="left" class="side">
-    <nav class="tabs" id="leftTabs" aria-label="왼쪽 패널"></nav>
-    <div class="scroll">
-      <section class="pg" id="pg-lib"></section>
-      <section class="pg" id="pg-info" hidden></section>
-      <section class="pg" id="pg-xrd" hidden></section>
-    </div>
+  <aside id="left" class="side" aria-label="구조 목록">
+    <div class="phead" id="libHead"></div>
+    <div class="scroll"><section id="pg-lib"></section></div>
   </aside>
 
   <main id="viewport" aria-label="3D 결정 구조">
-    <div id="vbar"><div id="title"></div><div id="tools" role="toolbar" aria-label="보기 옵션"></div></div>
+    <div id="vbar"><div id="title"></div><div id="tools" role="toolbar" aria-label="보기"></div></div>
     <div id="stage"><div id="loading">불러오는 중…</div><div id="legend" aria-hidden="true"></div><div id="dropHint">놓으면 구조 파일을 엽니다</div><div id="toast" role="alert"></div></div>
     <div id="drawer" hidden></div>
     <div id="status" aria-live="polite"></div>
   </main>
 
-  <aside id="right" class="side" aria-label="AI 조교">
-    <div class="ai-head"></div>
-    <div class="scroll" id="aiScroll"><div id="aiBody"></div></div>
-    <div class="composer">
+  <aside id="right" class="side">
+    <nav class="tabs" id="rightTabs" aria-label="오른쪽 패널"></nav>
+    <div class="pane" id="pane-ai">
+      <div class="scroll" id="aiScroll"><div id="aiBody"></div></div>
       <form class="ask" id="askForm" autocomplete="off">
         <input id="q" enterkeyhint="send" aria-label="질문 입력">
-        <span id="askTools"></span>
+        <button class="ib" id="mic" type="button" aria-label="말로 묻기"></button>
         <button class="ib" id="send" type="submit" aria-label="보내기"></button>
       </form>
-      <button class="mic" id="mic" type="button"></button>
     </div>
+    <div class="pane scroll" id="pane-info" hidden><section id="pg-info"></section></div>
+    <div class="pane scroll" id="pane-xrd" hidden><section id="pg-xrd"></section></div>
   </aside>
 </div>
 <input type="file" id="file" accept=".cif,.vasp,.xyz,.poscar,.contcar,POSCAR,CONTCAR" hidden>

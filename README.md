@@ -130,6 +130,6 @@ ngrok 설정과 APK 빌드 방법은 [`xr/README.md`](xr/README.md)를 보세요
 
 - 에이전트의 프롬프트·도구는 `front.py`의 `SYSTEM`/`TOOLS`에 있고, XR 서버는 이를 `xr/server.py`의 `XR_SYSTEM`/`XR_TOOLS`로 **덮어씁니다**. XR 동작을 바꾸려면 `server.py` 쪽을 고치세요.
 - `crystal.py`가 만드는 구조 데이터 형식은 `xr/web/js/`와 `presets.json`이 그대로 씁니다. 형식을 바꾸면 양쪽을 같이 고치세요 (`docs/api.md`).
-- 화면 문구(수업 시나리오, 예시 질문, 부제)는 `xr/web/js/content.js`, 색·간격은 `xr/web/app.css` 맨 위 변수에 있습니다 (`docs/design.md`).
+- 화면 문구(수업 시나리오, 예시 질문, 첫 안내)는 `xr/web/js/content.js`, 색·간격은 `xr/web/app.css` 맨 위 변수에 있습니다 (`docs/design.md`).
 - 웹앱 기본 파일을 바꿨는데 Quest에서 옛 화면이 보이면 `xr/web/sw.js`의 `CACHE` 이름을 올리세요 (서비스워커 캐시).
 - 에이전트 규칙: 숫자는 도구 결과에서만, MP 값은 DFT 계산값임을 밝히기, 격자상수는 conventional 셀 기준, 음성으로 읽히므로 짧게·마크다운 없이.

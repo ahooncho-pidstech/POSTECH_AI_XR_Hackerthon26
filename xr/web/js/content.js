@@ -1,8 +1,6 @@
 // 수업 시나리오·예시 질문·연구 도구 목록. 화면 문구를 바꾸려면 여기만 고치면 된다.
 // lesson.open: 서버 없이 바로 적용되는 화면 상태 (key = presets.json의 key)
 
-export const SUBTITLE = 'AI와 함께 원자 구조를 손으로 — 수업에서 연구까지';
-
 export const LESSONS = [
   { id: 'fcc-bcc', tag: '소재구조론 · X선 회절', title: 'FCC와 BCC의 소멸 규칙',
     line: '구리(FCC)의 XRD에 (100)이 없는 이유를 면과 구조인자로 확인',
@@ -31,17 +29,7 @@ export const EXAMPLES = {
   research: ['Si에 P 하나 도핑해줘', 'TiO₂에 산소 공공 만들어줘', 'Pt(111) 표면에 CO 올려줘', '꼬인 이중층 그래핀 매직각으로'],
 };
 
-// 연구 모드 '만들기': 누르면 입력창에 문장을 채운다 (원소·면은 고쳐서 보내기)
-export const BUILD_ACTIONS = [
-  { icon: 'atom', label: '치환 도핑', text: '지금 구조에 P 하나 치환 도핑해줘' },
-  { icon: 'circle-dashed', label: '공공 만들기', text: '지금 구조에 산소 공공 하나 만들어줘' },
-  { icon: 'layers-2', label: '표면 슬랩', text: '(111) 표면 슬랩 만들고 CO 올려줘' },
-  { icon: 'grid-3x3', label: '초격자', text: '2×2×2 초격자 만들어줘' },
-  { icon: 'chart-column', label: 'XRD 계산', text: '이 구조 XRD 보여줘' },
-  { icon: 'blend', label: '모아레', text: '꼬인 이중층 그래핀 5도로 보여줘' },
-];
-
 export const WELCOME = {
-  class: '물질 이름을 말하거나 입력해 보세요. ‘구조’에 있는 수업 시나리오를 눌러도 됩니다.',
-  research: '구조 파일(CIF·POSCAR·XYZ)을 올리거나, "Si에 P 도핑해줘"처럼 말하면 결함·표면 모델을 만들어 줍니다.',
+  class: '물질 이름이나 궁금한 점을 말하거나 입력하세요. 구조가 3D로 뜨고, 이어지는 질문에 따라 보기가 바뀝니다.',
+  research: '구조 파일을 열거나, 만들 모델을 말하세요. 치환·공공·표면 슬랩·흡착·초격자·모아레를 만들 수 있습니다.',
 };

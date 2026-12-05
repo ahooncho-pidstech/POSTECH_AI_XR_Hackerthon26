@@ -102,7 +102,7 @@ const nameParts = n => { const m = /^(.*?)\s*\((.*)\)\s*$/.exec(n || ''); return
 // 목록·제목에 쓰는 이름: { f: 화학식, sub: 한 줄 설명(평문), subHTML }
 export function label(d) {
   const k = kindOf(d), ex = d.extra || {};
-  if (k === 'moire') { const m = ex.moire; return { f: '그래핀 이중층', fHTML: '그래핀 이중층', sub: `꼬인 이중층 · a = ${m.a} Å`, subHTML: `꼬인 이중층 · <i>a</i> = ${m.a} Å` }; }
+  if (k === 'moire') { const m = ex.moire; return { f: '그래핀 이중층', fHTML: '<span class="ko">그래핀 이중층</span>', sub: `꼬인 이중층 · a = ${m.a} Å`, subHTML: `꼬인 이중층 · <i>a</i> = ${m.a} Å` }; }
   const fH = formulaHTML(d.formula), fT = formulaText(d.formula);
   if (k === 'defect') {
     const tag = (c, h) => c.kind === '치환' ? (h ? `${esc(c.new)}<sub>${esc(c.element)}</sub>` : `${c.new}(${c.element} 자리)`) : (h ? `V<sub>${esc(c.element)}</sub>` : `${c.element} 공공`);
@@ -114,7 +114,7 @@ export function label(d) {
   if (k === 'slab' && ex.slab) {
     const s = ex.slab, host = (d.name || '').split('(')[0].trim() || d.formula;
     const t = `${host}(${s.miller.join('')}) 슬랩 · ${s.layers}층` + (s.adsorbate ? ` + ${s.adsorbate}` : '');
-    return { f: t, fHTML: `${formulaHTML(host)}(${s.miller.join('')}) 슬랩`, sub: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${s.adsorbate} ${SITE[s.site] || s.site} 흡착` : ''),
+    return { f: t, fHTML: `${formulaHTML(host)}(${s.miller.join('')}) <span class="ko">슬랩</span>`, sub: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${s.adsorbate} ${SITE[s.site] || s.site} 흡착` : ''),
       subHTML: `${s.layers}층 · 진공 ${s.vacuum} Å` + (s.adsorbate ? ` · ${formulaHTML(s.adsorbate)} ${SITE[s.site] || s.site} 흡착` : '') };
   }
   if (k === 'upload') return { f: fT, fHTML: fH, sub: (d.source || '').replace(/^업로드:\s*/, '') || '올린 파일', subHTML: esc((d.source || '').replace(/^업로드:\s*/, '') || '올린 파일') };
