@@ -182,11 +182,13 @@ function laySAED(m, sel, w, h, th, o) {
 // ---------- EELS ----------
 // 흡수단은 서로 수천 eV 떨어져 있어 한 축에 두면 모양이 안 보인다 → 흡수단마다 작은 그래프(각자 에너지 축), 사이에 축 끊김 표시.
 // 저손실은 자유전자(Drude) 모형 곡선을 점선으로 그려 계산값이 아니라 추정임을 드러낸다.
-function layEELS(m, sel, w, h, th) {
-  const it = [], fs = th.fs, E = m.edges || [], top = 30 * fs, y0 = h - 32 * fs, gap = 22, x0 = 10, x1 = w - 10;
-  const lowW = E.length ? Math.max(110, Math.min(170, (x1 - x0) * .28)) : Math.min(220, (x1 - x0) * .4);
-  const panels = [{ low: true, x: x0, w: lowW }];
-  const coreX = x0 + lowW + gap, coreW = x1 - coreX;
+// only: 그래프 하나만 크게 ('low' = 저손실, 'O K' = 그 흡수단). Quest 패널은 칩으로 하나씩 본다
+function layEELS(m, sel, w, h, th, only) {
+  const it = [], fs = th.fs, top = 30 * fs, y0 = h - 32 * fs, gap = 22, x0 = 10, x1 = w - 10;
+  const showLow = !only || only === 'low', E = !only ? (m.edges || []) : only === 'low' ? [] : (m.edges || []).filter(e => `${e.el} ${e.edge}` === only);
+  const lowW = !showLow ? 0 : only ? x1 - x0 : E.length ? Math.max(110, Math.min(170, (x1 - x0) * .28)) : Math.min(220, (x1 - x0) * .4);
+  const panels = showLow ? [{ low: true, x: x0, w: lowW }] : [];
+  const coreX = showLow ? x0 + lowW + gap : x0, coreW = x1 - coreX;
   E.forEach((e, i) => { const pw = (coreW - gap * (E.length - 1)) / E.length; panels.push({ e, x: coreX + i * (pw + gap), w: pw }); });
   const tick = (px, py) => P([[px, py], [px, py + 4]], { stroke: th.ink, sw: 1 });
   const axis = (p, lo, hi, nTick) => {
@@ -200,7 +202,7 @@ function layEELS(m, sel, w, h, th) {
   };
   const Y = v => y0 - Math.min(1.05, v) * (y0 - top);
   // 저손실
-  {
+  if (showLow) {
     const p = panels[0], Ep = m.plasmon?.E_eV || 15, hi = Math.ceil(Math.max(30, Ep * 2.2) / 10) * 10, { X, out } = axis(p, 0, hi, p.w / 45), G = Ep * .3;
     it.push(...out);
     const loss = e => e * Ep * Ep * G / ((e * e - Ep * Ep) ** 2 + e * e * G * G), lmax = loss(Ep), pts = [];
@@ -213,7 +215,7 @@ function layEELS(m, sel, w, h, th) {
     it.push(T(p.x, 13 * fs, '플라즈몬', { size: 12 * fs, fill: th.ink, weight: 600 }));
   }
   // 코어 손실 (흡수단마다)
-  for (const p of panels.slice(1)) {
+  for (const p of panels.filter(q => !q.low)) {
     const e = p.e, lo = e.x[0], hi = e.x[e.x.length - 1], on = sel?.el === e.el, { X, out } = axis(p, lo, hi, Math.max(2, p.w / 55));
     const col = on ? th.acc : th.ink, items = [...out];
     items.push(P([[X(e.onset_eV), y0], [X(e.onset_eV), top - 4]], { stroke: on ? th.acc : th.t3, sw: 1, dash: '2 3' }));
@@ -225,7 +227,7 @@ function layEELS(m, sel, w, h, th) {
   }
   // 축 끊김 (//)
   panels.slice(1).forEach(p => { const bx = p.x - gap / 2; for (const d of [-2.5, 2.5]) it.push(P([[bx + d - 2.5, y0 + 4], [bx + d + 2.5, y0 - 4]], { stroke: th.t3, sw: 1 })); });
-  if (!E.length) {
+  if (!E.length && !only) {
     const cxm = (coreX + x1) / 2;
     it.push(T(cxm, (top + y0) / 2 - 6, '흡수단 데이터가 없습니다', { size: 12 * fs, fill: th.t3, anchor: 'middle' }));
     if (m.missing?.length) it.push(T(cxm, (top + y0) / 2 + 12 * fs, m.missing.join(', '), { size: 12 * fs, fill: th.t3, anchor: 'middle', sci: true }));
@@ -348,7 +350,7 @@ export function svgSEM(m, sel, { w = 520, h = 300, hex } = {}) {
 // opts.lw: 논리 폭(글자·선 굵기 기준). 표시 폭보다 작게 주면 글자가 그만큼 커진다 (VR 패널)
 export function canvasChart(kind, m, sel, w, h, opts = {}) {
   const lw0 = opts.lw || Math.min(w, 600), k = w / lw0, lw = lw0, lh = h / k;
-  const items = kind === 'saed' ? laySAED(m, sel, lw, lh, DARK, opts) : kind === 'eels' ? layEELS(m, sel, lw, lh, DARK)
+  const items = kind === 'saed' ? laySAED(m, sel, lw, lh, DARK, opts) : kind === 'eels' ? layEELS(m, sel, lw, lh, DARK, opts.only)
     : kind === 'sem' ? laySEM(m, sel, lw, lh, DARK, opts) : null;
   const text = items ? null : (m?.note || '표시할 수 없습니다');
   const out = toCanvas(items || [T(lw / 2, lh / 2, text.length > 60 ? text.slice(0, 58) + '…' : text, { size: 13, fill: DARK.t2, anchor: 'middle' })], lw, lh, k, DARK.bg);

@@ -507,6 +507,27 @@ function calcCard(P, d) {
   P.add(btn(t.title, () => calc.setCalc(null), { Icon: ChevronLeft, variant: 'tertiary', alignSelf: 'flex-start', marginLeft: -12 }));
   VR_BODY[t.key](P, d);
 }
+// 선 그래프 하나 (캔버스 그림): 바닥선 하나, 눈금 글자 14, 선 2, 고른 점·눈금은 분홍. 계산 탭 g(r)·포논 상태밀도
+// o = { xs, ys, x0, x1, step, H, mark: {x, y, label}, ticks: [{x, on}], fill }
+function lineChart(o) {
+  const W = CW, H = o.H || 150, K = 2, cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K;
+  const g = cv.getContext('2d'); g.scale(K, K);
+  const L = 18, R = W - 18, base = H - (o.ticks ? 48 : 30), top = 26;
+  const X = v => L + (v - o.x0) / (o.x1 - o.x0) * (R - L), m = Math.max(...o.ys.filter((_, i) => o.xs[i] <= o.x1)) || 1, Y = v => base - v / m * (base - top);
+  g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, base + .5); g.lineTo(R, base + .5); g.stroke();
+  const pts = o.xs.map((x, i) => [x, o.ys[i]]).filter(([x]) => x >= o.x0 && x <= o.x1);
+  if (o.fill) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(X(pts[0][0]), base); pts.forEach(([x, y]) => g.lineTo(X(x), Y(y))); g.lineTo(X(pts[pts.length - 1][0]), base); g.fill(); }
+  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.stroke();
+  g.font = '14px Pretendard, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.55)'; g.textAlign = 'center';
+  for (let v = Math.ceil(o.x0 / o.step) * o.step; v <= o.x1 + 1e-9; v += o.step) g.fillText(String(+v.toFixed(2)), X(v), H - 8);
+  for (const t of o.ticks || []) { g.fillStyle = t.on ? '#ff8ab4' : 'rgba(255,255,255,0.6)'; g.fillRect(X(t.x) - (t.on ? 2 : 1.5), base + 7, t.on ? 4 : 3, 12); }
+  if (o.mark) { const mx = X(o.mark.x), my = Y(o.mark.y); g.fillStyle = '#ff8ab4'; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill();
+    g.font = '600 14px Pretendard, sans-serif'; g.textAlign = mx > W * .6 ? 'right' : 'left'; g.fillText(o.mark.label, mx + (mx > W * .6 ? -10 : 10), my + 5); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return new UI.Container({ width: W, height: H, flexShrink: 0 }).add(new UI.Image({ src: tex, width: W, height: H }));
+}
+const axTitle = t => txt(t, { fontSize: 14, color: T3, alignSelf: 'flex-end', marginTop: -6, paddingRight: 18 });
+let grPair = {};   // 물질별로 고른 g(r) 짝
 const VR_BODY = {
   anal(P, d) {
     const an = ANAL[d.mp];
@@ -515,6 +536,19 @@ const VR_BODY = {
     P.add(row({ gap: 6, flexWrap: 'wrap' }, ...calc.colorModes(an).map(([k, l]) => btn(l, () => calc.setColor(k), { on: S.colorBy === k, size: 'sm' }))));
     const dim = (an.units?.label || '').replace(/·/g, ' ') + (an.units?.layers ? `, ${an.units.layers.axis}축 층 사이 ${an.units.layers.gap} Å` : '');
     if (dim) P.add(txt(dim, { fontSize: 15, color: T2 }));
+    // 짝 거리 분포 g(r): 선 여러 개를 겹치지 않고 칩으로 한 쌍씩
+    const rdf = an.rdf;
+    if (rdf?.r?.length) {
+      const pairs = Object.keys(rdf.partial || {}), pk = pairs.includes(grPair[d.mp]) ? grPair[d.mp] : (an.bonds?.[0]?.pair && pairs.includes(an.bonds[0].pair) ? an.bonds[0].pair : 'all');
+      P.add(row({ gap: 6, flexWrap: 'wrap' }, txt('g(r)', { fontSize: 15, fontFamily: 'stixi', color: T2, marginRight: 4 }),
+        ...['all', ...pairs].map(k => { const on = k === pk, b = btn(null, () => { grPair[d.mp] = k; renderLeft(); }, { on, size: 'sm', variant: on ? 'primary' : 'secondary' });
+          b.add(k === 'all' ? bLabel('전체', {}, 'sm') : line([{ t: k.replace('-', '–'), f: 'stix', fs: 16, w: 'semi-bold' }])); return b; })));
+      const ys = pk === 'all' ? rdf.g : rdf.partial[pk], bd = an.bonds?.find(b => b.pair === pk) || (pk === 'all' ? an.bonds?.[0] : null);
+      let mark = null;
+      if (bd) { let i = rdf.r.findIndex(r => r >= bd.mean - 0.05); const lo = Math.max(0, i - 2); i = lo + ys.slice(lo, i + 3).indexOf(Math.max(...ys.slice(lo, i + 3))); mark = { x: rdf.r[i], y: ys[i], label: `최근접 ${bd.mean.toFixed(3)} Å` }; }
+      P.add(lineChart({ xs: rdf.r, ys, x0: 0, x1: 6, step: 1, H: 140, mark }));
+      P.add(axTitle('거리 r (Å)'));
+    }
     if (an.sites?.length) {
       P.add(sec('자리'));
       P.add(col({ gap: 6 }, ...an.sites.slice(0, 6).map((s, i) => btn([`${s.el} ${s.wyckoff || ''}`.trim(), `배위 ${s.cn ?? '-'}${s.shape ? ' ' + s.shape : ''}`, s.bond != null ? s.bond.toFixed(2) + ' Å' : ''].filter(Boolean).join(', '),
@@ -563,7 +597,21 @@ const VR_BODY = {
     if (ph.error) { P.add(txt(ph.error, { fontSize: 15, color: BAD })); P.add(btn('다시 계산', () => agent.computePhonon(d), { size: 'sm' })); return; }
     P.add(row({ gap: 12 }, txt(ph.stable ? '안정, 허수 모드 없음' : `허수 모드 ${ph.imaginary_count}개`, { fontSize: 16, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
       txt(`${(ph.supercell || []).join('×')} 초격자`, { fontSize: 14, color: T3 })));
+    // 300 K 열역학 값: 원자 1 mol당 (phonopy 값은 셀 1 mol당이라 원자 수로 나눈다)
+    const th = ph.thermal, na = d.species.length;
+    if (th) {
+      const tl = (a, v, u) => box({ gap: 2, flexGrow: 1, flexBasis: 0, padding: 12 }, txt(a, { fontSize: 14, color: T3 }), txt(v, { fontSize: 21, fontWeight: 'semi-bold', lineHeight: 1.25 }), txt(u, { fontSize: 14, color: T3 }));
+      P.add(row({ gap: 8, alignItems: 'stretch', alignSelf: 'stretch' }, tl('자유 에너지', (th.free_energy_kj_mol / na).toFixed(2), 'kJ/mol'),
+        tl('엔트로피', (th.entropy_j_k_mol / na).toFixed(1), 'J/(mol·K)'), tl('열용량', (th.cv_j_k_mol / na).toFixed(1), 'J/(mol·K)')));
+      P.add(txt(`300 K, 원자 1 mol당 · 열용량 = 고전 한계 3R의 ${Math.round(th.cv_j_k_mol / na / 24.943 * 100)}%`, { fontSize: 14, color: T3 }));
+    }
     const modes = (ph.modes || []).filter(m => !m.acoustic);
+    if (ph.dos?.freq?.length) {
+      const sel = (ph.modes || []).find(m => m.i === S.phMode), fmax = Math.max(...ph.dos.freq);
+      P.add(lineChart({ xs: ph.dos.freq, ys: ph.dos.val, x0: Math.min(0, ...ph.dos.freq), x1: fmax, step: fmax > 20 ? 5 : 2, H: 150, fill: true,
+        ticks: modes.filter(m => !m.imaginary).map(m => ({ x: m.freq_thz, on: !!sel && Math.abs(sel.freq_thz - m.freq_thz) < 0.01 })) }));
+      P.add(axTitle('상태밀도, 진동수 (THz) · 눈금 = Γ점 모드'));
+    }
     if (!modes.length) { P.add(txt('광학 모드가 없습니다.', { fontSize: 14, color: T3 })); return; }
     const playing = S.phMode >= 0 && S.phPlay;
     P.add(btn(playing ? '멈춤' : '재생', () => { if (S.phMode < 0) { S.phMode = modes[modes.length - 1].i; S.phPlay = true; S.spin = false; } else S.phPlay = !S.phPlay; emit('phonon'); },
@@ -574,7 +622,7 @@ const VR_BODY = {
       const b = btn(null, () => { S.phMode = on ? g[(g.findIndex(x => x.i === S.phMode) + 1) % g.length].i : m.i; S.phPlay = true; S.spin = false; emit('phonon'); }, { on, size: 'sm', justifyContent: 'space-between' });
       b.add(bLabel(`${m.imaginary ? 'i' : ''}${Math.abs(m.freq_thz).toFixed(2)} THz (${Math.abs(m.freq_cm1).toFixed(0)} cm⁻¹)`, {}, 'sm'), bLabel(g.length > 1 ? `모드 ${g.length}개` : '', { fontWeight: 'normal' }, 'sm'));
       return b; })));
-    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값`, { fontSize: 13, color: T3 }));
+    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값`, { fontSize: 14, color: T3 }));
   },
 };
 // 측정: 종류(XRD/TEM/EELS/SEM)는 위 탭보다 가벼운 버튼 줄, 아래는 차트만. 면 지수 다이얼은 면 탭에만 있다
@@ -584,7 +632,7 @@ function measDetail(P, d) {
   if (S.mtab !== 'xrd' && isMP(d)) { P.add(measCard(d)); return; }
   if (!hasXRD(d)) { if (hasPlanes(d)) P.add(planeBox(d)); return; }
   const I = S.plane ? planeView(d).info : null;
-  P.add(xrdChart(d, I, 250)); P.add(peakInfo(d, I));
+  P.add(peakInfo(d, I)); P.add(xrdChart(d, I, 250));
 }
 // 고른 피크 한 줄: (hkl)  d  2θ  허용/소멸. 고르지 않았으면 안내 한 줄
 function peakInfo(d, I) {
@@ -869,13 +917,13 @@ function setMeasTab(d, mk) {
 // 측정 차트: measure.js가 다크 캔버스로 그린 그림 + 누를 곳(hits)마다 투명 버튼
 // 그림 폭: 왼쪽 창 안쪽 폭(460 - 여백 40 - 스크롤 막대 자리 14 = 406)보다 작게 (넘치면 가로 스크롤 막대가 생긴다)
 const CW = 400, CH = 250, CS = 2;
+const eelsOne = {};   // 물질별로 고른 EELS 그래프 ('O K' | 'low')
 function measCard(d) {
   const kind = S.mtab, m = MEAS[agent.measKey(d.mp, kind, S.zone)], card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 0, flexShrink: 0, width: CW, overflow: 'hidden' });
   if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
   if (kind === 'saed') {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = (S.zone || [0, 0, 1]).join();
-    card.add(txt('빔 방향', { fontSize: 13, color: T3, fontWeight: 'semi-bold', paddingX: 16, paddingTop: 12 }));
-    card.add(row({ gap: 6, flexWrap: 'wrap', paddingX: 12, flexShrink: 0 },
+    card.add(row({ gap: 6, flexWrap: 'wrap', paddingX: 12, paddingTop: 12, flexShrink: 0 }, txt('빔', { fontSize: 15, color: T2, marginRight: 2 }),
       ...Z.map(v => { const b = btn(null, () => { S.zone = v; S.msel = null; agent.measure(d.mp, 'saed', v); emitView(); }, { on: v.join() === z, size: 'sm' });
         b.add(T({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 16, lineHeight: 1.2 })); return b; })));
   }
@@ -884,9 +932,22 @@ function measCard(d) {
   if (m.error) { card.add(txt(m.error, { fontSize: 15, color: '#ff8ab4', padding: 20 })); return card; }
   // 데이터가 없으면(SEM 표면 에너지 없음 등) 그림 없이 안내 한 줄만
   if (kind === 'sem' && !m.wulff) { card.add(txt(m.note || '', { fontSize: 15, color: T2, padding: 20 })); return card; }
+  // EELS: 그래프를 나란히 두지 않고 칩으로 하나씩 크게 (저손실 | 흡수단마다). 고른 값은 큰 글씨 한 줄
+  let only = null;
+  if (kind === 'eels') {
+    const keys = [...(m.edges || []).map(e => `${e.el} ${e.edge}`), 'low'];
+    only = keys.includes(eelsOne[d.mp]) ? eelsOne[d.mp] : keys[0];
+    card.add(row({ gap: 6, flexWrap: 'wrap', paddingX: 12, paddingTop: 12 }, ...keys.map(k => {
+      const on = k === only, b = btn(null, () => { eelsOne[d.mp] = k; const el = k === 'low' ? null : k.split(' ')[0]; S.msel = el ? { el } : null; S.hlEl = el; emitView(); }, { on, size: 'sm', variant: on ? 'primary' : 'secondary' });
+      if (k === 'low') b.add(bLabel('저손실', {}, 'sm')); else { const [el, ed] = k.split(' '); b.add(line([{ t: el, f: 'stix', fs: 16, w: 'semi-bold' }, { t: ed, fs: 13, ml: 4 }])); }
+      return b; })));
+    const e = (m.edges || []).find(x => `${x.el} ${x.edge}` === only);
+    card.add(line(e ? [{ t: `${e.onset_eV.toFixed(1)} eV`, fs: 24, w: 'semi-bold', color: '#ff8ab4' }, { t: e.el, f: 'stix', fs: 16, color: T2, ml: 12 }, { t: `${e.edge} 흡수단`, fs: 15, color: T2, ml: 4 }]
+      : [{ t: `${m.plasmon?.E_eV ?? '-'} eV`, fs: 24, w: 'semi-bold', color: '#ff8ab4' }, { t: '플라즈몬 (자유전자 근사)', fs: 15, color: T2, ml: 12 }], { paddingX: 16 }));
+  }
   // 논리 폭 320 = 표시 폭 420의 0.76배 → 그림 속 글자가 1.3배 커진다. EELS는 그래프가 셋이라 더 높게
-  const ch = kind === 'eels' ? 300 : CH;
-  const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, ch * CS, { hex: isHex(d), lw: 305 });
+  const ch = kind === 'eels' ? 220 : CH;
+  const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, ch * CS, { hex: isHex(d), lw: 305, only });
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
   const box = new UI.Container({ width: CW, height: ch, flexShrink: 0, positionType: 'relative', borderRadius: 16, overflow: 'hidden' });
   box.add(new UI.Image({ src: tex, width: CW, height: ch, positionType: 'absolute', positionLeft: 0, positionTop: 0 }));
@@ -896,7 +957,9 @@ function measCard(d) {
       hover: { backgroundColor: 'rgba(255,255,255,0.12)' }, cursor: 'pointer', onClick: () => pickMeas(a, v) }));
   }
   card.add(box);
-  card.add(txt(S.msel?.hkl ? `(${S.msel.hkl.join(' ')}) 면 표시 중` : S.msel?.el ? `${S.msel.el} 원자 표시 중` : measCaption(kind, m), { fontSize: 13, color: T3, paddingX: 16, paddingBottom: 12 }));
+  const cap = kind === 'eels' ? (only === 'low' ? '자유전자 근사, 산화물은 오차 큼' : `계산 스펙트럼, 실험과 수 eV 차이${S.msel?.el ? ` · 결정의 ${S.msel.el} 강조` : ''}`)
+    : S.msel?.hkl ? `(${S.msel.hkl.join(' ')}) 면 표시 중` : S.msel?.el ? `${S.msel.el} 원자 표시 중` : measCaption(kind, m);
+  card.add(txt(cap, { fontSize: 14, color: T3, paddingX: 16, paddingBottom: 12 }));
   return card;
 }
 function pickMeas(a, v) {
