@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2 } from '../vendor/uikit.js';
-import { S, A, DATA, cur, on, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
+import { S, A, DATA, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
 import * as agent from './agent.js';
@@ -114,7 +114,7 @@ const keycap = (k, color = '#ffffff') => new UI.Container({ borderWidth: 2, bord
 // 패널 머리: 제목 + (닫기)
 const head = (title, onClose) => row({ justifyContent: 'space-between' }, txt(title, { fontSize: 24, fontWeight: 'semi-bold' }), onClose ? iconBtn(X, onClose, false, 48) : null);
 const box = (o = {}, ...kids) => col({ backgroundColor: S2, borderRadius: 16, padding: 16, ...o }, ...kids);
-const firstName = x => (label(x).sub || '').split(' · ')[0];
+const firstName = x => (label(x).sub || '').trim();
 
 // ---------- 과학 표기 (STIX Two) ----------
 const SUBD = '₀₁₂₃₄₅₆₇₈₉';
@@ -183,8 +183,8 @@ function renderStrip() {
     r.add(tool('자동 회전', S.spin ? Pause : Play, 'spin', S.spin, () => toggle('spin')));
     if (extra) r.add(vsep());
     r.add(row({ gap: 4, backgroundColor: S2, borderRadius: 999, padding: 4 },
-      btn('수업', user(() => setMode('class')), { on: S.mode === 'class', size: 'sm' }),
-      btn('연구', user(() => setMode('research')), { on: S.mode === 'research', size: 'sm' })));
+      btn('쉽게', user(() => setLevel('easy')), { on: S.level === 'easy', size: 'sm' }),
+      btn('자세히', user(() => setLevel('deep')), { on: S.level === 'deep', size: 'sm' })));
     r.add(tool(A.tts ? '소리 켬' : '소리 끔', A.tts ? Volume2 : VolumeX, 'tts', A.tts, () => agent.toggleTTS()));
     P.add(r);
   }
@@ -353,7 +353,7 @@ function renderAI() {
   if (A.busy && A.heard) { B.add(bubble(A.heard)); return; }
   if (!last) {
     B.add(sec('제안'));
-    for (const f of EXAMPLES[S.mode].slice(0, 3)) B.add(chip(f));
+    for (const f of EXAMPLES.slice(0, 3)) B.add(chip(f));
     return;
   }
   B.add(bubble(last.q));
@@ -389,7 +389,7 @@ function renderPicker() {
       backgroundColor: on ? 'rgba(255,255,255,0.92)' : S2, hover: { backgroundColor: on ? '#ffffff' : 'rgba(255,255,255,0.12)' }, onClick: () => { A.changed = null; openPicker(false); select(i); } });
     const f = formulaOf(x);
     it.add(f ? chem(k === 'slab' ? shortName(x) : f, 28, 'normal', fg) : txt('그래핀 이중층', { fontSize: 20, color: fg }));
-    it.add(txt(k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub.split(' · ').slice(-1)[0], { fontSize: 17, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
+    it.add(txt(k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, { fontSize: 17, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
     const sy = symVR(x, 20, fg2); if (sy) it.add(sy);
     list.add(it);
   }

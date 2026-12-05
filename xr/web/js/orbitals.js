@@ -9,7 +9,7 @@ const css = n => '#' + n.toString(16).padStart(6, '0');
 export const hasOrb = d => Array.isArray(d?.orb) && d.orb.some(Boolean);
 export const hasPi = d => hasOrb(d) && d.orb.some(o => o?.p?.length);
 export const hasMO = d => !!d?.huckel?.C?.length;
-export const ORB_MODES = d => [['off', '끄기'], ['hybrid', '혼성'], ...(hasPi(d) ? [['pi', 'π (p)']] : []), ...(hasMO(d) ? [['mo', 'π MO']] : [])];
+export const ORB_MODES = d => [['off', '끄기'], ['hybrid', '혼성'], ...(hasPi(d) ? [['pi', 'π']] : []), ...(hasMO(d) ? [['mo', 'π MO']] : [])];
 
 // 핵에서 뾰족하게 시작해 둥글게 끝나는 물방울 (높이 1, +y 방향)
 let LOBE = null, SPH = null;
@@ -70,9 +70,9 @@ export function orbLegend(d, mode) {
 }
 // 한 문장 설명 (속성·VR)
 export const ORB_NOTE = {
-  hybrid: '로브끼리 머리를 맞댄 곳이 σ 결합. 색 = 혼성 종류, 보라 = 비공유 전자쌍.',
-  pi: 'p 오비탈만 표시. 같은 색끼리 옆으로 겹치면 π 결합, 여러 원자에 이어지면 공액(비편재화).',
-  mo: 'Hückel π 분자오비탈: 로브 크기 = 계수 크기, 색 = 부호. 이웃 원자 사이에서 색이 뒤집히는 곳이 마디. E = α + xβ (β < 0).',
+  hybrid: '로브가 마주 닿는 곳이 σ 결합입니다. 보라색은 비공유 전자쌍입니다.',
+  pi: '나란한 p 오비탈이 옆으로 겹쳐 π 결합을 만듭니다.',
+  mo: '로브 크기는 계수, 색은 부호입니다. 색이 바뀌는 곳이 마디입니다.',
 };
 
 // Hückel 에너지 준위: [{k, x, occ, tag}] (x가 클수록 낮은 에너지, β < 0)
@@ -83,5 +83,5 @@ export function moLevels(d) {
 export const moEnergy = x => `α ${x >= 0 ? '+' : '−'} ${Math.abs(x).toFixed(3)}β`;
 export function moLabel(d, k) {
   const L = moLevels(d)[k]; if (!L) return '';
-  return `ψ${k + 1}${L.tag ? ' ' + L.tag : ''} · ${L.occ ? '점유' : '비어 있음'} · E = ${moEnergy(L.x)}`;
+  return `ψ${k + 1}${L.tag ? ' ' + L.tag : ''}`;
 }

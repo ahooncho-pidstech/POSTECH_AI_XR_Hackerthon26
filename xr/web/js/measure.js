@@ -165,16 +165,16 @@ function laySAED(m, sel, w, h, th, o) {
   if (colW) {
     const x0 = cx + R + 18; let y = 22 * fs;
     it.push(T(x0, y, [...uvwRuns(m.zone || [0, 0, 1]).map(r => ({ ...r, sci: true })), { s: ' 정대축' }], { size: 13 * fs, fill: th.ink, weight: 600 })); y += 19 * fs;
-    it.push(T(x0, y, `${m.voltage_kV || 200} kV · 회절점 ${S.length}개`, { size: 11.5 * fs, fill: th.t3 })); y += 16 * fs;
-    it.push(T(x0, y, [{ s: '|' }, { s: 'g', it: true, sci: true }, { s: `| ≤ ${m.gmax} Å⁻¹ · 점 넓이 ∝ 세기` }], { size: 11.5 * fs, fill: th.t3 })); y += 30 * fs;
+    it.push(T(x0, y, `${m.voltage_kV || 200} kV, 회절점 ${S.length}개`, { size: 11.5 * fs, fill: th.t3 })); y += 16 * fs;
+    it.push(T(x0, y, [{ s: '|' }, { s: 'g', it: true, sci: true }, { s: `| ≤ ${m.gmax} Å⁻¹` }], { size: 11.5 * fs, fill: th.t3 })); y += 30 * fs;
     const on = S.filter(p => p.on).sort((a, b) => b.s.I - a.s.I)[0];
     if (on) {
       it.push(T(x0, y, [...hklRuns(on.s.hkl, hex).map(r => ({ ...r, sci: true })), { s: ' 회절점' }], { size: 13 * fs, fill: th.acc, weight: 600 })); y += 18 * fs;
       it.push(T(x0, y, [{ s: 'd', it: true, sci: true }, { s: ` = ${on.s.d.toFixed(4)} Å` }], { size: 11.5 * fs, fill: th.t2 })); y += 16 * fs;
-      it.push(T(x0, y, [{ s: '|' }, { s: 'g', it: true, sci: true }, { s: `| = ${(1 / on.s.d).toFixed(3)} Å⁻¹ · 세기 ${on.s.I.toFixed(2)}` }], { size: 11.5 * fs, fill: th.t2 }));
+      it.push(T(x0, y, [{ s: '|' }, { s: 'g', it: true, sci: true }, { s: `| = ${(1 / on.s.d).toFixed(3)} Å⁻¹` }], { size: 11.5 * fs, fill: th.t2 }));
     } else if (sel?.hkl) {
-      it.push(T(x0, y, [...hklRuns(sel.hkl, hex).map(r => ({ ...r, sci: true })), { s: ' 은 이 정대축에 없음' }], { size: 11.5 * fs, fill: th.t3 }));
-    } else it.push(T(x0, y, '점을 누르면 그 면을 결정에 표시', { size: 11.5 * fs, fill: th.t3 }));
+      it.push(T(x0, y, [...hklRuns(sel.hkl, hex).map(r => ({ ...r, sci: true })), { s: ' 회절점 없음' }], { size: 11.5 * fs, fill: th.t3 }));
+    } else it.push(T(x0, y, '회절점을 선택하세요', { size: 11.5 * fs, fill: th.t3 }));
   }
   return it;
 }
@@ -206,7 +206,7 @@ function layEELS(m, sel, w, h, th) {
     it.push(T(X(0) + 6, top + 6 * fs, 'ZLP', { size: 10.5 * fs, fill: th.t3 }));
     it.push(P([[X(Ep), y0], [X(Ep), Y(.8) - 4]], { stroke: th.ink, sw: 1 }));
     it.push(T(X(Ep), Y(.8) - 8, [{ s: 'E', it: true, sci: true }, { s: 'p', sub: true, it: true, sci: true }, { s: ` ≈ ${Ep} eV` }], { size: 11 * fs, fill: th.ink, anchor: Ep / hi > .6 ? 'end' : 'middle' }));
-    it.push(T(p.x, 13 * fs, '저손실 · 자유전자 모형', { size: 12 * fs, fill: th.ink, weight: 600 }));
+    it.push(T(p.x, 13 * fs, '플라즈몬', { size: 12 * fs, fill: th.ink, weight: 600 }));
   }
   // 코어 손실 (흡수단마다)
   for (const p of panels.slice(1)) {
@@ -217,15 +217,15 @@ function layEELS(m, sel, w, h, th) {
     items.push(T(p.x, 13 * fs, [{ s: e.el, sci: true }, { s: ` ${e.edge} 흡수단` }], { size: 12 * fs, fill: on ? th.acc : th.ink, weight: 600 }));
     const ox = X(e.onset_eV), lw = `${r1(e.onset_eV)} eV`.length * 5.8 * fs, side = ox + 4 + lw <= p.x + p.w ? 1 : ox - 4 - lw >= p.x + 3 ? -1 : 0;
     if (side) items.push(T(ox + 4 * side, top + 4 * fs, `${r1(e.onset_eV)} eV`, { size: 10.5 * fs, fill: on ? th.acc : th.t3, anchor: side > 0 ? 'start' : 'end' }));
-    it.push({ t: 'g', act: `mpick:el:${e.el}`, title: `${e.el} ${e.edge} 흡수단 · 시작 ≈ ${e.onset_eV} eV (계산)`, hit: { x: p.x - 4, y: 0, w: p.w + 8, h: y0 + 4 }, items });
+    it.push({ t: 'g', act: `mpick:el:${e.el}`, title: `${e.el} ${e.edge} 흡수단, 약 ${e.onset_eV} eV`, hit: { x: p.x - 4, y: 0, w: p.w + 8, h: y0 + 4 }, items });
   }
   // 축 끊김 (//)
   panels.slice(1).forEach(p => { const bx = p.x - gap / 2; for (const d of [-2.5, 2.5]) it.push(P([[bx + d - 2.5, y0 + 4], [bx + d + 2.5, y0 - 4]], { stroke: th.t3, sw: 1 })); });
   if (!E.length) {
     const cxm = (coreX + x1) / 2;
-    it.push(T(cxm, (top + y0) / 2 - 6, 'MP에 계산된 흡수단(XANES)이 없습니다', { size: 12 * fs, fill: th.t3, anchor: 'middle' }));
-    if (m.missing?.length) it.push(T(cxm, (top + y0) / 2 + 12 * fs, m.missing.join(' · '), { size: 12 * fs, fill: th.t3, anchor: 'middle', sci: true }));
-  } else if (m.missing?.length) it.push(T(x1, h - 3, `흡수단 데이터 없음: ${m.missing.join(', ')}`, { size: 10.5 * fs, fill: th.t3, anchor: 'end' }));
+    it.push(T(cxm, (top + y0) / 2 - 6, '흡수단 데이터가 없습니다', { size: 12 * fs, fill: th.t3, anchor: 'middle' }));
+    if (m.missing?.length) it.push(T(cxm, (top + y0) / 2 + 12 * fs, m.missing.join(', '), { size: 12 * fs, fill: th.t3, anchor: 'middle', sci: true }));
+  } else if (m.missing?.length) it.push(T(x1, h - 3, `데이터 없음: ${m.missing.join(', ')}`, { size: 10.5 * fs, fill: th.t3, anchor: 'end' }));
   it.push(T(E.length && m.missing?.length ? x0 : x1, h - 3, '에너지 손실 (eV)', { size: 11 * fs, fill: th.t3, anchor: E.length && m.missing?.length ? 'start' : 'end' }));
   return it;
 }
@@ -292,17 +292,17 @@ function laySEM(m, sel, w, h, th, o) {
     ar /= 2; const cxg = gx / (6 * ar || 1), cyg = gy / (6 * ar || 1), hs = Math.max(6, Math.min(R * .3, Math.sqrt(Math.abs(ar)) * .35));
     const on = selMatches(sel, G.t.fam), c = shade(on ? th.acc : colors.get(famKey(G.t.fam)) || GREYS[0], G.lit * (th.bg ? .92 : 1.04));
     const fam = Fs.find(F => same(F.hkl, G.t.fam));
-    it.push({ t: 'g', act: `mpick:hkl:${G.t.fam.join(',')}`, title: `{${G.t.fam.join(' ')}} 면${fam ? ` · 넓이 ${(fam.area * 100).toFixed(1)}% · γ ${fam.e_surf} J/m²` : ''}`,
+    it.push({ t: 'g', act: `mpick:hkl:${G.t.fam.join(',')}`, title: `{${G.t.fam.join(' ')}} 면${fam ? `, 넓이 ${(fam.area * 100).toFixed(1)}%, γ ${fam.e_surf} J/m²` : ''}`,
       hit: { x: cxg - hs, y: cyg - hs, w: 2 * hs, h: 2 * hs }, items: [P(poly, { close: true, fill: c, stroke: th.edge, sw: .9 })] });
   }
   if (legW) {
     const x0 = cx + R + 22, rows = Fs.slice(0, Math.max(1, Math.floor((h - 44 * fs) / (19 * fs))));
     let y = 18 * fs;
-    it.push(T(x0, y, '면 가족 · 넓이 비율 · γ (J/m²)', { size: 11 * fs, fill: th.t3 })); y += 20 * fs;
+    it.push(T(x0, y, '면, 넓이, γ (J/m²)', { size: 11 * fs, fill: th.t3 })); y += 20 * fs;
     for (const F of rows) {
       const on = selMatches(sel, F.hkl), col = on ? th.acc : colors.get(famKey(F.hkl));
       const fam = [{ s: '{', sci: true }, ...hklRuns(F.hkl, hex).slice(1, -1).map(q => ({ ...q, sci: true })), { s: '}', sci: true }];
-      it.push({ t: 'g', act: `mpick:hkl:${F.hkl.join(',')}`, title: `{${F.hkl.join(' ')}} · 넓이 ${(F.area * 100).toFixed(1)}% · γ ${F.e_surf} J/m²`,
+      it.push({ t: 'g', act: `mpick:hkl:${F.hkl.join(',')}`, title: `{${F.hkl.join(' ')}} 면, 넓이 ${(F.area * 100).toFixed(1)}%, γ ${F.e_surf} J/m²`,
         hit: { x: x0 - 4, y: y - 13 * fs, w: w - x0, h: 18 * fs }, items: [
           P([[x0, y - 9 * fs], [x0 + 10 * fs, y - 9 * fs], [x0 + 10 * fs, y + 1], [x0, y + 1]], { close: true, fill: col, stroke: on ? th.acc : th.edge, sw: .6 }),
           T(x0 + 17 * fs, y, fam, { size: 12.5 * fs, fill: on ? th.acc : th.ink, weight: on ? 600 : 0 }),
@@ -317,7 +317,7 @@ function laySEM(m, sel, w, h, th, o) {
     for (const F of Fs) {
       const on = selMatches(sel, F.hkl), col = on ? th.acc : colors.get(famKey(F.hkl)), fam = [{ s: '{' }, ...hklRuns(F.hkl, hex).slice(1, -1), { s: '}' }].map(q => ({ ...q, sci: true }));
       const tw = 10 * fs + 6 + (runsLen(fam) * 6.3 + 34) * fs; if (x + tw > w - pad) break;
-      it.push({ t: 'g', act: `mpick:hkl:${F.hkl.join(',')}`, title: `{${F.hkl.join(' ')}} · 넓이 ${(F.area * 100).toFixed(1)}% · γ ${F.e_surf} J/m²`,
+      it.push({ t: 'g', act: `mpick:hkl:${F.hkl.join(',')}`, title: `{${F.hkl.join(' ')}} 면, 넓이 ${(F.area * 100).toFixed(1)}%, γ ${F.e_surf} J/m²`,
         hit: { x: x - 2, y: y - 13 * fs, w: tw, h: 18 * fs }, items: [
           P([[x, y - 9 * fs], [x + 10 * fs, y - 9 * fs], [x + 10 * fs, y + 1], [x, y + 1]], { close: true, fill: col, stroke: on ? th.acc : th.edge, sw: .6 }),
           T(x + 14 * fs, y, [...fam, { s: ` ${Math.round(F.area * 100)}%` }], { size: 11.5 * fs, fill: on ? th.acc : th.t2, weight: on ? 600 : 0 })] });
@@ -345,7 +345,7 @@ export function canvasChart(kind, m, sel, w, h, opts = {}) {
   const k = w > 600 ? w / 600 : 1, lw = w / k, lh = h / k;
   const items = kind === 'saed' ? laySAED(m, sel, lw, lh, DARK, opts) : kind === 'eels' ? layEELS(m, sel, lw, lh, DARK)
     : kind === 'sem' ? laySEM(m, sel, lw, lh, DARK, opts) : null;
-  const text = items ? null : (m?.note || '그릴 수 없는 측정입니다');
+  const text = items ? null : (m?.note || '표시할 수 없습니다');
   const out = toCanvas(items || [T(lw / 2, lh / 2, text.length > 60 ? text.slice(0, 58) + '…' : text, { size: 13, fill: DARK.t2, anchor: 'middle' })], lw, lh, k, DARK.bg);
   return out;
 }
@@ -380,9 +380,9 @@ export function buildWulff(m, sel) {
 // 차트 아래 한 줄 설명
 export function measCaption(kind, m) {
   if (!m) return '';
-  if (kind === 'xrd') return `Cu Kα1 · λ = ${m.wavelength || 1.5406} Å · 분말 운동학 계산 · 가장 센 피크 = 100`;
-  if (kind === 'saed') return `${idxPlain(m.zone || [0, 0, 1], '[', ']')} 정대축 · ${m.voltage_kV || 200} kV · 점 넓이 = 세기 · 운동학 계산 (이중회절 없음)`;
-  if (kind === 'eels') return `흡수단 = MP FEFF 계산 XANES · 플라즈몬 = 자유전자 근사 · 에너지는 계산값`;
-  if (kind === 'sem') return m.wulff ? 'Wulff 평형 모양 · MP 표면 에너지 (DFT) · 실제 입자는 합성 조건에 따라 다름' : (m.note || '');
+  if (kind === 'xrd') return `Cu Kα₁, ${m.wavelength || 1.5406} Å`;
+  if (kind === 'saed') return `${idxPlain(m.zone || [0, 0, 1], '[', ']')} 정대축, ${m.voltage_kV || 200} kV. 점의 크기가 세기입니다.`;
+  if (kind === 'eels') return '흡수단은 Materials Project의 계산값입니다.';
+  if (kind === 'sem') return m.wulff ? '표면 에너지로 계산한 평형 모양입니다. 실제 입자는 합성 조건에 따라 다릅니다.' : (m.note || '');
   return m.note || '';
 }

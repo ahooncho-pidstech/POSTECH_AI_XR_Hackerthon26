@@ -46,7 +46,7 @@ export function remove(d) {
   DATA.splice(j, 1);
   // 다음 내 작업이 있으면 그것, 없으면 기본 구조(편집본은 뿌리 정보 _base를 따로 갖고 있어 뿌리를 지워도 그대로 쓸 수 있다)
   const next = DATA.findIndex((x, i) => i >= j && !x.preset), prev = DATA.findLastIndex(x => !x.preset);
-  const k = next >= 0 ? next : prev >= 0 ? prev : DATA.findIndex(x => x.key === (S.mode === 'research' ? 'Si:P 도핑' : 'Si'));
+  const k = next >= 0 ? next : prev >= 0 ? prev : DATA.findIndex(x => x.key === 'Si');
   select(Math.max(0, k), { quiet: true });
   emit('data'); emit('struct');
 }

@@ -8,11 +8,11 @@ import { restore, initLibrary, save } from './library.js';
 const presets = await fetch('presets.json').then(r => r.json());
 presets.forEach(d => { d.preset = true; });
 DATA.push(...presets);
-const first = DATA.findIndex(d => d.key === (S.mode === 'research' ? 'Si:P 도핑' : 'Si'));
+const first = DATA.findIndex(d => d.key === 'Si');
 select(Math.max(0, first), { quiet: true });
 // 이 기기에 남겨 둔 내 작업(파일·AI·편집 구조)을 목록에 되살리고, 마지막에 보던 구조로
 const resumed = restore();
-if (S.mode === 'class' && !resumed) { S.plane = true; S.hkl = [1, 1, 1]; }
+if (!resumed) { S.plane = true; S.hkl = [1, 1, 1]; }
 initLibrary(); agent.setPersist(save);
 
 scene.init(document.getElementById('stage'));
@@ -25,7 +25,7 @@ async function toggleXR(mode) {
   try {
     if (!scene.session) loadVR();          // 세션 요청은 누른 즉시 (사용자 동작 유효 시간 안에), 패널은 준비되는 대로 붙는다
     await scene.startXR(mode);
-  } catch (e) { console.error(e); A.err = 'XR을 시작하지 못했습니다: ' + e.message; emit('agent'); }
+  } catch (e) { console.error(e); A.err = 'XR을 시작할 수 없습니다.'; emit('agent'); }
 }
 initWeb({ resetView: scene.resetView, setViewShift: scene.setViewShift, toggleXR, picked: scene.picked, unpick: scene.unpick });
 scene.setPTT(down => (down ? agent.micStart() : agent.micStop()));

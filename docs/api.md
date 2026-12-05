@@ -17,7 +17,7 @@
  "context": {"id": "mp-149", "formula": "Si", "name": "Si", "mode": "research"}}
 ```
 - `context`는 지금 화면에 떠 있는 구조. `id`는 payload의 `mp` 값을 그대로 넣는다 (예전 필드명 `mp`도 받는다).
-- `context.mode`: `class`(수업) 또는 `research`(연구). 서버가 질문 앞에 `[모드: 수업|연구]`를 붙이고, AI는 수업이면 학부생 눈높이로, 연구면 짧게·숫자와 모델 한계 중심으로 답한다.
+- `context.level`: `easy`(쉽게) 또는 `deep`(자세히). 서버가 질문 앞에 `[답 수준: 쉽게|자세히]`를 붙이고, AI는 쉽게면 학부생 눈높이로, 자세히면 짧게, 숫자와 모델 한계 중심으로 답한다. 예전 `context.mode`(`class`/`research`)도 받는다.
 
 응답 JSON (아래 "공통 응답")
 
@@ -120,6 +120,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `bonds` | `{"Si-Si": 2.54}` | 원소쌍별 결합 차단 거리(Å) |
 | `colors`, `radii` | | VESTA 색, 화면용 반지름 |
 | `axes`, `rotoinv`, `mirrors`, `inversion`, `pointgroup` | | 점군 대칭요소. `as_is` 구조는 빈 값 |
+| `sites` | | 와이코프 자리 `[{el, w: "8a", n, i}]` (`i` = 대표 원자 번호). 표준화 셀이나 `symmetry=True`일 때만. 속성 탭 '원자 자리' |
 | `spacegroup`, `sg_number`, `system` | | 공간군·결정계 |
 | `props` | `{"band_gap": 0.6, ...}` | MP 물성 (MP 구조만) |
 | **`highlight`** | `[22]` | 강조할 원자 인덱스 (`species`/`frac` 기준): 치환 도펀트, 흡착 분자 |

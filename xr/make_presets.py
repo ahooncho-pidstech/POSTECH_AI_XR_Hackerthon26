@@ -36,6 +36,7 @@ def enrich(out):
         s = Structure(Lattice(p["lattice"]), p["species"], p["frac"])
         p.setdefault("kind", "bulk"); p.setdefault("id", p["mp"]); p.setdefault("highlight", [])
         p.setdefault("extra", {})["xrd"] = builder.xrd_pattern(s)
+        p["sites"] = crystal.wyckoff_sites(s)
     out = [p for p in out if not p["mp"].startswith("demo/")]
     out += research_demos(out, server)
     m = server.moire_payload("moire-graphene", builder.moire_params(*MOIRE_PRESET))
