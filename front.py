@@ -299,6 +299,12 @@ class Agent:
                                         "content": json.dumps(res, ensure_ascii=False, default=to_jsonable)})
                 self.history.append({"role": "user", "content": results})
             answer = "\n".join(b.text for b in r.content if b.type == "text").strip()
+            # 설명을 다 쓴 뒤 도구를 하나 더 부르다 길이 상한에 잘린 경우: 잘린 tool_use만 버리고 쓴 설명은 살린다
+            # (기록에서도 빼야 짝 없는 tool_use로 다음 질문이 400이 나지 않는다)
+            if r.stop_reason == "max_tokens" and answer and any(b.type == "tool_use" for b in r.content):
+                self.history[-1] = {"role": "assistant", "content": [b for b in r.content if b.type == "text"]}
+                r.content = self.history[-1]["content"]
+                print("  ! 길이 상한에서 잘린 도구 호출을 버리고 설명만 씁니다")
             if not answer or any(b.type == "tool_use" for b in r.content):
                 raise RuntimeError(f"답변을 완성하지 못했습니다 (stop_reason={r.stop_reason})")
         except BaseException:
