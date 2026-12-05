@@ -71,12 +71,13 @@ def compute(s, supercell=None, distance=0.03, mesh=(8, 8, 8)):
     calc = relax.get_calculator()
     forces_list = []
     from ase import Atoms
-    for scell in scells:
-        at = Atoms(symbols=scell.symbols, cell=scell.cell, scaled_positions=scell.scaled_positions, pbc=True)
-        at.calc = calc
-        f = np.array(at.get_forces(), dtype=float)
-        f -= f.mean(axis=0, keepdims=True)   # 병진 불변(acoustic sum rule) 보정
-        forces_list.append(f)
+    with relax.busy:                         # 같은 계산기를 다른 요청과 동시에 쓰지 않는다 (relax.busy 설명)
+        for scell in scells:
+            at = Atoms(symbols=scell.symbols, cell=scell.cell, scaled_positions=scell.scaled_positions, pbc=True)
+            at.calc = calc
+            f = np.array(at.get_forces(), dtype=float)
+            f -= f.mean(axis=0, keepdims=True)   # 병진 불변(acoustic sum rule) 보정
+            forces_list.append(f)
 
     ph.forces = forces_list
     ph.produce_force_constants()

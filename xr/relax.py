@@ -33,6 +33,9 @@ if importlib.util.find_spec(MODELS[MODEL][0]) is None:
     MODEL = next((m for m in FALLBACK if importlib.util.find_spec(MODELS[m][0]) is not None), MODEL)
 _calc = None
 _lock = threading.Lock()      # 서버 요청이 겹쳐도 모델은 한 번만 불러온다
+# 계산기 하나를 모든 요청이 함께 쓴다. ASE 계산기는 마지막 결과를 자기 안에 들고 있어서 두 요청이 동시에 쓰면
+# 서로의 힘을 읽는다 (포논 두 개를 동시에 돌리면 안정한 TiO2에 허수 모드가 생겼다). 그래서 계산은 한 번에 하나씩.
+busy = threading.RLock()
 
 
 def available():
@@ -96,15 +99,16 @@ def run(s, fmax=0.02, steps=200, rattle=0.0, seed=1, relax_cell=False):
     a = ad.get_atoms(s)
     if rattle:
         a.rattle(stdev=rattle, seed=seed)
-    a.calc = calculator()
-    energies = [float(a.get_potential_energy())]
-    target = a
-    if relax_cell:
-        from ase.filters import FrechetCellFilter
-        target = FrechetCellFilter(a)
-    opt = LBFGS(target, logfile=None)
-    opt.attach(lambda: energies.append(float(a.get_potential_energy())))
-    opt.run(fmax=fmax, steps=steps)
+    with busy:
+        a.calc = calculator()
+        energies = [float(a.get_potential_energy())]
+        target = a
+        if relax_cell:
+            from ase.filters import FrechetCellFilter
+            target = FrechetCellFilter(a)
+        opt = LBFGS(target, logfile=None)
+        opt.attach(lambda: energies.append(float(a.get_potential_energy())))
+        opt.run(fmax=fmax, steps=steps)
     s1 = ad.get_structure(a)
     return s1, energies
 

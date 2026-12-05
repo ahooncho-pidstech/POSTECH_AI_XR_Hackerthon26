@@ -128,8 +128,11 @@ def eels(cell, mp_id, mpr):
             x, y = (sp.x, sp.y) if hasattr(sp, "x") else (sp["x"], sp["y"])
             el = str(getattr(dd.absorbing_element, "symbol", dd.absorbing_element))
             edge = str(getattr(dd.edge, "value", dd.edge))
-            yy = np.asarray(y, float)
-            onset = float(np.asarray(x)[np.argmax(np.gradient(yy) > 0.5 * np.gradient(yy).max())])
+            xx, yy = np.asarray(x, float), np.asarray(y, float)
+            # 문턱 = 처음으로 최대 세기의 절반을 넘는 에너지 (선형 보간). 기울기 문턱은 격자 간격이 고르지 않아 어긋나고
+            # 전-문턱 봉우리(Fe K 등)를 잡는다.
+            i = int(np.argmax(yy >= 0.5 * yy.max()))
+            onset = float(xx[i] if i == 0 else xx[i - 1] + (0.5 * yy.max() - yy[i - 1]) / (yy[i] - yy[i - 1]) * (xx[i] - xx[i - 1]))
             xs, ys = _down(x, y)
             edges.append(dict(el=el, edge=edge, onset_eV=round(onset, 1), x=xs, y=ys))
     edges.sort(key=lambda e: e["onset_eV"])
@@ -191,7 +194,8 @@ def simulate(kind, raw, mp_id, mpr=None, zone=(0, 0, 1)):
     if len(zone) != 3 or not any(zone):
         raise ValueError("정대축 zone은 0이 아닌 정수 3개 [u,v,w]여야 합니다.")
     cell, _ = crystal.viewer_cell(Structure.from_dict(raw["structure"]))
-    key = f"{mp_id}-{kind}" + ("-" + "_".join(str(z) for z in zone) if kind == "saed" else "")
+    # eels2: 흡수단 위치 계산을 고친 뒤 (반높이 기준) 예전 캐시를 쓰지 않게 이름을 바꿨다
+    key = f"{mp_id}-{kind}" + ("-" + "_".join(str(z) for z in zone) if kind == "saed" else "") + ("-v2" if kind == "eels" else "")
     path = CACHE / f"{key}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))

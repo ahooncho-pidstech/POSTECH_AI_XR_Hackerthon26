@@ -353,7 +353,7 @@ function syncTab(d) {
   seen = { xrd: S.xrd, plane: S.plane, orb: S.orb };
 }
 const tabBar = d => row({ gap: 2, backgroundColor: S2, borderRadius: 999, padding: 2, alignSelf: 'stretch' },
-  ...tabsFor(d).map(([t, l]) => btn(l, () => setTab(t), { on: tab === t, grow: true, variant: tab === t ? 'primary' : 'tertiary' })));
+  ...tabsFor(d).map(([t, l]) => btn(l, () => setTab(t), { on: tab === t, grow: true, variant: tab === t ? 'primary' : 'tertiary', paddingX: 6, minWidth: 0 })));
 let planeDial = false;   // 면 탭의 지수 다이얼을 펼쳤는지
 function renderLeft() {
   const P = panels.left; clear(P); tw = {};
@@ -392,11 +392,12 @@ function structCard(P, d) {
     if (r[0] === 'a, b, c' && v.every(x => x === v[0])) { r[0] = 'a'; r[1] = `${v[0]} Å`; }
     if (r[0] === 'α, β, γ' && v.every(x => x === '90.00°')) r[1] = '90°';
     if (r[0] === '밴드갭') r[0] = '밴드갭 (DFT)'; }
-  const grid = row({ gap: 12, flexWrap: 'wrap', alignItems: 'stretch' });
-  for (const [a, b] of keyRows) grid.add(box({ gap: 2, width: 197 },
+  // 두 칸씩 줄로 (flexWrap 줄은 높이를 덜 재서 아래 칸이 창 밖으로 잘렸다)
+  const tile = ([a, b]) => box({ gap: 2, flexGrow: 1, flexBasis: 0 },
     txt(a, { fontSize: 13, color: T3, ...(/^[a-zαβγ, ]+$/.test(a) ? { fontFamily: /^[a-z]/.test(a) ? 'stixi' : 'pretendard' } : {}) }),
-    txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 })));
-  P.add(grid);
+    txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.3 }));
+  for (let j = 0; j < keyRows.length; j += 2)
+    P.add(row({ gap: 12, alignItems: 'stretch', alignSelf: 'stretch' }, tile(keyRows[j]), keyRows[j + 1] ? tile(keyRows[j + 1]) : box({ flexGrow: 1, flexBasis: 0, backgroundColor: 'rgba(0,0,0,0)' })));
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt(warn, { fontSize: 14, color: '#ffd98a' }));
   // 바뀐 점 (결함 모델): 도핑 종류, 운반자 농도, 원자 위치를 풀었으면 이동, 거리, 에너지
@@ -715,9 +716,11 @@ function renderPicker() {
     const on = S.i === i, k = kindOf(x), fg = on ? '#15181d' : 'rgba(255,255,255,0.93)', fg2 = on ? 'rgba(21,24,29,0.6)' : T3;
     const it = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingX: 14, width: 291, height: 56, borderRadius: 16, flexShrink: 0, cursor: 'pointer',
       backgroundColor: on ? 'rgba(255,255,255,0.92)' : S2, hover: { backgroundColor: on ? '#ffffff' : 'rgba(255,255,255,0.12)' }, onClick: () => { A.changed = null; openPicker(false); select(i); } });
-    const f = formulaOf(x);
-    it.add(line([...(f ? chemParts(k === 'slab' ? shortName(x) : f, 26, undefined, fg) : [{ t: '그래핀 이중층', fs: 16, color: fg }]),
-      { t: k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, fs: 13, color: fg2, ml: 10, shrink: true }, { spacer: true },
+    const f = formulaOf(x), ft = f ? (k === 'slab' ? shortName(x) : f) : '';
+    // 긴 화학식(내 모델 등)은 글자를 줄이고 옆 설명을 뺀다: 칸(291)보다 넓으면 옆 글자와 겹쳤다
+    const long = ft.replace(/[\d.]/g, '').length + ft.replace(/[^\d.]/g, '').length * 0.6 > 11;
+    it.add(line([...(f ? chemParts(ft, long ? 20 : 26, undefined, fg) : [{ t: '그래핀 이중층', fs: 16, color: fg }]),
+      ...(long ? [] : [{ t: k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, fs: 13, color: fg2, ml: 10, shrink: true }]), { spacer: true },
       ...symParts(x, 18, fg2)], { flexGrow: 1, flexShrink: 1 }));
     list.add(it);
   }
@@ -770,9 +773,18 @@ function xrdChart(d, I, H = 210) {
   chart.add(T({ text: '2θ (°)', fontSize: 13, color: T3, positionType: 'absolute', positionRight: 14, positionTop: 12 }));
   for (let t = 10; t <= 90; t += 20) chart.add(T({ text: `${t}`, fontSize: 14, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
   chart.add(new UI.Container({ positionType: 'absolute', positionLeft: 20, positionBottom: base, width: W - 40, height: 2, backgroundColor: 'rgba(255,255,255,0.25)' }));
-  const top = [...d.extra.xrd.peaks].sort((a, b) => b.intensity - a.intensity).slice(0, 5).map(p => p.two_theta);
+  // 이름표: 센 피크부터 최대 5개, 이미 붙인 이름표와 겹치면 건너뛴다 (육방정 4지수 이름표가 길어 이웃끼리 겹쳤다). 고른 피크는 늘 붙인다
+  const barH = p => Math.max(6, p.intensity / 100 * (H - base - 74)), lw = p => vrText(hklText(p.hkl, d).replace(/[() ]/g, '')).length * 8.6 + 6;
+  const isOn = p => S.plane && I && Math.abs(p.d - I.d) < 2e-3;
+  const top = [], boxes = [];
+  for (const p of [...d.extra.xrd.peaks].sort((a, b) => isOn(b) - isOn(a) || b.intensity - a.intensity)) {
+    if (top.length >= 5 && !isOn(p)) break;
+    const bx = [X(p.two_theta) - lw(p) / 2, X(p.two_theta) + lw(p) / 2, barH(p)];
+    if (!isOn(p) && boxes.some(b => bx[0] < b[1] + 4 && b[0] < bx[1] + 4 && Math.abs(b[2] - bx[2]) < 22)) continue;
+    boxes.push(bx); top.push(p.two_theta);
+  }
   for (const p of d.extra.xrd.peaks) {
-    const on = S.plane && I && Math.abs(p.d - I.d) < 2e-3, h = Math.max(6, p.intensity / 100 * (H - base - 74));
+    const on = isOn(p), h = barH(p);
     const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 14, positionBottom: base, width: 28, height: H - base - 6,
       flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
       onClick: () => (on ? setPlane(S.hkl, false) : setPlane(p.hkl)), cursor: 'pointer' });
