@@ -2,6 +2,56 @@
 
 2026-12-05 · 검증 대상 커밋 e835fb4 · 온라인판: https://claude.ai/artifact/KMVHZbh5yQnLMvtnEhBbF6
 
+## 3차: GPU 확장 시험과 기본 모델 결정 (2026-12-05, A100)
+
+구조 완화 모델을 확장 시험 세트로 다시 쟀다. 모두 A100 GPU, ASE + LBFGS, fmax 0.02 eV/Å, 셀 고정, TF32 끔이다.
+
+| 모델 | 국소 구조 출처 확인 (16) | 전체 (21) | 치환 MAE (확인) | 뚜렷한 바닥 구조 (9) | 쌍 순서 (99) | ΔE MAE (meV/원자) | ZnO V_O 71원자 완화 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **SevenNet-MF-ompa (mpa)** | **16** | 20 | **0.0079 Å** | **9** | **98** | **3.9** | 1.7 s |
+| ORB v3 conservative inf mpa | **16** | 20 | 0.0086 Å | 8 | **98** | 4.7 | **0.7 s** |
+| MACE-MPA-0 medium | 15 | 19 | 0.0104 Å | 7 | 96 | 5.7 | 1.9 s |
+| SevenNet-0 | 12 | 15 | 0.0193 Å | **9** | 97 | 6.3 | 1.0 s |
+| MACE-MP-0 medium | 11 | 15 | 0.0297 Å | 8 | 98 | 7.0 | 2.0 s |
+| CHGNet 0.3 | 9 | 12 | 0.0233 Å | 7 | 91 | 9.5 | 1.1 s |
+
+**결정: 기본 모델을 SevenNet-MF-ompa(mpa 머리)로 바꿨다** (`xr/relax.py` `DEFAULT`, 정확도 우선). 국소 구조는 ORB v3와 같은 16/16이지만 치환 MAE가 더 작고, 에너지 순위(ΔE MAE, 뚜렷한 바닥 구조)는 1위다. 패키지가 없으면 ORB v3 → SevenNet-0 → CHGNet 순으로 쓴다. GPU에서는 모든 모델이 71원자를 2 s 안에 풀어 속도는 기준이 되지 않았다. CPU에서는 MF-ompa·ORB 모두 수십 초~100 s 걸린다.
+
+출처 재확인 전(CdTe:Zn 기준 2.685 Å, ZnTe:Cd 확인 처리)에는 ORB 16/17, MF-ompa 15/17이었다. 바뀐 것은 아래 기준값 정정 두 건뿐이고, 모델 결과는 그대로다.
+
+### 국소 구조 시험 (run_structure.py --only local)
+
+- 시험을 21건(치환 18, 공공 3)으로 늘렸고, 그중 17건은 출처를 원문에서 확인했다. 구 세트에서 11/11로 비기던 상위 네 모델이 갈렸다.
+- MACE-MP-0은 무거운 원소 치환을 크게 과대평가한다 (Si:Pb +0.108, Ge:Sn +0.062, GaAs:Bi +0.055 Å). sAlex를 더한 MACE-MPA-0은 이것을 고쳤다.
+- SevenNet-0은 Si 안의 Ga·Pb·B·C 치환 결합을 0.03–0.07 Å 길게 본다.
+- **기준값 정정 두 건.** ZnTe:Cd(+0.035 Å)와 CdTe:Zn(−0.03 Å)을 거의 모든 모델이 같은 방향으로 틀려 출처를 다시 확인했다. 두 값은 모두 Martins & Zunger, PRB 30, 6217 (1984)의 인용이었고 원문(유료)은 열지 못했다. CdTe:Zn은 원 논문 EXAFS(Feng Tao 외, J. Phys.: Conf. Ser. 430, 012087 (2013), 표 2: Cd₀.₉₆Zn₀.₀₄Te의 Zn–Te 2.658 Å, 같은 측정의 순수 ZnTe 2.635 Å)를 찾아 2.685 → 2.658 Å로 바꿨다. 예전 값은 이완 계수 ε ≈ 0.75 모형값(2.806 − 0.75 × 0.163 = 2.684)과 같아 측정값이 아니었을 가능성이 크다. ZnTe:Cd(2.75 Å)는 같은 인용이라 '미확인'으로 내렸다 (점수에서 분리, 값은 그대로).
+- 공공 3건(Si V_Si 안쪽, ZnO V_O 안쪽, TiO₂ V_O 바깥)은 TF32를 끈 뒤 모든 모델이 방향을 맞혔다.
+
+### 에너지 순위 시험 (run_energy.py, 처음 실행)
+
+MP GGA 다형체 18조성과 질서 배치 12조성 중 구조가 둘 이상인 26조성. 셀까지 완화해 원자당 에너지 차이를 MP와 비교했다. **MP 구조는 모델 학습 데이터에 들어 있으므로 이 시험은 '보간' 성능이다.**
+
+- 26조성 중 17개는 MP 1·2등 차이가 10 meV/원자보다 작아(흑연 적층, SiC 폴리타입, GeO₂ 거울상 등) 바닥 구조 일치가 DFT 잡음에 좌우된다. 그래서 1·2등 차이가 10 meV 이상인 9조성만 센 '뚜렷한 바닥 구조'를 점수로 더했다 (`--rescore`로 저장된 결과를 다시 매긴다).
+- SiGe(섬아연석이 MP 바닥, 육방정보다 16 meV 낮음)는 SevenNet 두 종만 맞혔다. MACE-MPA-0과 CHGNet은 육방정 Si(론스달라이트)를 다이아몬드보다 낮게 본다.
+- CHGNet은 NiAl B2(Pm-3m)와 26.8 meV 위의 P4/mmm을 같은 에너지로 보고, ZrO₂·HfO₂·TiO₂ 다형체 순서도 일부 틀린다.
+
+### GPU에서 찾은 문제: TF32
+
+NVIDIA 컨테이너는 `TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1`로 TF32 행렬곱을 기본으로 켠다. TF32에서는 힘이 흔들려 LBFGS가 fmax 0.02에 닿지 못하고 걸음 상한까지 돈다. CHGNet Si:Ge는 CPU 5걸음, GPU+TF32 100걸음(수렴 못 함, fmax 0.042), GPU+TF32 끔 5걸음(0.4 s)이었다. CHGNet 국소 시험은 TF32에서 Si:As가 틀렸다. `xr/relax.py`와 벤치 `models.py`는 GPU일 때 TF32를 끈다. ORB는 불러올 때 `float32-highest`로 스스로 끄고, MACE는 float64라 영향이 없다.
+
+### GPU 속도 (run_speed.py, 다른 작업 없이 한 모델씩)
+
+| 모델 | 불러오기 | 64원자 힘 1회 | Si:P 64원자 완화 | ZnO V_O 71원자 완화 |
+| --- | --- | --- | --- | --- |
+| ORB v3 (compile 켬) | 7.0 s | 0.064 s | 0.2 s | 0.7 s |
+| SevenNet-MF-ompa | 6.9 s | 0.098 s | 0.8 s | 1.7 s |
+| SevenNet-0 | 4.6 s | 0.044 s | 0.2 s | 1.0 s |
+| CHGNet | 1.8 s | 0.055 s | 0.2 s | 1.1 s |
+| MACE-MPA-0 (float64) | 5.0 s | 0.196 s | 0.2 s | 1.9 s |
+| MACE-MP-0 (float64) | 3.6 s | 0.193 s | 0.2 s | 2.0 s |
+
+서버 첫 완화는 모델 불러오기 때문에 MF-ompa 약 12 s, ORB 약 25 s(compile 포함) 걸린다.
+
 ## 2차: 정확도 개선 결과 (브랜치 dev/accuracy)
 
 1차 검증에서 찾은 문제를 고치고, 시험을 173건 규모로 넓혀 다시 쟀다. 시험은 `tests/validation/bench/`에 있고 결과는 `results/`에 버전별로 남는다.
@@ -14,6 +64,8 @@
 | AI 경로 농도 | 2/4 | 5/5 | run_integrity.py |
 | 실제 캐리어 농도 | 계산 안 함 (모두 이온화 상한) | 11/11 | run_carriers.py |
 | 구조: 국소 결합·공공 (11건) | CHGNet 8/11 | SevenNet-0 9/11 (기본값), ORB·MF-ompa·MACE 11/11 | run_structure.py |
+| 구조: 확장 세트 출처 확인 16건 (3차, GPU) | CHGNet 9/16 | SevenNet-MF-ompa 16/16 (새 기본값, MAE 0.008 Å), ORB v3 16/16 | run_structure.py |
+| 에너지 순위 ΔE MAE (3차, 26조성) | CHGNet 9.5 meV | ORB v3 4.7, MF-ompa 3.9 meV | run_energy.py |
 
 ### 도핑 규칙: d¹⁰ 닫힌 껍질 원리
 
@@ -85,7 +137,7 @@ CPU 속도 (14스레드, 한가할 때, `run_speed.py`):
 | SevenNet-0 | 0.90 s | 4.5 s | 31 s |
 | ORB v3 (Windows, compile 끔) | 2.19 s | 31 s | 102 s |
 
-앱 기본값은 SevenNet-0으로 바꿨다 (`RELAX_MODEL`, 없으면 CHGNet). 정확도가 더 높은 모델(ORB, MF-ompa, MACE)은 GPU 속도를 재고 다시 정한다.
+앱 기본값은 SevenNet-0으로 바꿨다 (`RELAX_MODEL`, 없으면 CHGNet). → 3차에서 GPU 속도와 확장 시험을 보고 SevenNet-MF-ompa로 다시 바꿨다.
 
 ## 1차 검증 요약 (커밋 e835fb4)
 

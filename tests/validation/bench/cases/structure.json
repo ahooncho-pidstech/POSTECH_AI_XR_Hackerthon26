@@ -259,16 +259,16 @@
    "Cd",
    2.75,
    0.03,
-   "Cd–Te 2.75±0.02 Å EXAFS (Kisiel), Martins & Zunger PRB 30, 6217 (1984) 인용",
-   true
+   "Cd–Te 2.75±0.02 Å EXAFS (Kisiel), Martins & Zunger PRB 30, 6217 (1984) 인용. 2026-12-05 3차: 원문(유료) 재확인 못 함, 같은 인용의 CdTe:Zn 값이 직접 EXAFS와 0.03 Å 어긋나 확인 → 미확인으로 내림",
+   false
   ],
   [
    "CdTe",
    "Cd",
    "Zn",
-   2.685,
+   2.658,
    0.03,
-   "Zn–Te 2.68–2.69 Å EXAFS 묽은 극한 외삽, Martins & Zunger PRB 30, 6217 (1984) 인용",
+   "Zn–Te 2.658 Å EXAFS, Cd0.96Zn0.04Te (Feng Tao 외, J. Phys.: Conf. Ser. 430, 012087 (2013), 표 2, 같은 측정의 ZnTe 2.635 Å). 2026-12-05 3차: 예전 값 2.685 (Martins & Zunger 1984 인용, 원문 미확인)를 원 논문 값으로 바꿈",
    true
   ],
   [

@@ -1,0 +1,994 @@
+{
+ "model": "mace-mpa0",
+ "note": "MACE-MPA-0 medium (MPtrj+sAlex)",
+ "sets": [
+  {
+   "group": "polymorph",
+   "formula": "TiO2",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 10,
+   "pairs_ok": 10,
+   "mae": 4.7,
+   "rows": [
+    {
+     "mp": "mp-554278",
+     "sg": "C2/m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-390",
+     "sg": "I4_1/amd",
+     "dE_mp": 6.4,
+     "dE_ml": 5.2
+    },
+    {
+     "mp": "mp-34688",
+     "sg": "C2/c",
+     "dE_mp": 8.1,
+     "dE_ml": 5.2
+    },
+    {
+     "mp": "mp-2420244",
+     "sg": "Pnma",
+     "dE_mp": 10.1,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1840",
+     "sg": "Pbca",
+     "dE_mp": 20.2,
+     "dE_ml": 19.9
+    },
+    {
+     "mp": "mp-1439",
+     "sg": "Pbcn",
+     "dE_mp": 31.5,
+     "dE_ml": 40.3
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "SiO2",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 1.1,
+   "rows": [
+    {
+     "mp": "mp-546794",
+     "sg": "I-42d",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-554573",
+     "sg": "Ama2",
+     "dE_mp": 1.4,
+     "dE_ml": 1.6
+    },
+    {
+     "mp": "mp-554089",
+     "sg": "Pna2_1",
+     "dE_mp": 2.6,
+     "dE_ml": 0.7
+    },
+    {
+     "mp": "mp-7029",
+     "sg": "P4_32_12",
+     "dE_mp": 2.9,
+     "dE_ml": 1.8
+    },
+    {
+     "mp": "mp-6945",
+     "sg": "P4_12_12",
+     "dE_mp": 2.9,
+     "dE_ml": 2.1
+    },
+    {
+     "mp": "mp-555235",
+     "sg": "Cc",
+     "dE_mp": 3.4,
+     "dE_ml": 1.9
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "ZnO",
+   "n": 4,
+   "gs_ok": true,
+   "pairs": 5,
+   "pairs_ok": 5,
+   "mae": 6.2,
+   "rows": [
+    {
+     "mp": "mp-2133",
+     "sg": "P6_3mc",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1986",
+     "sg": "F-43m",
+     "dE_mp": 7.1,
+     "dE_ml": 4.2
+    },
+    {
+     "mp": "mp-1093993",
+     "sg": "P4_2/mnm",
+     "dE_mp": 23.1,
+     "dE_ml": 29.5
+    },
+    {
+     "mp": "mp-2229",
+     "sg": "Fm-3m",
+     "dE_mp": 147.3,
+     "dE_ml": 137.9
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "ZnS",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 0.7,
+   "rows": [
+    {
+     "mp": "mp-10695",
+     "sg": "F-43m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-557308",
+     "sg": "P3m1",
+     "dE_mp": 0.5,
+     "dE_ml": 1.2
+    },
+    {
+     "mp": "mp-556395",
+     "sg": "P3m1",
+     "dE_mp": 0.6,
+     "dE_ml": 1.5
+    },
+    {
+     "mp": "mp-561258",
+     "sg": "P6_3mc",
+     "dE_mp": 0.7,
+     "dE_ml": 1.2
+    },
+    {
+     "mp": "mp-561118",
+     "sg": "P6_3mc",
+     "dE_mp": 0.9,
+     "dE_ml": 1.5
+    },
+    {
+     "mp": "mp-9946",
+     "sg": "P6_3mc",
+     "dE_mp": 1.4,
+     "dE_ml": 2.1
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "CdS",
+   "n": 4,
+   "gs_ok": true,
+   "pairs": 4,
+   "pairs_ok": 4,
+   "mae": 3.1,
+   "rows": [
+    {
+     "mp": "mp-672",
+     "sg": "P6_3mc",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-2469",
+     "sg": "F-43m",
+     "dE_mp": 1.5,
+     "dE_ml": 3.9
+    },
+    {
+     "mp": "mp-370",
+     "sg": "Fm-3m",
+     "dE_mp": 133.4,
+     "dE_ml": 137.2
+    },
+    {
+     "mp": "mp-1181862",
+     "sg": "Pmmn",
+     "dE_mp": 134.2,
+     "dE_ml": 137.3
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "GaN",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 7.7,
+   "rows": [
+    {
+     "mp": "mp-804",
+     "sg": "P6_3mc",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-830",
+     "sg": "F-43m",
+     "dE_mp": 5.3,
+     "dE_ml": 13.0
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "AlN",
+   "n": 3,
+   "gs_ok": true,
+   "pairs": 3,
+   "pairs_ok": 3,
+   "mae": 7.9,
+   "rows": [
+    {
+     "mp": "mp-661",
+     "sg": "P6_3mc",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1700",
+     "sg": "F-43m",
+     "dE_mp": 21.3,
+     "dE_ml": 10.7
+    },
+    {
+     "mp": "mp-13178",
+     "sg": "P6_3/mmc",
+     "dE_mp": 115.3,
+     "dE_ml": 120.5
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "polymorph",
+   "formula": "SiC",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 1.2,
+   "rows": [
+    {
+     "mp": "mp-568656",
+     "sg": "P3m1",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-7631",
+     "sg": "P6_3mc",
+     "dE_mp": 0.2,
+     "dE_ml": -0.5
+    },
+    {
+     "mp": "mp-11714",
+     "sg": "P6_3mc",
+     "dE_mp": 0.2,
+     "dE_ml": 0.7
+    },
+    {
+     "mp": "mp-567505",
+     "sg": "P6_3mc",
+     "dE_mp": 0.4,
+     "dE_ml": -0.8
+    },
+    {
+     "mp": "mp-8062",
+     "sg": "F-43m",
+     "dE_mp": 1.1,
+     "dE_ml": -1.7
+    },
+    {
+     "mp": "mp-568619",
+     "sg": "P3m1",
+     "dE_mp": 1.3,
+     "dE_ml": 0.5
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "BN",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 7.5,
+   "rows": [
+    {
+     "mp": "mp-984",
+     "sg": "P6_3/mmc",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-7991",
+     "sg": "P6_3/mmc",
+     "dE_mp": 0.3,
+     "dE_ml": -9.1
+    },
+    {
+     "mp": "mp-13150",
+     "sg": "R3m",
+     "dE_mp": 2.0,
+     "dE_ml": -6.1
+    },
+    {
+     "mp": "mp-629015",
+     "sg": "P6_3/mmc",
+     "dE_mp": 3.6,
+     "dE_ml": 2.7
+    },
+    {
+     "mp": "mp-604884",
+     "sg": "P-6m2",
+     "dE_mp": 4.1,
+     "dE_ml": -6.0
+    },
+    {
+     "mp": "mp-685145",
+     "sg": "Fmm2",
+     "dE_mp": 6.3,
+     "dE_ml": -2.5
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "Al2O3",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 12,
+   "pairs_ok": 12,
+   "mae": 3.5,
+   "rows": [
+    {
+     "mp": "mp-1143",
+     "sg": "R-3c",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-7048",
+     "sg": "C2/m",
+     "dE_mp": 9.4,
+     "dE_ml": 9.4
+    },
+    {
+     "mp": "mp-754401",
+     "sg": "Cmc2_1",
+     "dE_mp": 45.6,
+     "dE_ml": 39.3
+    },
+    {
+     "mp": "mp-754812",
+     "sg": "C2/m",
+     "dE_mp": 52.8,
+     "dE_ml": 47.6
+    },
+    {
+     "mp": "mp-754624",
+     "sg": "R-3",
+     "dE_mp": 65.5,
+     "dE_ml": 62.6
+    },
+    {
+     "mp": "mp-755175",
+     "sg": "P-31c",
+     "dE_mp": 72.0,
+     "dE_ml": 69.1
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "ZrO2",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 7,
+   "pairs_ok": 7,
+   "mae": 3.8,
+   "rows": [
+    {
+     "mp": "mp-2858",
+     "sg": "P2_1/c",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-776404",
+     "sg": "Pbca",
+     "dE_mp": 8.8,
+     "dE_ml": 7.1
+    },
+    {
+     "mp": "mp-754403",
+     "sg": "I4_1/amd",
+     "dE_mp": 14.9,
+     "dE_ml": 19.3
+    },
+    {
+     "mp": "mp-1190186",
+     "sg": "Pbca",
+     "dE_mp": 19.4,
+     "dE_ml": 18.4
+    },
+    {
+     "mp": "mp-556605",
+     "sg": "Pca2_1",
+     "dE_mp": 21.5,
+     "dE_ml": 21.4
+    },
+    {
+     "mp": "mp-755089",
+     "sg": "Pnma",
+     "dE_mp": 22.4,
+     "dE_ml": 10.5
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "HfO2",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 11,
+   "pairs_ok": 11,
+   "mae": 4.3,
+   "rows": [
+    {
+     "mp": "mp-352",
+     "sg": "P2_1/c",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-775757",
+     "sg": "Pbca",
+     "dE_mp": 9.6,
+     "dE_ml": 7.9
+    },
+    {
+     "mp": "mp-1858",
+     "sg": "Pbca",
+     "dE_mp": 24.1,
+     "dE_ml": 20.2
+    },
+    {
+     "mp": "mp-776532",
+     "sg": "P4_2/mnm",
+     "dE_mp": 24.8,
+     "dE_ml": 20.9
+    },
+    {
+     "mp": "mp-685097",
+     "sg": "Pca2_1",
+     "dE_mp": 28.6,
+     "dE_ml": 24.6
+    },
+    {
+     "mp": "mp-1018721",
+     "sg": "P4_2/nmc",
+     "dE_mp": 54.8,
+     "dE_ml": 46.7
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "Ga2O3",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 1,
+   "pairs_ok": 1,
+   "mae": 1.6,
+   "rows": [
+    {
+     "mp": "mp-886",
+     "sg": "C2/m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1243",
+     "sg": "R-3c",
+     "dE_mp": 29.8,
+     "dE_ml": 28.2
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "polymorph",
+   "formula": "GeO2",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 5,
+   "pairs_ok": 5,
+   "mae": 1.4,
+   "rows": [
+    {
+     "mp": "mp-733",
+     "sg": "P3_121",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-223",
+     "sg": "P3_221",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-7812",
+     "sg": "P4_12_12",
+     "dE_mp": 0.6,
+     "dE_ml": -2.6
+    },
+    {
+     "mp": "mp-470",
+     "sg": "P4_2/mnm",
+     "dE_mp": 3.8,
+     "dE_ml": 6.7
+    },
+    {
+     "mp": "mp-1072104",
+     "sg": "Pnnm",
+     "dE_mp": 5.8,
+     "dE_ml": 6.7
+    },
+    {
+     "mp": "mp-10913",
+     "sg": "Pbcn",
+     "dE_mp": 40.9,
+     "dE_ml": 40.8
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "SnO2",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 12,
+   "pairs_ok": 11,
+   "mae": 5.0,
+   "rows": [
+    {
+     "mp": "mp-856",
+     "sg": "P4_2/mnm",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1041584",
+     "sg": "Imma",
+     "dE_mp": 0.4,
+     "dE_ml": -0.0
+    },
+    {
+     "mp": "mp-550172",
+     "sg": "Pnnm",
+     "dE_mp": 2.3,
+     "dE_ml": -0.0
+    },
+    {
+     "mp": "mp-12978",
+     "sg": "Pbcn",
+     "dE_mp": 18.1,
+     "dE_ml": 15.3
+    },
+    {
+     "mp": "mp-755071",
+     "sg": "I4_1/amd",
+     "dE_mp": 57.0,
+     "dE_ml": 74.4
+    },
+    {
+     "mp": "mp-1384340",
+     "sg": "I4/m",
+     "dE_mp": 68.6,
+     "dE_ml": 70.7
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "CaCO3",
+   "n": 6,
+   "gs_ok": true,
+   "pairs": 6,
+   "pairs_ok": 6,
+   "mae": 2.4,
+   "rows": [
+    {
+     "mp": "mp-3953",
+     "sg": "R-3c",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-2717324",
+     "sg": "P321",
+     "dE_mp": 1.4,
+     "dE_ml": 6.0
+    },
+    {
+     "mp": "mp-556235",
+     "sg": "P2_1/c",
+     "dE_mp": 1.9,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-561412",
+     "sg": "C2",
+     "dE_mp": 7.2,
+     "dE_ml": 6.0
+    },
+    {
+     "mp": "mp-553939",
+     "sg": "Pnma",
+     "dE_mp": 13.6,
+     "dE_ml": 12.1
+    },
+    {
+     "mp": "mp-1079918",
+     "sg": "P-1",
+     "dE_mp": 16.2,
+     "dE_ml": 13.2
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "polymorph",
+   "formula": "Si",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 13,
+   "pairs_ok": 12,
+   "mae": 8.3,
+   "rows": [
+    {
+     "mp": "mp-149",
+     "sg": "Fd-3m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-165",
+     "sg": "P6_3/mmc",
+     "dE_mp": 13.4,
+     "dE_ml": -2.9
+    },
+    {
+     "mp": "mp-1079297",
+     "sg": "C2/m",
+     "dE_mp": 74.4,
+     "dE_ml": 79.0
+    },
+    {
+     "mp": "mp-971661",
+     "sg": "I-43m",
+     "dE_mp": 81.6,
+     "dE_ml": 92.6
+    },
+    {
+     "mp": "mp-1095269",
+     "sg": "Cmcm",
+     "dE_mp": 96.2,
+     "dE_ml": 102.6
+    },
+    {
+     "mp": "mp-999200",
+     "sg": "I4/mmm",
+     "dE_mp": 103.1,
+     "dE_ml": 106.5
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "polymorph",
+   "formula": "C",
+   "n": 6,
+   "gs_ok": false,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 7.6,
+   "rows": [
+    {
+     "mp": "mp-2516584",
+     "sg": "R-3m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-569304",
+     "sg": "R-3m",
+     "dE_mp": 1.9,
+     "dE_ml": 13.7
+    },
+    {
+     "mp": "mp-169",
+     "sg": "R-3m",
+     "dE_mp": 3.2,
+     "dE_ml": -2.9
+    },
+    {
+     "mp": "mp-937760",
+     "sg": "Fmmm",
+     "dE_mp": 6.1,
+     "dE_ml": 0.9
+    },
+    {
+     "mp": "mp-568286",
+     "sg": "Cmme",
+     "dE_mp": 8.2,
+     "dE_ml": 0.8
+    },
+    {
+     "mp": "mp-568363",
+     "sg": "Cmme",
+     "dE_mp": 8.3,
+     "dE_ml": 0.8
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "ordering",
+   "formula": "SiGe",
+   "n": 2,
+   "gs_ok": false,
+   "pairs": 1,
+   "pairs_ok": 0,
+   "mae": 18.3,
+   "rows": [
+    {
+     "mp": "mp-1219182",
+     "sg": "F-43m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-978534",
+     "sg": "P6_3mc",
+     "dE_mp": 16.4,
+     "dE_ml": -1.9
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "ordering",
+   "formula": "GaInAs2",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 1,
+   "pairs_ok": 1,
+   "mae": 7.0,
+   "rows": [
+    {
+     "mp": "mp-1223781",
+     "sg": "P-4m2",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1223791",
+     "sg": "R3m",
+     "dE_mp": 16.2,
+     "dE_ml": 9.2
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "ordering",
+   "formula": "AlGaN2",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 0,
+   "pairs_ok": 0,
+   "mae": 2.7,
+   "rows": [
+    {
+     "mp": "mp-1228894",
+     "sg": "P3m1",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1008556",
+     "sg": "P-4m2",
+     "dE_mp": 6.1,
+     "dE_ml": 3.3
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "ordering",
+   "formula": "ZnCdTe2",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 1,
+   "pairs_ok": 1,
+   "mae": 5.5,
+   "rows": [
+    {
+     "mp": "mp-971837",
+     "sg": "I-42d",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1215406",
+     "sg": "R3m",
+     "dE_mp": 20.3,
+     "dE_ml": 14.8
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "ordering",
+   "formula": "MgZnO2",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 1,
+   "pairs_ok": 1,
+   "mae": 2.2,
+   "rows": [
+    {
+     "mp": "mp-1221905",
+     "sg": "P3m1",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1221939",
+     "sg": "R-3m",
+     "dE_mp": 39.9,
+     "dE_ml": 37.7
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "ordering",
+   "formula": "CuAu",
+   "n": 3,
+   "gs_ok": true,
+   "pairs": 2,
+   "pairs_ok": 2,
+   "mae": 2.7,
+   "rows": [
+    {
+     "mp": "mp-522",
+     "sg": "P4/mmm",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-582681",
+     "sg": "Imma",
+     "dE_mp": 9.1,
+     "dE_ml": 4.0
+    },
+    {
+     "mp": "mp-1225677",
+     "sg": "R-3m",
+     "dE_mp": 72.2,
+     "dE_ml": 71.9
+    }
+   ],
+   "gs_clear": false
+  },
+  {
+   "group": "ordering",
+   "formula": "NiAl",
+   "n": 2,
+   "gs_ok": true,
+   "pairs": 1,
+   "pairs_ok": 1,
+   "mae": 26.8,
+   "rows": [
+    {
+     "mp": "mp-1487",
+     "sg": "Pm-3m",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-1228868",
+     "sg": "P4/mmm",
+     "dE_mp": 26.8,
+     "dE_ml": 0.0
+    }
+   ],
+   "gs_clear": true
+  },
+  {
+   "group": "ordering",
+   "formula": "Li2TiO3",
+   "n": 3,
+   "gs_ok": true,
+   "pairs": 3,
+   "pairs_ok": 3,
+   "mae": 5.3,
+   "rows": [
+    {
+     "mp": "mp-2931",
+     "sg": "C2/c",
+     "dE_mp": 0.0,
+     "dE_ml": 0.0
+    },
+    {
+     "mp": "mp-36864",
+     "sg": "C2/c",
+     "dE_mp": 10.8,
+     "dE_ml": 6.2
+    },
+    {
+     "mp": "mp-1222656",
+     "sg": "Immm",
+     "dE_mp": 23.7,
+     "dE_ml": 17.5
+    }
+   ],
+   "gs_clear": true
+  }
+ ],
+ "summary": {
+  "sets": 26,
+  "gs_ok": 19,
+  "gs_clear_n": 9,
+  "gs_clear_ok": 7,
+  "pairs": 99,
+  "pairs_ok": 96,
+  "mae": 5.7,
+  "sec": 351
+ }
+}

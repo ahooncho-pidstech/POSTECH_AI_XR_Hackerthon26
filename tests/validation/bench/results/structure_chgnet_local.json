@@ -15,7 +15,20 @@
    "err": 0.0136,
    "ok": true,
    "steps": 5,
-   "sec": 12.5,
+   "sec": 1.2,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Ga",
+   "after": 2.4303,
+   "corrected": 2.4249,
+   "ref": 2.38,
+   "tol": 0.02,
+   "err": 0.0449,
+   "ok": false,
+   "steps": 6,
+   "sec": 0.4,
    "verified": true
   },
   {
@@ -23,12 +36,12 @@
    "case": "Si:As",
    "after": 2.3943,
    "corrected": 2.3891,
-   "ref": 2.41,
+   "ref": 2.425,
    "tol": 0.03,
-   "err": -0.0209,
-   "ok": true,
+   "err": -0.0359,
+   "ok": false,
    "steps": 5,
-   "sec": 9.3,
+   "sec": 0.4,
    "verified": true
   },
   {
@@ -41,7 +54,7 @@
    "err": 0.0186,
    "ok": true,
    "steps": 2,
-   "sec": 6.0,
+   "sec": 0.2,
    "verified": true
   },
   {
@@ -49,13 +62,130 @@
    "case": "Si:C",
    "after": 2.0206,
    "corrected": 2.0162,
-   "ref": 2.01,
-   "tol": 0.04,
-   "err": 0.0062,
+   "ref": 1.995,
+   "tol": 0.03,
+   "err": 0.0212,
    "ok": true,
    "steps": 11,
-   "sec": 19.0,
+   "sec": 0.7,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Sn",
+   "after": 2.5479,
+   "corrected": 2.5422,
+   "ref": 2.533,
+   "tol": 0.03,
+   "err": 0.0092,
+   "ok": true,
+   "steps": 9,
+   "sec": 0.6,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Si:Pb",
+   "after": 2.5583,
+   "corrected": 2.5526,
+   "ref": 2.585,
+   "tol": 0.03,
+   "err": -0.0324,
+   "ok": false,
+   "steps": 11,
+   "sec": 0.7,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Ge:Si",
+   "after": 2.3993,
+   "corrected": 2.3922,
+   "ref": 2.407,
+   "tol": 0.02,
+   "err": -0.0148,
+   "ok": true,
+   "steps": 8,
+   "sec": 0.6,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Ge:Sn",
+   "after": 2.621,
+   "corrected": 2.6132,
+   "ref": 2.581,
+   "tol": 0.03,
+   "err": 0.0322,
+   "ok": false,
+   "steps": 12,
+   "sec": 0.8,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "Ge:C",
+   "after": 2.0599,
+   "corrected": 2.0537,
+   "ref": 2.087,
+   "tol": 0.03,
+   "err": -0.0333,
+   "ok": false,
+   "steps": 16,
+   "sec": 1.1,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "GaAs:Bi",
+   "after": 2.7043,
+   "corrected": 2.6588,
+   "ref": 2.632,
+   "tol": 0.03,
+   "err": 0.0268,
+   "ok": true,
+   "steps": 16,
+   "sec": 1.2,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "ZnTe:Cd",
+   "after": 2.8138,
+   "corrected": 2.8104,
+   "ref": 2.75,
+   "tol": 0.03,
+   "err": 0.0604,
+   "ok": false,
+   "steps": 12,
+   "sec": 1.0,
    "verified": false
+  },
+  {
+   "kind": "sub",
+   "case": "CdTe:Zn",
+   "after": 2.6791,
+   "corrected": 2.6448,
+   "ref": 2.658,
+   "tol": 0.03,
+   "err": -0.0132,
+   "ok": true,
+   "steps": 9,
+   "sec": 1.0,
+   "verified": true
+  },
+  {
+   "kind": "sub",
+   "case": "ZnO:Co",
+   "after": 1.9689,
+   "corrected": 1.9723,
+   "ref": 1.965,
+   "tol": 0.03,
+   "err": 0.0073,
+   "ok": true,
+   "steps": 4,
+   "sec": 0.6,
+   "verified": true
   },
   {
    "kind": "sub",
@@ -67,7 +197,7 @@
    "err": 0.0668,
    "ok": false,
    "steps": 9,
-   "sec": 14.6,
+   "sec": 1.0,
    "verified": false
   },
   {
@@ -80,20 +210,20 @@
    "err": 0.0131,
    "ok": true,
    "steps": 10,
-   "sec": 13.5,
+   "sec": 1.2,
    "verified": false
   },
   {
    "kind": "sub",
    "case": "GaAs:In",
    "after": 2.6424,
-   "corrected": 2.5979,
+   "corrected": 2.598,
    "ref": 2.59,
    "tol": 0.02,
-   "err": 0.0079,
+   "err": 0.008,
    "ok": true,
    "steps": 10,
-   "sec": 12.0,
+   "sec": 1.4,
    "verified": false
   },
   {
@@ -106,7 +236,7 @@
    "err": -0.0116,
    "ok": true,
    "steps": 2,
-   "sec": 2.8,
+   "sec": 0.4,
    "verified": false
   },
   {
@@ -118,7 +248,7 @@
    "expect_sign": -1,
    "ok": false,
    "steps": 3,
-   "sec": 3.9,
+   "sec": 0.5,
    "verified": true
   },
   {
@@ -130,7 +260,7 @@
    "expect_sign": -1,
    "ok": false,
    "steps": 15,
-   "sec": 23.6,
+   "sec": 2.0,
    "verified": true
   },
   {
@@ -142,16 +272,16 @@
    "expect_sign": 1,
    "ok": true,
    "steps": 23,
-   "sec": 103.3,
+   "sec": 3.4,
    "verified": true
   }
  ],
  "local_summary": {
-  "pass_": 8,
-  "n": 11,
-  "verified_pass": 4,
-  "verified_n": 6,
-  "sub_mae": 0.0198,
-  "verified_sub_mae": 0.0177
+  "pass_": 12,
+  "n": 21,
+  "verified_pass": 9,
+  "verified_n": 16,
+  "sub_mae": 0.0257,
+  "verified_sub_mae": 0.0233
  }
 }

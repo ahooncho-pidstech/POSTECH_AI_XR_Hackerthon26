@@ -25,7 +25,8 @@ S, _ = load_hosts(["Si", "ZnO"])
 AD = AseAtomsAdaptor()
 t0 = time.time()
 calc = models.get(args.model)
-res = dict(model=args.model, threads=torch.get_num_threads(), cpus=os.cpu_count(), load=round(time.time() - t0, 1))
+dev = models._dev()
+res = dict(model=args.model, device=dev, threads=torch.get_num_threads(), cpus=os.cpu_count(), load=round(time.time() - t0, 1))
 
 
 def build(host, op, el, to=None, sc=(2, 2, 2)):
@@ -56,4 +57,4 @@ for name, st in [("Si:P", sip), ("ZnO:V_O", build("ZnO", "vac", "O", sc=(3, 3, 2
     opt.run(fmax=0.02, steps=200)
     res[name] = dict(atoms=len(a), steps=opt.get_number_of_steps(), sec=round(time.time() - t, 1))
 print(res)
-save(f"speed_{args.model}", res)
+save(f"speed_{args.model}" + ("_gpu" if dev.startswith("cuda") else ""), res)     # CPU·GPU 결과를 따로 남긴다

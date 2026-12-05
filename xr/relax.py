@@ -2,7 +2,7 @@
 
 셀 크기와 모양은 고정하고 원자 위치만 움직인다 (묽은 결함 계산의 보통 방식). CPU에서 원자 100개 안팎이면
 수 초~수십 초. 결과는 DFT가 아니라 DFT를 흉내 낸 기계학습 모델의 값이므로 화면과 답에 그렇게 밝힌다.
-모델은 환경변수 RELAX_MODEL로 고른다 (MODELS 키, 기본 7net-0, 패키지가 없으면 chgnet). 모든 모델을 같은 ASE 계산기 + LBFGS로 돌린다.
+모델은 환경변수 RELAX_MODEL로 고른다 (MODELS 키, 기본 7net-mf-ompa, 패키지가 없으면 FALLBACK 순서로 설치된 것). 모든 모델을 같은 ASE 계산기 + LBFGS로 돌린다.
 모델 패키지가 없으면 available()이 False이고 서버는 버튼을 숨기게 알린다 (requirements-relax.txt).
 모델 선택 근거: tests/validation/bench/run_structure.py (docs/validation/substitution_engine.md)."""
 import importlib.util
@@ -19,12 +19,16 @@ MODELS = {
     "7net-omat": ("sevenn", "SevenNet-omat"),
     "orb-v3": ("orb_models", "ORB v3"),
 }
-DEFAULT = "7net-0"      # 벤치마크(2026-12-05): 공공 이완 방향 3/3 (CHGNet 1/3), 결합·속도는 CHGNet과 비슷
+# 벤치마크(2026-12-05, A100, 정확도 우선): 국소 구조 출처 확인 16건 중 MF-ompa 16 (치환 MAE 0.0079 Å),
+# ORB v3 16 (0.0086 Å), SevenNet-0 12, CHGNet 9. 에너지 순위 ΔE MAE MF-ompa 3.9, ORB 4.7, SevenNet-0 6.3,
+# CHGNet 9.5 meV/원자. GPU에서 71원자 완화 MF-ompa 1.7 s, ORB 0.7 s. CPU에서는 둘 다 수십 초~100 s.
+DEFAULT = "7net-mf-ompa"
+FALLBACK = ["7net-mf-ompa", "orb-v3", "7net-0", "chgnet"]     # 정확도 순, 패키지가 없을 때 차례로
 MODEL = os.environ.get("RELAX_MODEL", DEFAULT)
 if MODEL not in MODELS:
     MODEL = DEFAULT
-if importlib.util.find_spec(MODELS[MODEL][0]) is None and importlib.util.find_spec("chgnet") is not None:
-    MODEL = "chgnet"    # 고른 모델 패키지가 없으면 CHGNet으로 (예전 설치 환경)
+if importlib.util.find_spec(MODELS[MODEL][0]) is None:
+    MODEL = next((m for m in FALLBACK if importlib.util.find_spec(MODELS[m][0]) is not None), MODEL)
 _calc = None
 
 
@@ -38,11 +42,14 @@ def model_name():
 
 def device():
     """RELAX_DEVICE (cpu/cuda)가 있으면 그것, 없으면 GPU가 보이면 cuda."""
-    d = os.environ.get("RELAX_DEVICE")
-    if d:
-        return d
     import torch
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    d = os.environ.get("RELAX_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+    if d.startswith("cuda"):
+        # TF32 행렬곱(A100 등)은 힘이 흔들려 LBFGS가 fmax 0.02에 못 닿고 걸음 상한까지 돈다.
+        # NVIDIA 컨테이너는 TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1로 기본 켜 두므로 여기서 끈다
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+    return d
 
 
 def calculator():

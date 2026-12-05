@@ -1,0 +1,17 @@
+{
+ "model": "mace-mpa0",
+ "threads": 12,
+ "cpus": 12,
+ "load": 5.0,
+ "force_64": 0.196,
+ "Si:P": {
+  "atoms": 64,
+  "steps": 6,
+  "sec": 0.2
+ },
+ "ZnO:V_O": {
+  "atoms": 71,
+  "steps": 19,
+  "sec": 1.9
+ }
+}

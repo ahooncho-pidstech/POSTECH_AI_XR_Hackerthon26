@@ -65,7 +65,7 @@ ops:
 부분 점유(무질서) CIF를 올리면 질서 배치 후보를 만들어 머신러닝 퍼텐셜(없으면 Ewald) 에너지가 가장 낮은 것을 띄운다: `extra.order = {supercell, method, candidates: [{i, ewald, e_meV_atom?}]}`.
 
 ### `POST /api/relax` — 원자 위치 풀기 (머신러닝 퍼텐셜, 셀 고정, JSON)
-요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. 모델은 서버 환경변수 `RELAX_MODEL` (`7net-0` 기본 (sevenn이 없으면 `chgnet`), `chgnet`, `7net-mf-ompa`, `7net-omat`, `orb-v3`), `extra.relax.model`이 실제 쓴 이름. 모델 패키지가 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
+요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. 모델은 서버 환경변수 `RELAX_MODEL` (`7net-mf-ompa` 기본 (sevenn이 없으면 `orb-v3` → `chgnet` 중 설치된 것), `orb-v3`, `7net-0`, `chgnet`, `7net-omat`), `extra.relax.model`이 실제 쓴 이름. 모델 패키지가 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
 
 결함 payload(`make_defect`, `/api/edit`)의 `extra.delta = {electrons, type: 'n' | 'p' | null, carriers (cm⁻³, 모두 이온화될 때), density: [전, 후], items}` = 속성 탭 '바뀐 점'.
 

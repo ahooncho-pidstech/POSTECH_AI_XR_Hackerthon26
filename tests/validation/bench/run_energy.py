@@ -4,6 +4,8 @@
 점수:
   - ΔE MAE: 조성마다 MP 바닥 구조 대비 ΔE (meV/원자)의 모델−MP 평균 절대 오차
   - 바닥 구조: 모델이 가장 낮다고 본 구조가 MP의 바닥 구조와 같은 조성 비율
+  - 뚜렷한 바닥 구조: MP 1·2등 차이가 dE_min 이상인 조성만 센 바닥 구조 (흑연 적층·SiC 폴리타입·거울상처럼
+    몇 meV 안에 모인 조성은 DFT 잡음이라 뺀다). --rescore로 저장된 결과를 다시 매길 수 있다
   - 쌍 순서: |ΔE_MP| ≥ dE_min(10 meV/원자)인 모든 쌍 중 순서를 맞힌 비율 (그보다 작은 차이는 DFT 잡음 수준이라 뺌)
 결과: results/energy_<model>.json"""
 import argparse
@@ -19,6 +21,7 @@ from common import CASES, HERE, save
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="")
 ap.add_argument("--fetch-only", action="store_true")
+ap.add_argument("--rescore", action="store_true", help="results/energy_<model>.json을 계산 없이 다시 매김")
 args = ap.parse_args()
 
 C = json.loads((CASES / "energy.json").read_text(encoding="utf-8"))
@@ -60,6 +63,28 @@ def fetch():
     REF.write_text(json.dumps(d))
     return d
 
+
+
+
+def summarize(res, sec):
+    for x in res["sets"]:
+        d = sorted(y["dE_mp"] for y in x["rows"] if y["dE_ml"] is not None)
+        x["gs_clear"] = bool(len(d) > 1 and d[1] - d[0] >= 1000 * C["dE_min"])
+    S = [x for x in res["sets"] if not np.isnan(x["mae"])]
+    G = [x for x in S if x["gs_clear"]]
+    res["summary"] = dict(sets=len(S), gs_ok=sum(x["gs_ok"] for x in S), gs_clear_n=len(G), gs_clear_ok=sum(x["gs_ok"] for x in G),
+                          pairs=sum(x["pairs"] for x in S), pairs_ok=sum(x["pairs_ok"] for x in S),
+                          mae=round(float(np.mean([x["mae"] for x in S])), 1), sec=sec)
+    s = res["summary"]
+    print(f"→ 바닥 구조 {s['gs_ok']}/{s['sets']} (뚜렷한 것 {s['gs_clear_ok']}/{s['gs_clear_n']})  "
+          f"쌍 순서 {s['pairs_ok']}/{s['pairs']}  ΔE MAE {s['mae']} meV/원자  ({s['sec']}s)")
+    save(f"energy_{res['model']}", res)
+
+
+if args.rescore:
+    r = json.loads((HERE / "results" / f"energy_{args.model}.json").read_text(encoding="utf-8"))
+    summarize(r, r["summary"]["sec"])
+    raise SystemExit
 
 D = fetch()
 if args.fetch_only or not args.model:
@@ -112,10 +137,4 @@ for group in ("polymorph", "ordering"):
         print(f"  {f:8s} 바닥 {'OK' if gs_ok else 'NG'}  쌍 {right}/{len(pairs)}  ΔE MAE {item['mae']:5.1f} meV  "
               + "  ".join(f"{x['sg']}:{x['dE_mp']:.0f}/{x['dE_ml'] if x['dE_ml'] is not None else 'x'}" for x in item["rows"]))
 
-S = [x for x in res["sets"] if not np.isnan(x["mae"])]
-res["summary"] = dict(sets=len(S), gs_ok=sum(x["gs_ok"] for x in S), pairs=sum(x["pairs"] for x in S),
-                      pairs_ok=sum(x["pairs_ok"] for x in S), mae=round(float(np.mean([x["mae"] for x in S])), 1),
-                      sec=round(time.time() - T0))
-s = res["summary"]
-print(f"→ 바닥 구조 {s['gs_ok']}/{s['sets']}  쌍 순서 {s['pairs_ok']}/{s['pairs']}  ΔE MAE {s['mae']} meV/원자  ({s['sec']}s)")
-save(f"energy_{args.model}", res)
+summarize(res, round(time.time() - T0))
