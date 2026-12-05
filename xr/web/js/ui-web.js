@@ -85,8 +85,12 @@ function renderServer() {
   el.title = A.online === false ? '구조는 계속 볼 수 있습니다.' : '';
 }
 export function setXRButtons({ vr, ar }) {
+  // Quest는 AR(패스스루)이 기본: 현실 공간에 결정을 띄운다. VR 버튼은 AR이 안 되는 기기에서만 (어두운 가상 공간보다 읽기 쉽다)
   $('bvr').disabled = !vr; $('bar').disabled = !ar;
-  if (!vr) $('bvr').title = 'Meta Quest 브라우저에서 사용할 수 있습니다.';
+  $('bvr').hidden = !!ar;
+  $('bar').classList.toggle('primary', !!ar);
+  if (ar) $('bar').title = '내 공간에 결정 띄우기 (Meta Quest)';
+  if (!vr && !ar) $('bvr').title = 'Meta Quest 브라우저에서 사용할 수 있습니다.';
 }
 
 // ---------- 패널 전환 (넓은 화면: 오른쪽 탭 / 좁은 화면: 아래·옆 시트 탭) ----------

@@ -38,11 +38,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.__dev.installRuntime({ forceInstall: true });`);
   await page.goto(URL); await sleep(2500);
 
-  const vrEnabled = await page.$eval('#bvr', b => !b.disabled);
-  check('VR 버튼 활성화 (Quest 3 WebXR 감지)', vrEnabled);
-  await page.click('#bvr'); await sleep(1500);
+  // Quest 3는 AR(패스스루)이 기본 버튼, VR 버튼은 AR이 안 되는 기기에서만 보인다
+  const btn = await page.evaluate(() => !document.querySelector('#bar').disabled ? '#bar' : '#bvr');
+  const vrEnabled = await page.$eval(btn, b => !b.disabled && !b.hidden);
+  check('XR 버튼 활성화 (Quest 3 WebXR 감지, ' + (btn === '#bar' ? 'AR' : 'VR') + ')', vrEnabled);
+  await page.click(btn); await sleep(1500);
   const inSession = await page.evaluate(() => !!window.__xrSession() && window.__R.xr.isPresenting);
-  check('immersive-vr 세션 시작', inSession);
+  check('XR 세션 시작', inSession);
   if (!inSession) return finish();
 
   // 대략적인 프레임 수 (헤드리스 소프트웨어 렌더링이라 실제 Quest보다 훨씬 느리다 — 비교용)
