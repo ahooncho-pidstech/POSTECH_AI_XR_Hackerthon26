@@ -14,6 +14,8 @@ import * as vr from './ui-quest.js';
 const startBtn = document.getElementById('start-btn'), startMsg = document.getElementById('start-msg');
 
 // 1) 데이터: 웹 화면과 같은 프리셋 + 이 기기에 남긴 작업(같은 서버 주소면 웹에서 만든 구조도 보인다)
+const step = s => window.__step?.(s);
+step('구조 목록 받는 중');
 const presets = await fetch('../presets.json').then(r => r.json());
 presets.forEach(d => { d.preset = true; });
 DATA.push(...presets);
@@ -22,6 +24,7 @@ if (!restore()) { S.plane = true; S.hkl = [1, 1, 1]; }
 initLibrary(); agent.setPersist(save);
 
 // 2) IWSDK 월드. 결정은 0.9 m 앞, 눈(약 1.6 m)보다 조금 아래 (Meta: 혼합현실 물체는 약 1 m, 시선보다 조금 아래)
+step('3D 준비 중');
 const container = document.getElementById('scene-container');
 const world = await World.create(container, projectOptions);
 scene.init(container, { renderer: world.renderer, scene: world.scene, camera: world.camera, parent: world.scene, home: new THREE.Vector3(0, 1.4, -0.9) });
@@ -62,10 +65,11 @@ async function enter() {
   }
 }
 startBtn.onclick = enter;
+step('XR 지원 확인 중');
 const support = navigator.xr ? await navigator.xr.isSessionSupported('immersive-ar').catch(() => false) : false;
 startBtn.disabled = !support && !inApp;
 startBtn.textContent = support || inApp ? '내 공간에 띄우기' : 'Quest에서 여세요';
-if (!support && !inApp) startMsg.textContent = '이 화면은 Meta Quest 전용입니다. 휴대폰과 PC는 첫 화면(/)을 쓰세요.';
+startMsg.textContent = support || inApp ? '결정을 내 공간에 띄우고, 말로 묻습니다.' : '이 화면은 Meta Quest 전용입니다. 휴대폰과 PC는 첫 화면(/)을 쓰세요.';
 world.visibilityState.subscribe(v => { document.getElementById('start').style.display = v === VisibilityState.NonImmersive ? 'flex' : 'none'; });
 // 앱: 바로 들어가고, 실패하면 1초마다 몇 번 더 (세션 준비가 늦는 경우)
 if (inApp) (async () => { for (let i = 0; i < 10 && !(await enter()); i++) await new Promise(r => setTimeout(r, 1000)); })();

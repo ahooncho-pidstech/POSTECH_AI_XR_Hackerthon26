@@ -25,6 +25,17 @@
       <p id="start-msg">결정을 내 공간에 띄우고, 말로 묻습니다.</p>
       <button id="start-btn" disabled>준비 중</button>
     </div>
+    <script>
+      // 시작 화면에서 멈추면 이유가 보이게: 모듈이 못 뜨거나 오류가 나면 문구로 보여 준다 (Quest에는 개발자 도구가 없다)
+      (function () {
+        var msg = document.getElementById('start-msg'), t0 = Date.now();
+        function show(s) { msg.textContent = s; msg.className = 'err'; }
+        window.addEventListener('error', function (e) { show('오류: ' + (e.message || (e.target && (e.target.src || e.target.href)) || '알 수 없음')); }, true);
+        window.addEventListener('unhandledrejection', function (e) { show('오류: ' + ((e.reason && (e.reason.message || e.reason)) || '알 수 없음')); });
+        window.__step = function (s) { if (msg.className !== 'err') msg.textContent = s + ' (' + Math.round((Date.now() - t0) / 1000) + '초)'; };
+        window.__step('불러오는 중');
+      })();
+    </script>
     <script type="module" src="/src/index.js"></script>
   </body>
 </html>
