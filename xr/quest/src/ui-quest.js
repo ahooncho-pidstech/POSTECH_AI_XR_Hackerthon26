@@ -54,7 +54,7 @@ export function initVR(api) {
   // 도구 막대: 결정 바로 아래, 위 가장자리 기준. 약 0.83 m, 눈에서 약 35° 아래를 향해 기울임
   panels.strip = place('strip', new H.Panel({ ...base, width: 780, padding: 16, gap: 12 }), [0, 1.19, -0.68], -0.6, 0, 10, 'top');
   // 물질 고르기: 누를 때만 결정 자리보다 조금 앞에 (결정은 그동안 감춘다). 양옆 창보다 앞이라 겹쳐도 이 창이 보인다
-  panels.picker = place('picker', new H.Panel({ ...base, width: 640, padding: 24, gap: 14 }), [0, 1.52, -0.66], -0.1, 0, 12);
+  panels.picker = place('picker', new H.Panel({ ...base, width: 640, padding: 24, gap: 14 }), [0, 1.565, -0.66], -0.1, 0, 12);
   // 처음 들어왔을 때 컨트롤러 사용법 (잡거나 스틱을 쓰면, 또는 30초 뒤 사라짐). 오른손 가까이, 도구 막대 오른쪽 아래
   panels.hint = place('hint', new H.Panel({ ...base, width: 220, padding: 16, gap: 8, anchorY: 'top' }), [0.5, 1.02, -0.5], -0.8, -0.75);
   for (const c of api.ctrls) {
@@ -173,18 +173,53 @@ function scrollBy(c, dy) {
   c.scrollPosition.value = [cur_[0], Math.max(0, Math.min(max, (cur_[1] || 0) + dy))];
 }
 const clear = c => { for (const ch of [...c.children]) if (ch instanceof UI.Component) { c.remove(ch); ch.traverse?.(o => scrollers.delete(o)); ch.dispose(); } };
-const txt = (text, o = {}) => new UI.Text({ text: vrText(text), fontSize: FS.body, lineHeight: 1.5, ...o });
+// ---------- 글자: 기준선 맞추기 ----------
+// uikit은 줄 상자 안에 글꼴 파일의 기준선을 그대로 쓴다. 그래서 같은 상자에서 Pretendard는 글자 크기의 0.11배,
+// STIX는 0.36배 위로 떠 보이고, 두 글꼴을 한 줄에 놓으면 STIX가 더 뜬다 (글꼴 json의 common.base와 lineHeight로 잰 값).
+// T()는 모든 글자를 같은 규칙으로 놓는다: 기준선 = 줄 상자 가운데 + 0.37 × 글자 크기 (대문자와 한글이 상자 가운데에 온다).
+// 아래 여백을 같은 만큼 빼서 자리 크기는 그대로다.
+const BASE_K = { pretendard: 0.7588, stix: 0.512, stixi: 0.512 };   // (base - lineHeight + size) / size
+const BASE_AT = 0.37, CAP = { pretendard: 0.722, stix: 0.666, stixi: 0.666 };
+const shiftOf = (fam, fs) => (BASE_AT - ((BASE_K[fam] ?? BASE_K.pretendard) - 0.5)) * fs;
+function T(o = {}, extra = 0) {
+  const fs = o.fontSize ?? FS.body, fam = o.fontFamily ?? 'pretendard', m = shiftOf(fam, fs) + extra;
+  return new UI.Text({ lineHeight: 1.2, ...o, marginTop: (o.marginTop ?? 0) + m, marginBottom: (o.marginBottom ?? 0) - m });
+}
+// 한 줄에 크기와 글꼴이 다른 조각들: 기준선을 계산해 맞춘다 (CSS의 baseline 정렬).
+// 조각 = { t, f: 'pretendard'|'stix'|'stixi', fs, w, color, dy: 기준선 아래로(아래첨자), bar: 위에 줄(3̄) }
+// 상자 위에서 기준선까지 = 줄 높이/2 + 0.37 × 크기 (T 규칙) + dy. 가장 깊은 것에 맞춰 나머지를 내린다.
+function line(parts, o = {}) {
+  const lh = 1.2, ps = parts.filter(p => p && (p.spacer || (p.t !== '' && p.t != null)));
+  // 각 조각의 자연 기준선(줄 상자 위에서). 아래첨자 dy는 기준선을 공통선 B보다 dy만큼 내린다
+  const bl = ps.map(p => p.spacer ? 0 : (lh * p.fs) / 2 + BASE_AT * p.fs);
+  const B = Math.max(...bl, 0);
+  const r = new UI.Container({ flexDirection: 'row', alignItems: 'flex-start', ...o });
+  ps.forEach((p, i) => {
+    if (p.spacer) { r.add(new UI.Container({ flexGrow: 1, flexShrink: 1 })); return; }
+    const t = T({ text: vrText(p.t), fontFamily: p.f || 'pretendard', fontSize: p.fs, lineHeight: lh, ...(p.w ? { fontWeight: p.w } : {}), ...(p.color ? { color: p.color } : {}),
+      ...(p.ml ? { marginLeft: p.ml } : {}), wordBreak: 'keep-all', flexShrink: p.shrink ? 1 : 0 }, B - bl[i] + (p.dy || 0));
+    if (!p.bar) { r.add(t); return; }
+    // 위에 줄: 숫자 윗면(기준선 - 대문자 높이) 위로 0.08 × 크기 띄워 그린다
+    const top = B - (CAP[p.f || 'stix'] + 0.08) * p.fs - Math.max(1.4, p.fs * 0.06);
+    const w = p.fs * 0.42;
+    r.add(new UI.Container({ positionType: 'relative', flexShrink: 0 }).add(t,
+      new UI.Container({ positionType: 'absolute', positionTop: top, positionLeft: '50%', marginLeft: -w / 2, width: w, height: Math.max(1.4, p.fs * 0.06), backgroundColor: p.color || 'rgba(255,255,255,0.93)' })));
+  });
+  return r;
+}
+const txt = (text, o = {}) => T({ text: vrText(text), fontSize: FS.body, lineHeight: 1.5, ...o });
 const row = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 8, ...o }); kids.forEach(k => k && r.add(k)); return r; };
 const col = (o = {}, ...kids) => { const r = new UI.Container({ flexDirection: 'column', gap: 8, ...o }); kids.forEach(k => k && r.add(k)); return r; };
 // Horizon 버튼: 크기(lg 44, sm 32), 글자(14, 12), 아이콘 칸(24, 16), 둥근 알약, 색은 부품 기본값 그대로.
 // 고른 것 = primary(흰 알약), 나머지 = secondary. 라벨은 ButtonLabel, 아이콘은 ButtonIcon 칸에 넣는다 (Horizon 구조)
 const bIcon = Icon => new H.ButtonIcon().add(new Icon());
-const bLabel = (t, o = {}) => new H.ButtonLabel().add(new UI.Text({ text: vrText(t), fontWeight: 'semi-bold', wordBreak: 'keep-all', ...o }));
+const BTN_FS = { lg: [14, 20], sm: [12, 16] };   // Horizon 버튼 글자 크기와 줄 높이(px)
+const bLabel = (t, o = {}, size = 'lg') => new H.ButtonLabel().add(T({ text: vrText(t), fontSize: BTN_FS[size][0], lineHeight: BTN_FS[size][1] / BTN_FS[size][0], fontWeight: 'semi-bold', wordBreak: 'keep-all', ...o }));
 function btn(label, onClick, { on = false, Icon = null, size = 'lg', grow = false, width, disabled = false, variant } = {}) {
   const b = new H.Button({ variant: variant || (on ? 'primary' : 'secondary'), size, disabled, onClick: disabled ? undefined : onClick,
     ...(grow ? { flexGrow: 1, flexBasis: 0 } : {}), ...(width ? { width } : {}) });
   if (Icon) b.add(bIcon(Icon));
-  if (label) b.add(bLabel(label));
+  if (label) b.add(bLabel(label, {}, size));
   return b;
 }
 const iconBtn = (Icon, onClick, on = false) => new H.Button({ variant: on ? 'primary' : 'tertiary', size: 'lg', icon: true, onClick }).add(bIcon(Icon));
@@ -201,34 +236,33 @@ const firstName = x => (label(x).sub || '').trim();
 // ---------- 과학 표기 (STIX Two) ----------
 const SUBD = '₀₁₂₃₄₅₆₇₈₉';
 // 화학식: 원소 기호 + 아래첨자 숫자 (Si₆₃P)
-function chem(f, size = 30, weight = 'normal', color) {
-  const r = row({ gap: 0, alignItems: 'flex-end' });
+const chemParts = (f, size = 30, w, color) => {
+  const out = [];
   for (const [, el, n] of String(f).matchAll(/([A-Z][a-z]?|[^A-Z\d]+)(\d*)/g)) {
-    r.add(new UI.Text({ text: el, fontFamily: 'stix', fontWeight: weight, fontSize: size, lineHeight: 1.2, ...(color ? { color } : {}) }));
-    if (n && n !== '1') r.add(new UI.Text({ text: n, fontFamily: 'stix', fontWeight: weight, fontSize: size * .66, lineHeight: 1.2, marginBottom: -size * .14, ...(color ? { color } : {}) }));
+    out.push({ t: el, f: 'stix', fs: size, w, color });
+    if (n && n !== '1') out.push({ t: n, f: 'stix', fs: size * .66, w, color, dy: size * .2 });
   }
-  return r;
-}
-// 공간군: 글자는 이탤릭, -3 은 3 위에 줄, 4_2 는 4₂
-// 쇤플리스 점군(분자): 첫 글자 STIX 이탤릭 + 아래첨자 (∞는 STIX 글자판에 없어 Pretendard)
-function schVR(pg, size = 24, color = T2) {
-  const m = /^([A-Z])(.*)$/.exec(String(pg || '').replace('*', '∞')); if (!m) return null;
-  const r = row({ gap: 0, alignItems: 'flex-end' }, new UI.Text({ text: m[1], fontFamily: 'stixi', fontSize: size, color, lineHeight: 1.2 }));
-  for (const ch of m[2]) r.add(new UI.Text({ text: ch, fontFamily: ch === '∞' ? 'pretendard' : 'stix', fontSize: size * .66, color, lineHeight: 1.2, marginBottom: -size * .14 }));
-  return r;
-}
-const symVR = (x, size, color) => kindOf(x) === 'molecule' ? (x.pointgroup && x.pointgroup !== '?' ? schVR(x.pointgroup, size, color) : null)
-  : x.spacegroup && x.spacegroup !== '-' ? sgVR(x.spacegroup, size, color) : null;
-function sgVR(sg, size = 24, color = T2) {
-  const r = row({ gap: 0, alignItems: 'flex-end' });
+  return out;
+};
+const chem = (f, size = 30, weight, color) => line(chemParts(f, size, weight, color));
+// 쇤플리스 점군(분자): 첫 글자 이탤릭 + 아래첨자 (∞는 STIX 글자판에 없어 Pretendard)
+const schParts = (pg, size = 24, color = T2) => {
+  const m = /^([A-Z])(.*)$/.exec(String(pg || '').replace('*', '∞')); if (!m) return [];
+  return [{ t: m[1], f: 'stixi', fs: size, color }, ...[...m[2]].map(ch => ({ t: ch, f: ch === '∞' ? 'pretendard' : 'stix', fs: size * .66, color, dy: size * .2 }))];
+};
+// 공간군 (Hermann–Mauguin): 문자는 이탤릭, 숫자는 바로, -3 은 3 위에 줄, 4_2 는 4 + 아래첨자 2
+const sgParts = (sg, size = 24, color = T2) => {
+  const out = [];
   for (const [, bar, a, b, L, o] of String(sg || '').matchAll(/-(\d)|(\d)_(\d)|([A-Za-z])|(.)/g)) {
-    if (bar) r.add(col({ gap: 0, alignItems: 'center' }, new UI.Container({ width: size * .42, height: 2, backgroundColor: color, marginBottom: -size * .12 }), new UI.Text({ text: bar, fontFamily: 'stix', fontSize: size, color, lineHeight: 1.2 })));
-    else if (a) { r.add(new UI.Text({ text: a, fontFamily: 'stix', fontSize: size, color, lineHeight: 1.2 })); r.add(new UI.Text({ text: b, fontFamily: 'stix', fontSize: size * .66, color, lineHeight: 1.2, marginBottom: -size * .14 })); }
-    else r.add(new UI.Text({ text: L || o, fontFamily: L ? 'stixi' : 'stix', fontSize: size, color, lineHeight: 1.2 }));
+    if (bar) out.push({ t: bar, f: 'stix', fs: size, color, bar: true });
+    else if (a) out.push({ t: a, f: 'stix', fs: size, color }, { t: b, f: 'stix', fs: size * .66, color, dy: size * .2 });
+    else out.push({ t: L || o, f: L ? 'stixi' : 'stix', fs: size, color });
   }
-  return r;
-}
-
+  return out;
+};
+const symParts = (x, size, color) => kindOf(x) === 'molecule' ? (x.pointgroup && x.pointgroup !== '?' ? schParts(x.pointgroup, size, color) : [])
+  : x.spacegroup && x.spacegroup !== '-' ? sgParts(x.spacegroup, size, color) : [];
+const symVR = (x, size, color) => { const p = symParts(x, size, color); return p.length ? line(p) : null; };
 
 // ---------- 아래: 도구 막대 ----------
 // 1줄: 화학식 · 공간군 · 이름 | 다른 물질 · 제자리   2줄: 보기 켜고 끄기 (모양 | 대칭 | 면 | 역격자 · 자동 회전)
@@ -239,9 +273,8 @@ function renderStrip() {
   const d = cur(); if (!d) return;
   const k = kindOf(d), name = k === 'bulk' ? firstName(d) : k === 'moire' ? '' : label(d).sub;
   P.add(row({ justifyContent: 'space-between', gap: 12, paddingX: 4 },
-    row({ gap: 10, alignItems: 'flex-end', flexShrink: 1 },
-      k === 'moire' ? txt('그래핀 이중층', { fontSize: 20, fontWeight: 'semi-bold', lineHeight: 1.3 }) : chem(k === 'slab' ? shortName(d) : d.formula, 30, 'semi-bold'),
-      symVR(d, 20), name ? txt(name, { fontSize: FS.body, color: T3, marginBottom: 4, wordBreak: 'keep-all', flexShrink: 1 }) : null),
+    line([...(k === 'moire' ? [{ t: '그래핀 이중층', fs: 22, w: 'semi-bold' }] : chemParts(k === 'slab' ? shortName(d) : d.formula, 30, 'semi-bold')),
+      ...symParts(d, 20).map((p, i) => i ? p : { ...p, ml: 12 }), name ? { t: name, fs: FS.body, color: T3, ml: 10, shrink: true } : null], { flexShrink: 1 }),
     row({ gap: 4 }, btn('다른 물질', () => openPicker(true), { Icon: ArrowLeftRight }), iconBtn(RotateCcw, () => { scene3d.recenter?.(); resetPanels(); }, false))));
   const pulse = new Set(A.changed?.keys || []);
   const user = f => () => { A.changed = null; f(); };
@@ -304,7 +337,7 @@ function renderLeft() {
   if (tab === 'calc') return calcCard(P, d);
   if (tab === 'meas') return measDetail(P, d);
   if (tab === 'plane') {
-    P.add(row({ justifyContent: 'space-between' }, txt('결정에 면 표시', { color: T2 }),
+    P.add(row({ justifyContent: 'space-between' }, txt('결정에 보이기', { color: T2 }),
       new H.Toggle({ checked: !!S.plane, onCheckedChange: v => { S.plane = v; seen.plane = v; emitView(); } })));
     P.add(planeBox(d)); return;
   }
@@ -335,10 +368,10 @@ function structCard(P, d) {
     txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 14, color: T3 })));
   // 나란히 보기: 무엇이 어느 쪽인지 + 끄기
   const c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
-  if (c2) P.add(box({ gap: 10 }, row({ gap: 10 }, txt('왼쪽', { fontSize: 14, color: T3 }), chem(d.formula, 24), txt('오른쪽', { fontSize: 14, color: T3, marginLeft: 10 }), chem(c2.formula, 24)),
+  if (c2) P.add(box({ gap: 10 }, line([{ t: '왼쪽', fs: 14, color: T3 }, ...chemParts(d.formula, 24).map((p, i) => i ? p : { ...p, ml: 8 }), { t: '오른쪽', fs: 14, color: T3, ml: 20 }, ...chemParts(c2.formula, 24).map((p, i) => i ? p : { ...p, ml: 8 })]),
     btn('비교 끄기', () => { S.cmp = null; emitView(); }, { Icon: X, size: 'sm' })));
-  else if (S.recip && Array.isArray(d.lattice)) P.add(box({ gap: 4 }, txt('오른쪽은 역격자입니다.', { fontSize: 15 }),
-    txt('점 하나가 (hkl) 면 한 묶음이고, 클수록 반사가 강합니다. 회색은 소멸입니다.', { fontSize: 13, color: T3 })));
+  else if (S.recip && Array.isArray(d.lattice)) P.add(box({ gap: 4 }, txt('오른쪽은 역격자', { fontSize: 15 }),
+    txt('점 하나가 (hkl) 면 한 묶음입니다. 클수록 반사가 강하고, 회색은 소멸입니다.', { fontSize: 13, color: T3 })));
 }
 
 // ---------- 계산 (웹 계산 탭과 같은 규칙: calc.js) ----------
@@ -376,13 +409,13 @@ const VR_BODY = {
     const dim = (an.units?.label || '').replace(/·/g, ' ') + (an.units?.layers ? `, ${an.units.layers.axis}축 층 사이 ${an.units.layers.gap} Å` : '');
     if (dim) P.add(txt(dim, { fontSize: 15, color: T2 }));
     if (an.sites?.length) {
-      P.add(sec('자리 (누르면 3D에 표시)'));
-      P.add(col({ gap: 6 }, ...an.sites.slice(0, 6).map((s, i) => btn(`${s.el} ${s.wyckoff || ''}   배위 ${s.cn ?? '-'} ${s.shape || ''}   ${s.bond != null ? s.bond.toFixed(2) + ' Å' : ''}`,
+      P.add(sec('자리'));
+      P.add(col({ gap: 6 }, ...an.sites.slice(0, 6).map((s, i) => btn([`${s.el} ${s.wyckoff || ''}`.trim(), `배위 ${s.cn ?? '-'}${s.shape ? ' ' + s.shape : ''}`, s.bond != null ? s.bond.toFixed(2) + ' Å' : ''].filter(Boolean).join(', '),
         () => { S.analRow = S.analRow === i ? -1 : i; emit('calc'); }, { on: S.analRow === i, size: 'sm' }))));
     }
     if (an.bonds?.length) {
       P.add(sec('결합'));
-      P.add(box({ gap: 4, padding: 12 }, ...an.bonds.slice(0, 4).map(b => txt(`${b.pair}${b.homo ? ' (같은 원소)' : ''}   평균 ${b.mean.toFixed(3)} Å, ${b.n}개`, { fontSize: 14, color: T2 }))));
+      P.add(box({ gap: 4, padding: 12 }, ...an.bonds.slice(0, 4).map(b => txt(`${b.pair}: 평균 ${b.mean.toFixed(3)} Å, ${b.n}개${b.homo ? ', 같은 원소끼리' : ''}`, { fontSize: 14, color: T2 }))));
     }
   },
   cfg(P, d) {
@@ -394,31 +427,31 @@ const VR_BODY = {
     P.add(col({ gap: 8 },
       stepper('자리', `${b.site.name} (${b.site.idx.length * m3})`, b.sites.map(s => s.key), b.site.key, v => calc.setForm({ site: v })),
       stepper('개수', `${b.n}개`, b.nOpts, b.n, v => calc.setForm({ n: v })),
-      stepper('바꿀 것', b.to === 'vac' ? '빈자리' : b.to, toList, b.to, v => calc.setForm({ to: v }))));
-    P.add(row({ gap: 12 }, txt(`${b.scale > 1 ? `${b.scale}×${b.scale}×${b.scale} 초격자, ` : ''}경우의 수 ${b.combos.toLocaleString()}`, { fontSize: 13, color: T3, flexGrow: 1, flexShrink: 1 }),
+      stepper('바꿀 원소', b.to === 'vac' ? '빈자리' : b.to, toList, b.to, v => calc.setForm({ to: v }))));
+    P.add(row({ gap: 12 }, txt(`${b.scale > 1 ? `${b.scale}×${b.scale}×${b.scale} 초격자, ` : ''}경우의 수 ${b.combos.toLocaleString()}가지`, { fontSize: 13, color: T3, flexGrow: 1, flexShrink: 1 }),
       btn(busy && !r.ranking ? '나열 중…' : '나열', () => calc.runConfigs(d), { on: true, size: 'sm', disabled: busy || A.online !== true })));
     if (!r) return;
     if (r.error) { P.add(txt(r.error, { fontSize: 14, color: BAD })); return; }
     if (!r.configs?.length) return;
-    P.add(sec(`서로 다른 배치 ${r.distinct}개 (${r.total.toLocaleString()}가지 중), 누르면 엽니다`));
+    P.add(sec(`서로 다른 배치 ${r.distinct}개 (전체 ${r.total.toLocaleString()}가지)`));
     P.add(col({ gap: 6 }, ...r.configs.slice(0, 6).map((c, i) => {
-      const dist = b.n >= 2 && c.distances?.length ? `${Math.min(...c.distances).toFixed(2)} Å   ` : '';
-      const e = r.rank && c.e_meV_cell != null ? `   ${c.e_meV_cell === 0 ? '0' : '+' + c.e_meV_cell} meV` : '';
-      return btn(`${i + 1}.   ${dist}같은 배치 ${c.count}${e}`, () => calc.openConfig(d, i), { size: 'sm', disabled: busy || !!A.editing });
+      const dist = b.n >= 2 && c.distances?.length ? `최단 ${Math.min(...c.distances).toFixed(2)} Å, ` : '';
+      const e = r.rank && c.e_meV_cell != null ? `, ${c.e_meV_cell === 0 ? '0' : '+' + c.e_meV_cell} meV` : '';
+      return btn(`${i + 1}. ${dist}같은 배치 ${c.count}개${e}`, () => calc.openConfig(d, i), { size: 'sm', disabled: busy || !!A.editing });
     })));
     if (!r.rank && A.relax && r.distinct <= calc.LIMIT.rank) P.add(btn(busy && r.ranking ? '순위 매기는 중…' : '에너지 순위 매기기', () => calc.runConfigs(d, true), { size: 'sm', disabled: busy }));
   },
   relax(P, d) {
-    if (d.extra?.relax) { P.add(txt('이미 푼 구조입니다.', { fontSize: 16, color: T2 })); return; }
+    if (d.extra?.relax) { P.add(txt('이미 원자 위치를 푼 구조입니다.', { fontSize: 16, color: T2 })); return; }
     const on = A.relaxing === d.mp;
-    P.add(txt('원자를 힘이 0에 가까운 자리로 옮기고 새 구조로 저장합니다.', { fontSize: 15, color: T2 }));
+    P.add(txt('원자를 힘이 0이 되는 자리로 옮겨 새 구조로 저장합니다.', { fontSize: 15, color: T2 }));
     P.add(row({ gap: 6 }, btn('셀 고정', () => { S.relaxCell = false; renderLeft(); }, { on: !S.relaxCell, size: 'sm' }), btn('셀도 함께', () => { S.relaxCell = true; renderLeft(); }, { on: S.relaxCell, size: 'sm' })));
     P.add(btn(on ? '계산 중…' : '시작', () => agent.relaxStructure(d, S.relaxCell), { Icon: on ? LoaderCircle : Move3d, disabled: !!A.relaxing }));
     if (A.relaxErr) P.add(txt(A.relaxErr, { fontSize: 13, color: BAD }));
   },
   phonon(P, d) {
     const ph = PHON[d.mp];
-    if (!ph) { P.add(txt('원자를 조금씩 밀어 감마점 진동 모드를 구합니다. 수십 초 걸립니다.', { fontSize: 15, color: T2 })); P.add(btn('계산', () => agent.computePhonon(d), { Icon: Waves })); return; }
+    if (!ph) { P.add(txt('원자를 조금씩 밀어 Γ점 진동 모드를 계산합니다. 수십 초 걸립니다.', { fontSize: 15, color: T2 })); P.add(btn('계산', () => agent.computePhonon(d), { Icon: Waves })); return; }
     if (ph === 'loading') { P.add(busyRow('계산 중…')); return; }
     if (ph.error) { P.add(txt(ph.error, { fontSize: 15, color: BAD })); P.add(btn('다시 계산', () => agent.computePhonon(d), { size: 'sm' })); return; }
     P.add(row({ gap: 12 }, txt(ph.stable ? '안정, 허수 모드 없음' : `허수 모드 ${ph.imaginary_count}개`, { fontSize: 16, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
@@ -428,9 +461,9 @@ const VR_BODY = {
     const playing = S.phMode >= 0 && S.phPlay;
     P.add(btn(playing ? '멈춤' : '재생', () => { if (S.phMode < 0) { S.phMode = modes[modes.length - 1].i; S.phPlay = true; S.spin = false; } else S.phPlay = !S.phPlay; emit('phonon'); },
       { Icon: playing ? Pause : Play, size: 'sm', on: playing }));
-    P.add(col({ gap: 6 }, ...modes.slice(0, 8).map(m => btn(`${m.imaginary ? 'i' : ''}${Math.abs(m.freq_thz).toFixed(2)} THz   ${Math.abs(m.freq_cm1).toFixed(0)} cm⁻¹`,
+    P.add(col({ gap: 6 }, ...modes.slice(0, 8).map(m => btn(`${m.imaginary ? 'i' : ''}${Math.abs(m.freq_thz).toFixed(2)} THz (${Math.abs(m.freq_cm1).toFixed(0)} cm⁻¹)`,
       () => { S.phMode = m.i; S.phPlay = true; S.spin = false; emit('phonon'); }, { on: S.phMode === m.i, size: 'sm' }))));
-    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값입니다. DFT가 아닙니다.`, { fontSize: 13, color: T3 }));
+    P.add(txt(`${ph.model || A.mlip || 'MLIP'} 계산값입니다 (DFT 아님).`, { fontSize: 13, color: T3 }));
   },
 };
 // 측정: XRD · TEM 회절 · EELS · SEM. XRD는 면 고르기 + 피크 그래프 (피크를 누르면 그 면)
@@ -463,8 +496,8 @@ function planeBox(d, compact = false) {
 function atomCard(P, d, a) {
   const ed = agent.edited(d), off = A.online === false, can = agent.editable(d);
   P.add(head(can ? '원자 편집' : '원자', () => scene3d.unpick?.()));
-  P.add(row({ gap: 12, alignItems: 'flex-end' }, chem(a.el, 40, 'semi-bold'), txt(`${a.j + 1}번 원자`, { fontSize: 15, color: T3, marginBottom: 6, flexGrow: 1 }),
-    txt(`(${a.f.map(x => ((x % 1 + 1) % 1).toFixed(3)).join(', ')})`, { fontSize: 15, color: T3, marginBottom: 6, fontFamily: 'stix' })));
+  P.add(line([...chemParts(a.el, 36, 'semi-bold'), { t: `${a.j + 1}번 원자`, fs: 15, color: T3, ml: 12 }, { spacer: true },
+    { t: `(${a.f.map(x => ((x % 1 + 1) % 1).toFixed(3)).join(', ')})`, f: 'stix', fs: 16, color: T3 }]));
   if (!can) return;
   if (off) { P.add(txt('서버에 연결되어야 편집할 수 있습니다.', { fontSize: 15, color: T2 })); return; }
   if (A.editing) { P.add(row({ gap: 10 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('만드는 중…', { fontSize: 15, color: T2 }))); return; }
@@ -472,12 +505,12 @@ function atomCard(P, d, a) {
   P.add(sec('치환'));
   P.add(row({ gap: 8, flexWrap: 'wrap' },
     ...suggest(a.el, 7).map(el => { const b = new H.Button({ variant: 'secondary', size: 'lg', onClick: () => go({ op: 'sub', site: a.j, to: el }), paddingX: 0, width: 60 });
-      b.add(new UI.Text({ text: el, fontFamily: 'stix', fontSize: 22, lineHeight: 1.2 })); return b; }),
+      b.add(T({ text: el, fontFamily: 'stix', fontSize: 22, lineHeight: 1.2 })); return b; }),
     btn('삭제', () => go({ op: 'vac', site: a.j }), { Icon: Trash2 })));
-  if (!ed && sc > 1) P.add(box({ padding: 14 }, txt(`편집하면 ${sc}×${sc}×${sc} 슈퍼셀 사본이 만들어집니다. 원본은 그대로입니다.`, { fontSize: 14, color: T2 })));
+  if (!ed && sc > 1) P.add(box({ padding: 14 }, txt(`${sc}×${sc}×${sc} 초격자 사본에서 편집합니다. 원본은 남습니다.`, { fontSize: 14, color: T2 })));
   if (ed) P.add(row({ gap: 10 }, btn('되돌리기', () => agent.undoEdit(d), { Icon: RotateCcw }), txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 14, color: T3 })));
 }
-const kv = (a, b) => row({ gap: 12, alignItems: 'flex-end' }, txt(a, { fontSize: 16, color: T3, width: 34, ...(/^[A-Za-z]+$/.test(a) ? { fontFamily: 'stixi' } : {}) }), txt(b, { fontSize: 22, fontWeight: 'semi-bold', lineHeight: 1.2 }));
+const kv = (a, b) => line([{ t: a, f: /^[A-Za-z]+$/.test(a) ? 'stixi' : 'pretendard', fs: 16, color: T3 }, { t: b, fs: 22, w: 'semi-bold', ml: a.length > 1 ? 10 : 18 }]);
 const stepBtn = (Icon, onClick) => { const b = new UI.Container({ width: 56, height: 44, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center',
   hover: { backgroundColor: 'rgba(255,255,255,0.2)' }, active: { backgroundColor: 'rgba(255,255,255,0.3)' }, onClick, cursor: 'pointer' }); b.add(new Icon({ width: 20, height: 20, color: 'rgba(255,255,255,0.9)' })); return b; };
 
@@ -517,7 +550,7 @@ function renderProc(P) {
 }
 // 오비탈: 종류 고르기 + (분자 π MO면) 준위 앞뒤
 function orbCard(P, d) {
-  P.add(row({ justifyContent: 'space-between' }, txt('결정에 오비탈 표시', { color: T2 }),
+  P.add(row({ justifyContent: 'space-between' }, txt('결정에 보이기', { color: T2 }),
     new H.Toggle({ checked: S.orb !== 'off', onCheckedChange: v => { S.orb = v ? (d.huckel ? 'mo' : 'hybrid') : 'off'; seen.orb = S.orb; emitView(); } })));
   const modes = [['hybrid', '혼성'], ...(d.orb.some(o => o?.p?.length) ? [['pi', 'π (p)']] : []), ...(d.huckel ? [['mo', 'π MO']] : [])];
   const card = col({ gap: 12 }, row({ gap: 8 }, ...modes.map(([m, t]) => btn(t, () => { S.orb = m; emitView(); }, { on: S.orb === m, grow: true }))));
@@ -542,7 +575,7 @@ function renderAI() {
     clear(P);
     ai.head = row({ justifyContent: 'space-between' }); P.add(ai.head);
     ai.mic = new H.Button({ variant: 'primary', size: 'lg', alignSelf: 'stretch', onClick: () => agent.micToggle() });
-    ai.icon = new H.ButtonIcon(); ai.label = new UI.Text({ text: '', fontWeight: 'semi-bold' }); ai.key = keycap('A', DARK);
+    ai.icon = new H.ButtonIcon(); ai.label = T({ text: '', fontSize: 14, lineHeight: 20 / 14, fontWeight: 'semi-bold' }); ai.key = keycap('A', DARK);
     ai.mic.add(ai.icon, new H.ButtonLabel().add(ai.label), ai.key); P.add(ai.mic);
     ai.body = col({ gap: 12 }); P.add(ai.body);
   }
@@ -559,7 +592,7 @@ function renderAI() {
   const busy = !!A.busy && !A.rec;
   ai.mic.setProperties({ variant: A.rec ? 'negative' : busy ? 'secondary' : 'primary' });
   clear(ai.icon); ai.icon.add(new (A.rec ? Square : busy ? LoaderCircle : Mic)());
-  ai.label.setProperties({ text: A.rec ? '듣는 중, 다시 누르면 끝' : busy ? vrText(A.busy) : '말하기' });
+  ai.label.setProperties({ text: A.rec ? '듣는 중' : busy ? vrText(A.busy) : '말하기' });
   ai.key.setProperties({ display: A.rec || busy ? 'none' : 'flex' });
   // 쓰는 중인 답: 글자만 바꾼다 (매번 새로 만들면 깜빡이고 스크롤이 처음으로 돌아간다)
   const live = A.busy ? agent.liveText() : '';
@@ -588,20 +621,20 @@ function renderAI() {
     return;
   }
   if (!last) {
-    B.add(sec('제안'));
+    B.add(sec('추천 질문'));
     for (const f of EXAMPLES.slice(0, 3)) B.add(chip(f));
     return;
   }
   B.add(bubble(last.q));
   B.add(scroller({ maxHeight: 330 }).add(txt(last.a, { fontSize: 14, lineHeight: 1.6, textAlign: 'left', flexShrink: 0 })));
-  if (last.a.length > 160) B.add(txt('스틱을 위아래로 밀면 넘겨 볼 수 있습니다', { fontSize: 13, color: T3 }));
+  if (last.a.length > 160) B.add(txt('스틱 ↑↓로 넘기기', { fontSize: 13, color: T3 }));
   if (last.changes?.length) B.add(box({ gap: 6, padding: 14 }, ...last.changes.slice(0, 4).map(c => row({ gap: 10 }, new Check({ width: 16, height: 16, color: OK }), txt(c, { fontSize: 15, color: 'rgba(255,255,255,0.8)' })))));
   for (const f of A.followups) B.add(chip(f));
 }
 // 이어 물을 것: Horizon secondary 버튼을 목록 줄처럼 (글은 왼쪽, 꺾쇠는 오른쪽, 길면 두 줄)
 const chip = f => new H.Button({ variant: 'secondary', size: 'lg', alignSelf: 'stretch', justifyContent: 'space-between', borderRadius: 16,
   height: 'auto', minHeight: 44, paddingY: 10, onClick: () => agent.ask(f) })
-  .add(new H.ButtonLabel({ flexShrink: 1 }).add(new UI.Text({ text: vrText(f), fontSize: 13 })), bIcon(ChevronRight));
+  .add(new H.ButtonLabel({ flexShrink: 1 }).add(T({ text: vrText(f), fontSize: 14, lineHeight: 1.4 })), bIcon(ChevronRight));
 const bubble = q => row({ justifyContent: 'flex-end' }, new UI.Container({ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingX: 14, paddingY: 8, maxWidth: 340 }).add(txt(q, { fontSize: 14, color: T2 })));
 
 // ---------- 물질 고르기 (다른 물질) ----------
@@ -625,9 +658,9 @@ function renderPicker() {
     const it = new UI.Container({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingX: 14, width: 291, height: 56, borderRadius: 16, flexShrink: 0, cursor: 'pointer',
       backgroundColor: on ? 'rgba(255,255,255,0.92)' : S2, hover: { backgroundColor: on ? '#ffffff' : 'rgba(255,255,255,0.12)' }, onClick: () => { A.changed = null; openPicker(false); select(i); } });
     const f = formulaOf(x);
-    it.add(f ? chem(k === 'slab' ? shortName(x) : f, 28, 'normal', fg) : txt('그래핀 이중층', { fontSize: 16, color: fg }));
-    it.add(txt(k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, { fontSize: 14, color: fg2, flexGrow: 1, flexShrink: 1, wordBreak: 'keep-all' }));
-    const sy = symVR(x, 20, fg2); if (sy) it.add(sy);
+    it.add(line([...(f ? chemParts(k === 'slab' ? shortName(x) : f, 26, undefined, fg) : [{ t: '그래핀 이중층', fs: 16, color: fg }]),
+      { t: k === 'bulk' ? firstName(x) : k === 'moire' ? '' : label(x).sub, fs: 13, color: fg2, ml: 10, shrink: true }, { spacer: true },
+      ...symParts(x, 18, fg2)], { flexGrow: 1, flexShrink: 1 }));
     list.add(it);
   }
   P.add(list);
@@ -651,9 +684,9 @@ function initHover(api) {
   ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.16, 48), new THREE.MeshBasicMaterial({ color: ACC, transparent: true, opacity: .95, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
   ring.renderOrder = 20; ring.visible = false; api.scene.add(ring);
   tip = new THREE.Group(); tip.visible = false; api.scene.add(tip);
-  tipEl = new UI.Text({ text: '', fontFamily: 'stix', fontSize: 18, fontWeight: 'semi-bold', color: '#15181d', lineHeight: 1.2 });
-  tipAct = new UI.Text({ text: '', fontSize: 14, color: '#4b5260', lineHeight: 1.2 });
-  tip.ui = new UI.Container({ ...base, flexDirection: 'row', alignItems: 'center', gap: 10, paddingX: 14, paddingY: 8, borderRadius: 14, backgroundColor: '#ffffff', anchorX: 'left', pointerEvents: 'none' });
+  tipEl = T({ text: '', fontFamily: 'stix', fontSize: 18, fontWeight: 'semi-bold', color: '#15181d' });
+  tipAct = T({ text: '', fontSize: 14, color: '#4b5260' }, (0.6 + BASE_AT) * (18 - 14));   // 기준선을 원소 기호에 맞춤
+  tip.ui = new UI.Container({ ...base, flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingX: 14, paddingY: 8, borderRadius: 14, backgroundColor: '#ffffff', anchorX: 'left', pointerEvents: 'none' });
   tip.ui.add(tipEl, tipAct); tip.add(tip.ui);
 }
 const _cam = new THREE.Vector3(), _right = new THREE.Vector3();
@@ -675,9 +708,9 @@ function hover(at, dt) {
 function xrdChart(d, I) {
   const W = 420, H = 210, base = 28, X = t => (t - 10) / 80 * (W - 40) + 20;
   const chart = new UI.Container({ width: W, height: H, positionType: 'relative', backgroundColor: S2, borderRadius: 16 });
-  chart.add(new UI.Text({ text: 'Cu Kα', fontSize: 13, color: T3, positionType: 'absolute', positionLeft: 16, positionTop: 12 }));
-  chart.add(new UI.Text({ text: '2θ (°)', fontSize: 13, color: T3, positionType: 'absolute', positionRight: 14, positionTop: 12 }));
-  for (let t = 10; t <= 90; t += 20) chart.add(new UI.Text({ text: `${t}`, fontSize: 14, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
+  chart.add(T({ text: 'Cu Kα', fontSize: 13, color: T3, positionType: 'absolute', positionLeft: 16, positionTop: 12 }));
+  chart.add(T({ text: '2θ (°)', fontSize: 13, color: T3, positionType: 'absolute', positionRight: 14, positionTop: 12 }));
+  for (let t = 10; t <= 90; t += 20) chart.add(T({ text: `${t}`, fontSize: 14, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
   chart.add(new UI.Container({ positionType: 'absolute', positionLeft: 20, positionBottom: base, width: W - 40, height: 2, backgroundColor: 'rgba(255,255,255,0.25)' }));
   const top = [...d.extra.xrd.peaks].sort((a, b) => b.intensity - a.intensity).slice(0, 5).map(p => p.two_theta);
   for (const p of d.extra.xrd.peaks) {
@@ -685,7 +718,7 @@ function xrdChart(d, I) {
     const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 14, positionBottom: base, width: 28, height: H - base - 6,
       flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
       onClick: () => setPlane(p.hkl), cursor: 'pointer' });
-    if (top.includes(p.two_theta) || on) hit.add(new UI.Text({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
+    if (top.includes(p.two_theta) || on) hit.add(T({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
     hit.add(new UI.Container({ width: on ? 9 : 6, height: h, borderRadius: 3, backgroundColor: on ? ACC : 'rgba(255,255,255,0.85)' }));
     chart.add(hit);
   }
@@ -706,7 +739,7 @@ function measCard(d) {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = (S.zone || [0, 0, 1]).join();
     card.add(row({ gap: 8, padding: 12, paddingBottom: 0 }, txt('빔 방향', { fontSize: 14, color: T3 }),
       ...Z.map(v => { const b = btn(null, () => { S.zone = v; S.msel = null; agent.measure(d.mp, 'saed', v); emitView(); }, { on: v.join() === z, size: 'sm' });
-        b.add(new UI.Text({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 16, lineHeight: 1.2 })); return b; })));
+        b.add(T({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 16, lineHeight: 1.2 })); return b; })));
   }
   if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('서버에 연결되어야 계산할 수 있습니다.', { fontSize: 16, color: T2, padding: 20 })); return card; }
   if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, new LoaderCircle({ width: 18, height: 18, color: T2 }), txt('계산하는 중…', { fontSize: 16, color: T2 }))); return card; }
@@ -721,7 +754,7 @@ function measCard(d) {
       hover: { backgroundColor: 'rgba(255,255,255,0.12)' }, cursor: 'pointer', onClick: () => pickMeas(a, v) }));
   }
   card.add(box);
-  card.add(txt(S.msel?.hkl ? `(${S.msel.hkl.join(' ')}) 면을 결정에 표시합니다.` : S.msel?.el ? `${S.msel.el} 원자를 결정에 표시합니다.` : measCaption(kind, m), { fontSize: 13, color: T3, paddingX: 16, paddingBottom: 12 }));
+  card.add(txt(S.msel?.hkl ? `결정에 (${S.msel.hkl.join(' ')}) 면을 표시했습니다.` : S.msel?.el ? `결정에 ${S.msel.el} 원자를 표시했습니다.` : measCaption(kind, m), { fontSize: 13, color: T3, paddingX: 16, paddingBottom: 12 }));
   return card;
 }
 function pickMeas(a, v) {
