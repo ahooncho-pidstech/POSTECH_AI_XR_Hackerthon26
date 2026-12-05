@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Crystal XR: a hackathon project for POSTECH AMSE208 (소재구조론). A student names a material (voice or text) → a Claude agent looks it up in Materials Project and explains it in Korean → the crystal structure appears in a WebXR viewer, and follow-up questions ("거울면 보여줘", "(110)면은?") change the view. Target devices are **HMD (Meta Quest, VR/AR immersive mode) and smartphones (mobile browser, non-immersive 3D view with the responsive ≤800px layout)** — the same `xr/web/index.html` serves both, so UI changes must work for controller+3D panels and for touch+HTML panels. User-facing text, prompts, comments and docs are in Korean; keep them that way.
+Crystal XR: a hackathon project for POSTECH AMSE208 (소재구조론). A student names a material (voice or text) → a Claude agent looks it up in Materials Project and explains it in Korean → the crystal structure appears in a WebXR viewer, and follow-up questions ("거울면 보여줘", "(110)면은?") change the view. Target devices are **head-worn only: Meta Quest (controllers) and a smartphone inside a Cardboard-style VR box** (WebXR `immersive-vr`, no controllers — a single screen-tap `select` along the gaze ray). The same `xr/web/index.html` serves both. The phone-in-box path is not yet adapted: PTT/grip/stick input is Quest-only and there is no gaze reticle; iPhone Safari has no WebXR. User-facing text, prompts, comments and docs are in Korean; keep them that way.
 
 Not a git repo. No test suite or linter is configured.
 
@@ -33,7 +33,9 @@ Three layers, and `xr/server.py` builds on `front.py` rather than duplicating it
 - **`xr/crystal.py`** — converts an MP structure into the viewer payload (conventional cell, point-group symmetry elements, bond cutoffs, VESTA colors read from pymatgen's `ElementColorSchemes.yaml`). The payload schema is consumed directly by `xr/web/index.html`, and `presets.json` uses the same schema — change both sides together.
 - **`xr/web/index.html`** — single-file three.js (0.160, vendored under `web/vendor/three`, no build step) WebXR viewer + AI assistant panel. Starts from `presets.json`, calls the API, applies the returned `structures`/`show`/`view`. Computes Miller-plane d-spacing, Cu Kα 2θ and structure factor client-side. `sw.js` caches only the app shell (bump `CACHE` name when shell files change); `/api/` is never cached.
 
-Agent rules worth preserving (from the system prompt): numbers must come from tool results only; mention that MP values are DFT (band gaps underestimated); use conventional-cell lattice params; answers ≤ 6–8 sentences, no markdown (may be read aloud).
+`Agent.ask` uses prompt caching (explicit breakpoint on the system block + top-level automatic `cache_control` for the growing history), `output_config.effort` (`CLAUDE_EFFORT`, default `low`) and `max_tokens=ANSWER_MAX_TOKENS` (default 700; Korean ≈ 1 token/char; thinking tokens count toward it). On `max_tokens` the answer is trimmed to the last full sentence, which drops the trailing `다음 질문:` line. Keep `SYSTEM`/`TOOLS` byte-stable per process or the cache breaks.
+
+Agent rules worth preserving (from the system prompt): numbers must come from tool results only; mention that MP values are DFT (band gaps underestimated); use conventional-cell lattice params; answers ≈ 5–6 sentences / ~350 chars, no markdown (may be read aloud).
 
 ## Other directories
 

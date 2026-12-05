@@ -21,6 +21,11 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
+# 한 번의 응답 길이 상한(토큰). 한국어는 대략 1자≈1토큰이라 700이면 본문 ~350자 + 다음 질문 줄에 여유가 있다.
+# 모델은 이 상한을 모르므로 길이는 SYSTEM에서도 지시하고, 넘으면 마지막 완성 문장까지 자른다.
+MAX_TOKENS = int(os.environ.get("ANSWER_MAX_TOKENS", "700"))
+# thinking 토큰도 MAX_TOKENS에 포함된다. low면 간단한 요청에선 거의 생각하지 않아 상한이 곧 답변 길이가 된다.
+EFFORT = os.environ.get("CLAUDE_EFFORT", "low")
 OUT = Path(__file__).resolve().parent / "out"
 
 SR = 16000  # Whisper 입력 샘플레이트
@@ -42,7 +47,8 @@ SYSTEM = """너는 POSTECH 소재구조론(AMSE208) 조교 에이전트다. 학�
 - 숫자(격자상수, 밴드갭, 밀도 등)는 반드시 도구 결과에서만 가져온다. 기억으로 숫자를 말하지 않는다.
 - MP 값은 DFT(PBE 등) 계산값임을 한 번 밝힌다. 특히 밴드갭은 실험값보다 작게 나오는 경향이 있다고 알려준다.
 - 격자상수·원자 수는 conventional_cell 값을 쓴다 (교과서의 표준 단위격자).
-- 음성으로 읽힐 수 있으니 마크다운 표·기호 남발 없이 말한다. 본문은 6~8문장을 절대 넘기지 않는다. 한국어로 답한다.
+- 음성으로 읽힐 수 있으니 마크다운 표·기호 남발 없이 말한다. 본문은 5~6문장, 350자 안팎으로 쓴다
+  (답변 길이에 상한이 있어 길게 쓰면 끝이 잘린다). 한국어로 답한다.
 - 마지막 줄에 "다음 질문:" 뒤에 학생이 이어서 물어볼 만한 질문 3개를 ' | '로 구분해 쓴다."""
 
 TOOLS = [
@@ -221,9 +227,17 @@ class Agent:
         try:
             for step in range(max_steps + 1):
                 last = step == max_steps  # 도구 호출 한도에 닿으면 마지막엔 도구 없이 답하게 한다
+                # prompt caching: 고정된 tools+system 끝에 명시적 지점 하나 + 늘어나는 대화는 자동 캐싱.
+                # SYSTEM·TOOLS는 프로세스 동안 바뀌지 않아야 캐시가 맞는다 (시각·세션 값 등을 넣지 말 것).
+                # 마지막 단계의 tool_choice 변경은 대화 캐시만 무효화하고 tools+system 캐시는 유지된다.
                 r = self.client.messages.create(
-                    model=MODEL, max_tokens=4000, system=SYSTEM, tools=TOOLS,
-                    tool_choice={"type": "none" if last else "auto"}, messages=self.history)
+                    model=MODEL, max_tokens=MAX_TOKENS, output_config={"effort": EFFORT},
+                    system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+                    tools=TOOLS, tool_choice={"type": "none" if last else "auto"}, messages=self.history,
+                    cache_control={"type": "ephemeral"})
+                u = r.usage
+                print(f"  · {r.stop_reason} 입력 {u.input_tokens} 캐시읽기 {u.cache_read_input_tokens or 0} "
+                      f"캐시쓰기 {u.cache_creation_input_tokens or 0} 출력 {u.output_tokens}")
                 self.history.append({"role": "assistant", "content": r.content})
                 if r.stop_reason != "tool_use":
                     break
@@ -243,8 +257,11 @@ class Agent:
         except BaseException:
             del self.history[start:]
             raise
-        if r.stop_reason == "max_tokens":
-            answer += "\n(답변이 길이 제한으로 잘렸습니다)"
+        if r.stop_reason == "max_tokens":  # 상한에 닿으면 마지막 완성 문장까지만 (음성으로 읽어도 어색하지 않게)
+            ends = [m.end() for m in re.finditer(r"[.?!](?=\s|$)", answer)]
+            if ends:
+                answer = answer[:ends[-1]]
+            print(f"  ! 답변이 {MAX_TOKENS}토큰 상한에 닿아 마지막 완성 문장까지 잘랐습니다")
         followups = []
         for line in answer.splitlines():
             m = re.match(r"\W*다음\s*질문\W*[:：]\**\s*(.*)", line.strip())
