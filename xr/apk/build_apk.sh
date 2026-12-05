@@ -35,6 +35,17 @@ start="/quest/index.html"
 curl -fsS -H 'ngrok-skip-browser-warning: 1' "$base/api/health" >/dev/null \
   || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 ngrok이 켜져 있는지 확인하세요."
 
+# 아이콘은 이 컴퓨터에서 바로 준다: bubblewrap이 ngrok 주소로 받으면 ngrok 안내 페이지(HTML)가 와서
+# "invalid Content-Type text/html"로 멈추는 일이 있었다 (서버가 꺼졌거나 ngrok 무료 경고 페이지)
+web="$(cd "$here/../web" && pwd)"; iport=8765
+python3 -m http.server "$iport" --bind 127.0.0.1 --directory "$web" >/dev/null 2>&1 & icons_pid=$!
+trap 'kill $icons_pid 2>/dev/null' EXIT
+sleep 1
+ibase="http://127.0.0.1:$iport"
+curl -fsS -o /dev/null "$ibase/icons/icon-512.png" || { echo "아이콘을 이 컴퓨터에서 줄 수 없습니다 ($web/icons)."; exit 1; }
+ct="$(curl -sI "$base/icons/icon-512.png" | awk -F': ' 'tolower($1)=="content-type"{print $2}' | tr -d '\r')"
+[ "$ct" = "image/png" ] || echo "경고: $base 가 그림 대신 '$ct'를 돌려줍니다. 서버와 ngrok이 켜져 있는지 확인하세요 (APK는 만들어지지만 실행하려면 필요)."
+
 work="$here/build"; mkdir -p "$work"
 ks="$work/crystal.keystore"
 if [ ! -f "$ks" ]; then
@@ -57,8 +68,8 @@ cat > "$work/twa-manifest.json" <<JSON
   "enableNotifications": false,
   "enableMicrophone": true,
   "startUrl": "$start",
-  "iconUrl": "$base/icons/icon-512.png",
-  "maskableIconUrl": "$base/icons/icon-maskable-512.png",
+  "iconUrl": "$ibase/icons/icon-512.png",
+  "maskableIconUrl": "$ibase/icons/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": { "path": "$ks", "alias": "crystal" },
   "appVersionCode": $version,
