@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Crystal XR: a hackathon project for POSTECH AMSE208 (소재구조론). A student names a material (voice or text) → a Claude agent looks it up in Materials Project and explains it in Korean → the crystal structure appears in a WebXR viewer on Meta Quest, and follow-up questions ("거울면 보여줘", "(110)면은?") change the view. User-facing text, prompts, comments and docs are in Korean; keep them that way.
+Crystal XR: a hackathon project for POSTECH AMSE208 (소재구조론). A student names a material (voice or text) → a Claude agent looks it up in Materials Project and explains it in Korean → the crystal structure appears in a WebXR viewer, and follow-up questions ("거울면 보여줘", "(110)면은?") change the view. Target devices are **HMD (Meta Quest, VR/AR immersive mode) and smartphones (mobile browser, non-immersive 3D view with the responsive ≤800px layout)** — the same `xr/web/index.html` serves both, so UI changes must work for controller+3D panels and for touch+HTML panels. User-facing text, prompts, comments and docs are in Korean; keep them that way.
 
 Not a git repo. No test suite or linter is configured.
 

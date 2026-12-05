@@ -2,10 +2,23 @@
 
 POSTECH AI·XR 해커톤 2026 / 소재구조론(AMSE208)
 
-물질 이름을 말하면 → Claude 조교가 Materials Project 데이터로 설명하고 → 그 결정구조가 Meta Quest 눈앞에 XR로 뜨고 → "거울면 보여줘", "(110)면은?" 같은 후속 질문에 따라 화면도 바뀝니다.
+물질 이름을 말하면 → Claude 조교가 Materials Project 데이터로 설명하고 → 그 결정구조가 HMD(Meta Quest)에서는 눈앞에 XR로, 휴대폰에서는 화면에 3D로 뜨고 → "거울면 보여줘", "(110)면은?" 같은 후속 질문에 따라 화면도 바뀝니다.
+
+## 지원 디바이스
+
+대상 디바이스는 **HMD와 휴대폰** 두 가지입니다. 둘 다 같은 웹앱(`xr/web/index.html`)을 노트북 서버에서 받아 씁니다.
+
+| 디바이스 | 접속 방법 | 화면 |
+|---|---|---|
+| HMD (Meta Quest 2/3) | APK(PWA) 또는 Quest 브라우저 | VR / AR(패스스루) 몰입 모드, 컨트롤러 조작, 3D 패널 |
+| 휴대폰 (Android·iPhone) | 모바일 브라우저로 서버 주소 접속 | 3D 뷰어 + 하단 패널(폭 800px 이하 레이아웃), 터치로 회전·확대, "말하기" 버튼 |
+
+- 마이크는 HTTPS에서만 동작하므로 HMD나 휴대폰에서 접속할 때는 ngrok 주소(`https://...`)를 씁니다. PC의 `localhost`는 예외입니다.
+- 휴대폰의 기본은 화면 모드입니다. Android Chrome에서는 "AR(패스스루)" 버튼이 켜질 수 있지만, 이 AR 화면은 HMD 기준(바닥 기준 위치, 컨트롤러용 패널)으로 만들어져 있어 휴대폰용으로 맞춰지지 않았습니다.
 
 ```
-Quest (APK = Quest 브라우저 PWA)            노트북
+HMD (APK = Quest 브라우저 PWA)              노트북
+휴대폰 (모바일 브라우저)
  xr/web/index.html ── https(ngrok) ──▶  xr/server.py
   · three.js WebXR 뷰어                  · /api/ask   Claude 에이전트(front.py) + MP 조회 + 결정구조 생성(crystal.py)
   · AI 조교 패널, 음성 녹음               · /api/stt   faster-whisper 음성인식
@@ -60,7 +73,7 @@ copy .env.example .env
 
 # 3) XR 서버 → PC 브라우저에서 http://localhost:8000
 .venv\Scripts\python xr\server.py
-#    또는 서버 + ngrok 공개 (Quest/APK용)
+#    또는 서버 + ngrok 공개 (HMD·휴대폰 접속용)
 xr\run.ps1 -Domain <내도메인>.ngrok-free.app
 
 # 기본 물질 데이터(presets.json) 다시 만들기
@@ -69,11 +82,17 @@ xr\run.ps1 -Domain <내도메인>.ngrok-free.app
 
 서버는 라이브러리 로딩에 20초쯤 걸립니다. `front.py` 실행 결과(MP raw 데이터 `out/mp/*.json`, 대화 로그 `out/log_*.jsonl`)는 git에 올라가지 않습니다.
 
-## Quest에서 쓰기
+## HMD(Quest)에서 쓰기
 
 - 트리거: 패널 버튼 클릭 · 그립: 결정 잡고 돌리기 · 오른쪽 스틱: 회전/확대
 - **A 또는 X 버튼을 누른 채 말하기** → 떼면 인식 → 답변·구조 표시
 - 오른쪽 패널의 "이어서 물어보기" 버튼으로 후속 질문
+
+## 휴대폰에서 쓰기
+
+- 서버를 ngrok으로 열고 휴대폰 브라우저에서 `https://<도메인>` 접속 (`APP_TOKEN`을 설정했다면 `?token=<값>`을 붙이거나, 처음 질문할 때 뜨는 입력창에 토큰 입력)
+- 한 손가락 드래그: 회전 · 두 손가락: 확대/이동
+- 아래 패널에 질문을 입력하거나 "말하기"를 눌러 음성으로 질문 (처음 한 번 마이크 권한 허용)
 
 ngrok 설정과 APK 빌드 방법은 [`xr/README.md`](xr/README.md)를 보세요.
 
