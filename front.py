@@ -239,9 +239,7 @@ def record():
 class Agent:
     def __init__(self, mp, pc=None):
         import anthropic
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            sys.exit("ANTHROPIC_API_KEY 환경변수가 없습니다.")
-        self.client = anthropic.Anthropic()
+        self.client = anthropic.Anthropic() if os.environ.get("ANTHROPIC_API_KEY") else None
         self.mp = mp
         self.pc = pc or molecule.PubChem(OUT)
         self.recipes = recipes.Recipes(getattr(mp, "mpr", None))
@@ -268,6 +266,11 @@ class Agent:
         (짝 없는 tool_use가 남아 다음 질문부터 400이 나는 것을 막는다)."""
         if not text.strip():
             raise ValueError("빈 질문입니다.")
+        if self.client is None:
+            if not os.environ.get("ANTHROPIC_API_KEY"):
+                raise RuntimeError("ANTHROPIC_API_KEY 환경변수가 없습니다. .env를 확인하세요.")
+            import anthropic
+            self.client = anthropic.Anthropic()
         start = len(self.history)
         self.history.append({"role": "user", "content": text})
         fetched = []

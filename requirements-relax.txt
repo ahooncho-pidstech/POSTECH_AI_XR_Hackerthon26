@@ -1,3 +1,7 @@
-# 선택: '원자 위치 풀기'(구조 완화, xr/relax.py)용. 설치하지 않으면 그 버튼만 숨겨진다.
-# torch를 함께 받으므로 1~5 GB. Mac은 그대로, Linux 서버는 CPU판 torch를 먼저 깔면 작아진다.
-chgnet==0.4.2
+# 선택: 구조 완화(xr/relax.py), 배치 에너지 순위(xr/configs.py), 포논(xr/phonon.py)용.
+# 기본 MLIP는 Orb-v3 conservative (orb-models). Linux CPU 환경은 CPU판 torch를 먼저 설치하면 가볍습니다:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-relax.txt
+ase
+orb-models
+phonopy

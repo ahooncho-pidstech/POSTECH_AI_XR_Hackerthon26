@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d } from '../vendor/uikit.js';
-import { S, A, DATA, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
 import * as agent from './agent.js';
@@ -24,6 +24,8 @@ const vrText = s => String(s ?? '').replace(/−/g, '-').replace(/[\u{1F300}-\u{
 
 let scene3d, root, pointers = [], panels = {}, groups = {}, built = false, base;
 let more = false, picking = false, pickTab = null, hintOn = false, hintT = 0;
+let vrMode = null; // null | 'anal' | 'batch' | 'phonon'
+let vrBatch = { mp: '', wy: '', el: '', op: 'sub', to: '', n: 2, scale: 1 };
 
 export function initVR(api) {
   scene3d = api;
@@ -74,14 +76,16 @@ export function initVR(api) {
     root.visible = true;
     // VR은 아무것도 켜지 않은 화면에서 시작 (왼쪽 = 구조 수치). 웹의 측정 서랍 상태는 따르지 않는다
     if (!S.msel) { S.xrd = false; S.mtab = 'xrd'; }
-    more = false; picking = false; showHint(true); renderAll();
+    more = false; picking = false; vrMode = null; showHint(true); renderAll();
   });
   api.onXR('xrend', () => { root.visible = false; hover(null, 0); if (picking) openPicker(false); });
   on(kind => {
     if (!built && !root.visible) return;
-    if (kind === 'agent') { renderAI(); renderStrip(); return; }
+    if (kind === 'agent') { renderAI(); renderStrip(); renderLeft(); return; }
     if (kind === 'twist-live' || kind === 'twist') return updateTwist();
-    if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc' || kind === 'relax') { renderLeft(); renderStrip(); return; }
+    if (kind === 'view' || kind === 'pick' || kind === 'measure' || kind === 'proc' || kind === 'relax'
+      || kind === 'anal' || kind === 'sel' || kind === 'cfg' || kind === 'phonon') { renderLeft(); renderStrip(); return; }
+    vrMode = null;
     renderAll();
   });
   if (root.visible) renderAll();
@@ -178,6 +182,11 @@ function renderStrip() {
   P.add(tools);
   if (more) {
     const r = row({ gap: 6, flexWrap: 'wrap' });
+    if (agent.editable(d)) {
+      r.add(tool('배치 비교', Layers, 'batch', vrMode === 'batch', () => openVrMode('batch')));
+      r.add(tool('셀 분석', Hexagon, 'anal', vrMode === 'anal', () => openVrMode('anal')));
+      if (A.phonon && d.species.length <= 48) r.add(tool('포논', Move3d, 'phonon', vrMode === 'phonon', () => openVrMode('phonon')));
+    }
     if (hasOrb(d)) r.add(tool('오비탈', Orbit, 'orb', S.orb !== 'off', () => { S.orb = S.orb === 'off' ? (d.huckel ? 'mo' : 'hybrid') : 'off'; emitView(); }));
     if (Array.isArray(d.lattice) && k !== 'molecule') r.add(tool('역격자', Diamond, 'recip', S.recip, () => { S.recip = !S.recip; if (S.recip) S.cmp = null; emitView(); }));
     r.add(tool('자동 회전', S.spin ? Pause : Play, 'spin', S.spin, () => toggle('spin')));
@@ -190,8 +199,16 @@ function renderStrip() {
   }
 }
 
+function openVrMode(m) {
+  vrMode = vrMode === m ? null : m;
+  const d = cur();
+  if (vrMode === 'anal' && d && !ANAL[d.mp]) agent.analyzeStructure(d);
+  if (vrMode === 'phonon' && d && !PHON[d.mp] && A.phonon) agent.computePhonon(d);
+  renderLeft(); renderStrip();
+}
+
 // ---------- 왼쪽: 지금 켠 것의 내용 ----------
-// 우선순위: 공정 > 꼬임각 > 고른 원자 > 측정 > 면 > 오비탈 > 구조 수치
+// 우선순위: 공정 > 꼬임각 > 고른 원자 > 연구 패널(배치/분석/포논) > 측정 > 면 > 오비탈 > 구조 수치
 function renderLeft() {
   const P = panels.left; clear(P); tw = {};
   const d = cur(); if (!d) return;
@@ -199,6 +216,9 @@ function renderLeft() {
   if (S.proc) return renderProc(P);
   if (k === 'moire') return renderMoire(P);
   if (pk.length === 1) return atomCard(P, d, pk[0]);
+  if (vrMode === 'anal' && agent.editable(d)) return vrAnalCard(P, d);
+  if (vrMode === 'batch' && agent.editable(d)) return vrBatchCard(P, d);
+  if (vrMode === 'phonon' && agent.editable(d)) return vrPhononCard(P, d);
   if (S.xrd && hasMeas(d)) return measDetail(P, d);
   if (S.plane && hasPlanes(d)) { P.add(head('면', () => { S.plane = false; emitView(); })); P.add(planeBox(d)); return; }
   if (S.orb !== 'off' && hasOrb(d)) { P.add(head('오비탈', () => { S.orb = 'off'; emitView(); })); P.add(orbCard(d)); return; }
@@ -220,13 +240,20 @@ function structCard(P, d) {
   P.add(grid);
   const warn = F.notes.find(n => /모델|짧은/.test(n));
   if (warn) P.add(txt(warn, { fontSize: 17, color: '#ffd98a' }));
-  // 바뀐 점 (결함 모델): 도핑 종류·운반자 농도, 원자 위치를 풀었으면 이동·거리·에너지
+  // 바뀐 점 (결함 모델): 도핑 종류, 운반자 농도, 원자 위치를 풀었으면 이동, 거리, 에너지
   const ch = ['바뀐 점', '원자 위치 풀기'].flatMap(h => F.sections.find(x => x.h === h)?.rows || [])
-    .filter(r => /^(종류|운반자 농도|최대 이동|에너지)$|거리$/.test(r[0]));
+    .filter(r => /^(종류|운반자 농도|최대 이동|에너지|격자 변화|부피 변화)$|거리$/.test(r[0]));
   if (ch.length) P.add(col({ gap: 6 }, ...ch.map(r => row({ gap: 12, alignItems: 'flex-end' },
-    txt(r[0], { fontSize: 17, color: T3, width: 150 }), txt(r[1], { fontSize: 21, fontWeight: 'semi-bold', lineHeight: 1.25 })))));
-  if (agent.relaxable(d) || A.relaxing === d.mp) P.add(row({ gap: 10 },
-    btn(A.relaxing === d.mp ? '계산 중…' : '원자 위치 풀기', () => agent.relaxStructure(d), { Icon: A.relaxing === d.mp ? LoaderCircle : Move3d }),
+    txt(r[0], { fontSize: 17, color: T3, width: 150 }), txt(r[1], { fontSize: 20, fontWeight: 'semi-bold', lineHeight: 1.25 })))));
+  if (agent.editable(d)) {
+    P.add(row({ gap: 8, flexWrap: 'wrap' },
+      btn('배치 비교', () => openVrMode('batch'), { size: 'sm', grow: true }),
+      btn('셀 분석', () => openVrMode('anal'), { size: 'sm', grow: true }),
+      A.phonon && d.species.length <= 48 ? btn('포논 진동', () => openVrMode('phonon'), { size: 'sm', grow: true }) : null));
+  }
+  if (agent.relaxable(d) || A.relaxing === d.mp) P.add(row({ gap: 8, flexWrap: 'wrap' },
+    btn(A.relaxing === d.mp ? '계산 중…' : '위치 완화', () => agent.relaxStructure(d, false), { Icon: A.relaxing === d.mp ? LoaderCircle : Move3d, size: 'sm' }),
+    btn('셀까지 완화', () => agent.relaxStructure(d, true), { Icon: Box, size: 'sm', disabled: !!A.relaxing }),
     A.relaxErr ? txt(A.relaxErr, { fontSize: 16, color: '#ffb3b6', flexShrink: 1 }) : null));
   if (agent.edited(d)) P.add(row({ gap: 10 }, btn('되돌리기', () => agent.undoEdit(d), { Icon: RotateCcw }),
     txt(`편집 ${d.extra.edit.ops.filter(o => o.op !== 'supercell').length}개`, { fontSize: 17, color: T3 })));
@@ -236,6 +263,97 @@ function structCard(P, d) {
     btn('비교 끄기', () => { S.cmp = null; emitView(); }, { Icon: X, size: 'sm' })));
   else if (S.recip && Array.isArray(d.lattice)) P.add(box({ gap: 4 }, txt('오른쪽은 역격자입니다.', { fontSize: 18 }),
     txt('점 하나가 (hkl) 면 한 묶음이고, 클수록 반사가 강합니다. 회색은 소멸입니다.', { fontSize: 16, color: T3 })));
+}
+
+// ---------- VR 연구 패널 1: 셀 정밀 분석 및 원자 색칠 ----------
+function vrAnalCard(P, d) {
+  P.add(head('셀 정밀 분석', () => { vrMode = null; renderLeft(); renderStrip(); }));
+  const an = ANAL[d.mp];
+  if (!an) { P.add(btn('분석 실행', () => agent.analyzeStructure(d, true))); return; }
+  if (an === 'loading') { P.add(row({ gap: 10 }, new LoaderCircle({ width: 22, height: 22, color: T2 }), txt('분석 계산 중…', { fontSize: 19, color: T2 }))); return; }
+  if (an.error) { P.add(txt(an.error, { fontSize: 18, color: BAD })); return; }
+  const hasOx = Array.isArray(an.per_site?.ox);
+  const cModes = [['el', '원소'], ['wyckoff', '와이코프'], ['cn', '배위수'], ['baur', '뒤틀림'], ...(hasOx ? [['ox', '산화수']] : [])];
+  P.add(sec('원자 색칠'));
+  P.add(row({ gap: 6, flexWrap: 'wrap' }, ...cModes.map(([k, t]) => btn(t, () => { S.colorBy = k; emit('anal'); }, { on: S.colorBy === k, size: 'sm' }))));
+  const dimT = (an.units?.label || '').replace(/·/g, ' ') + (an.units?.layers ? `, ${an.units.layers.axis}축 간격 ${an.units.layers.gap} Å` : '');
+  if (dimT) P.add(txt(`차원: ${dimT}`, { fontSize: 18, color: T2 }));
+  if (an.sites?.length) {
+    P.add(sec('와이코프 자리 (누르면 3D 강조)'));
+    const list = col({ gap: 6, maxHeight: 200, overflow: 'scroll' });
+    for (const s of an.sites.slice(0, 6)) {
+      list.add(btn(`${s.el} ${s.wyckoff} (${s.n})  CN ${s.cn} ${s.shape || ''}  ${s.bond ? s.bond.toFixed(2) + 'Å' : ''}`,
+        () => agent.selectAtoms(d, { wyckoff: s.wyckoff, el: s.el }), { size: 'sm' }));
+    }
+    P.add(list);
+  }
+  if (an.bonds?.length) {
+    P.add(sec('결합 길이'));
+    P.add(box({ gap: 4, padding: 12 }, ...an.bonds.slice(0, 4).map(b =>
+      txt(`${b.pair}${b.homo ? ' (동종)' : ''}: 평균 ${b.mean.toFixed(3)} Å (${b.n}개)`, { fontSize: 17, color: b.homo ? '#ffd98a' : T2 }))));
+  }
+}
+
+// ---------- VR 연구 패널 2: 와이코프 일괄 편집 및 대칭 배치 비교 ----------
+function vrBatchCard(P, d) {
+  P.add(head('와이코프 배치 비교', () => { vrMode = null; renderLeft(); renderStrip(); }));
+  const an = ANAL[d.mp] && ANAL[d.mp] !== 'loading' && !ANAL[d.mp].error ? ANAL[d.mp] : null;
+  const wyList = an?.sites?.length ? an.sites.map(s => ({ w: s.wyckoff, el: s.el, n: s.n })) : (d.sites || []).map(s => ({ w: s.w, el: s.el, n: s.n }));
+  const els = [...new Set(d.species)];
+  if (vrBatch.mp !== d.mp) {
+    vrBatch = { mp: d.mp, wy: wyList[0]?.w || '', el: wyList[0]?.el || els[0] || '', op: 'sub', to: suggest(wyList[0]?.el || els[0] || 'Si', 1)[0] || 'P', n: 2, scale: agent.defaultScale(d) };
+  }
+  const sel = vrBatch.wy ? { wyckoff: vrBatch.wy, el: vrBatch.el } : { el: vrBatch.el };
+  P.add(sec(wyList.length ? '와이코프 자리' : '원소'));
+  P.add(row({ gap: 6, flexWrap: 'wrap' }, ...(wyList.length
+    ? wyList.slice(0, 6).map(w => btn(`${w.el} ${w.w}`, () => { vrBatch.wy = w.w; vrBatch.el = w.el; vrBatch.to = suggest(w.el, 1)[0] || vrBatch.to; agent.selectAtoms(d, { wyckoff: w.w, el: w.el }); renderLeft(); }, { on: vrBatch.wy === w.w && vrBatch.el === w.el, size: 'sm' }))
+    : els.map(e => btn(e, () => { vrBatch.wy = ''; vrBatch.el = e; vrBatch.to = suggest(e, 1)[0] || vrBatch.to; agent.selectAtoms(d, { el: e }); renderLeft(); }, { on: vrBatch.el === e, size: 'sm' })))));
+  P.add(row({ gap: 6 },
+    btn('치환', () => { vrBatch.op = 'sub'; renderLeft(); }, { on: vrBatch.op === 'sub', size: 'sm' }),
+    btn('공공', () => { vrBatch.op = 'vac'; renderLeft(); }, { on: vrBatch.op === 'vac', size: 'sm' }),
+    ...[1, 2, 3].map(n => btn(`${n}개`, () => { vrBatch.n = n; renderLeft(); }, { on: vrBatch.n === n, size: 'sm' }))));
+  if (vrBatch.op === 'sub') {
+    P.add(row({ gap: 6, flexWrap: 'wrap' }, ...suggest(vrBatch.el || 'Si', 5).map(e => btn(e, () => { vrBatch.to = e; renderLeft(); }, { on: vrBatch.to === e, size: 'sm' }))));
+  }
+  const cf = CFGS[d.mp];
+  P.add(row({ gap: 8 },
+    btn(cf?.loading ? '계산 중…' : '대칭 배치 나열', () => agent.enumerateConfigs(d, { sel, op: vrBatch.op, to: vrBatch.to, n: vrBatch.n, scale: vrBatch.scale, rank: false }), { on: true, size: 'sm', disabled: !!cf?.loading }),
+    A.relax && cf?.configs?.length && cf.configs.length <= 20
+      ? btn(cf.ranking ? '순위 중…' : '에너지 순위', () => agent.enumerateConfigs(d, { sel, op: vrBatch.op, to: vrBatch.to, n: vrBatch.n, scale: vrBatch.scale, rank: true }), { size: 'sm', disabled: !!cf.loading })
+      : null));
+  if (cf?.error) P.add(txt(cf.error, { fontSize: 17, color: BAD }));
+  else if (cf?.configs?.length) {
+    P.add(txt(`고유 배치 ${cf.distinct}개 (전체 ${cf.total}개 중)`, { fontSize: 17, color: T2 }));
+    const list = col({ gap: 6, maxHeight: 210, overflow: 'scroll' });
+    cf.configs.slice(0, 6).forEach((c, idx) => {
+      const dist = c.distances?.length ? `${c.distances[0].toFixed(2)}Å` : '-';
+      const eTxt = cf.rank ? `  ${c.e_meV_cell === 0 ? '0' : '+' + c.e_meV_cell}meV (${Math.round((c.boltzmann || 0) * 100)}%)` : '';
+      list.add(btn(`#${idx + 1}  ${dist}  ×${c.count}${eTxt}`, () => agent.openConfig(d, c, cf), { size: 'sm' }));
+    });
+    P.add(list);
+  }
+}
+
+// ---------- VR 연구 패널 3: 포논 진동 ----------
+function vrPhononCard(P, d) {
+  P.add(head('포논 진동', () => { vrMode = null; S.phMode = -1; emit('phonon'); renderLeft(); renderStrip(); }));
+  const ph = PHON[d.mp];
+  if (!ph) { P.add(btn('포논 계산', () => agent.computePhonon(d))); return; }
+  if (ph === 'loading') { P.add(row({ gap: 10 }, new LoaderCircle({ width: 22, height: 22, color: T2 }), txt('포논 계산 중…', { fontSize: 19, color: T2 }))); return; }
+  if (ph.error) { P.add(txt(ph.error, { fontSize: 18, color: BAD })); return; }
+  P.add(row({ gap: 10 },
+    txt(ph.stable ? '동역학적 안정' : `허수 모드 ${ph.imaginary_count}개 경고`, { fontSize: 19, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
+    txt(`${ph.supercell.join('×')} 셀`, { fontSize: 17, color: T3 })));
+  P.add(row({ gap: 8 },
+    btn(S.phPlay && S.phMode >= 0 ? '멈춤' : '진동 재생', () => { S.phPlay = !S.phPlay; emit('phonon'); }, { Icon: S.phPlay && S.phMode >= 0 ? Pause : Play, size: 'sm', on: S.phPlay && S.phMode >= 0 }),
+    btn('정지', () => { S.phMode = -1; S.phPlay = false; emit('phonon'); }, { size: 'sm' })));
+  const modes = ph.modes.filter(m => !m.acoustic);
+  const list = col({ gap: 6, maxHeight: 240, overflow: 'scroll' });
+  for (const m of modes.slice(0, 12)) {
+    list.add(btn(`${m.freq_thz.toFixed(2)} THz  (${m.freq_cm1.toFixed(0)} cm⁻¹)${m.imaginary ? '  허수' : ''}`,
+      () => { S.phMode = m.i; S.phPlay = true; S.spin = false; emit('phonon'); }, { on: S.phMode === m.i, size: 'sm' }));
+  }
+  P.add(list);
 }
 // 측정: XRD · TEM 회절 · EELS · SEM. XRD는 면 고르기 + 피크 그래프 (피크를 누르면 그 면)
 function measDetail(P, d) {
@@ -500,4 +618,4 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ root, panels, groups, pointers, openPicker });
+export const vrDebug = () => ({ root, panels, groups, pointers, openPicker, openVrMode });

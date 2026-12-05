@@ -4,6 +4,7 @@
   {"idx": [3, 5]}                          원자 번호
   {"el": "O"} / {"el": ["O", "S"]}         원소
   {"orbit": 5}                             5번 원자와 대칭으로 같은 자리 전부 (현재 구조의 공간군 기준)
+  {"wyckoff": "8a"} / {"wyckoff": ["4a","8c"]}  와이코프 기호(다중도+문자 또는 문자)로 고르기
   {"sphere": {"at": 5 | [fx,fy,fz], "r": 3.0}}       점 또는 원자 둘레 r Å 안 (주기 경계 포함)
   {"slab": {"axis": "c", "from": 0.4, "to": 0.6}}    분수좌표 범위 (축 a/b/c, 넘어가면 감아 돈다)
   {"plane": {"hkl": [1,1,1], "k": 0, "tol": 0.3}}     (hkl) 면 묶음 중 k번째 면 위(±tol Å) 원자 (원점 면이 0)
@@ -17,6 +18,19 @@ from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
 class SelectError(ValueError):
     pass
+
+
+def wyckoff_info(s, symprec=0.01):
+    """각 원자의 결정학적 와이코프 기호(예: '8a', '4f', 초격자/원시셀도 표준 격자 다중도 기준)와 대칭 대표 번호를 반환한다."""
+    ds = SpacegroupAnalyzer(s, symprec=symprec).get_symmetry_dataset()
+    wy = list(ds.wyckoffs)
+    eq = np.array(ds.equivalent_atoms, dtype=int)
+    counts = {}
+    for e in eq:
+        counts[int(e)] = counts.get(int(e), 0) + 1
+    scale = len(ds.std_types) / max(1, len(s))
+    labels = [f"{max(1, int(round(counts[int(eq[i])] * scale)))}{wy[i]}" for i in range(len(s))]
+    return labels, eq, wy
 
 
 def _frac_dist(s, f0, idx=None):
@@ -57,12 +71,21 @@ def resolve(s, sel, _cache=None):
             els = {v} if isinstance(v, str) else set(v)
             m = np.array([sp.symbol in els for sp in s.species])
         elif key == "orbit":
-            if "eq" not in _cache:
-                _cache["eq"] = np.array(SpacegroupAnalyzer(s, symprec=0.01).get_symmetry_dataset().equivalent_atoms)
-            eq = _cache["eq"]
+            if "wy" not in _cache:
+                _cache["wy"] = wyckoff_info(s)
+            eq = _cache["wy"][1]
             if not 0 <= int(v) < n:
                 raise SelectError(f"{v}번 원자가 없습니다.")
             m = eq == eq[int(v)]
+        elif key == "wyckoff":
+            if "wy" not in _cache:
+                _cache["wy"] = wyckoff_info(s)
+            labels, _, letters = _cache["wy"]
+            targets = [v] if isinstance(v, str) else list(v)
+            want = {str(x).strip().lower() for x in targets if str(x).strip()}
+            if not want:
+                raise SelectError("와이코프 기호가 비었습니다.")
+            m = np.array([(labels[i].lower() in want) or (letters[i].lower() in want) for i in range(n)])
         elif key == "sphere":
             at, r = v.get("at"), float(v.get("r", 3.0))
             f0 = s[int(at)].frac_coords if isinstance(at, (int, float)) else at

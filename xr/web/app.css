@@ -383,3 +383,44 @@ svg.mo .lv:hover line { stroke-width: 3.5; }
 
 /* AI 답 수준 (입력칸 위) */
 .lvl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 12px 0; font-size: 12px; color: var(--t3); flex: none; }
+
+/* ---------- 연구 패널 (와이코프 일괄 편집, 대칭 배치, 셀 분석, 포논) ---------- */
+.brow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ws-click { cursor: pointer; border-radius: 4px; }
+.ws-click:hover td { background: var(--s2); }
+.res .lead { font-size: 12px; color: var(--t2); margin: 0 0 8px; line-height: 1.5; }
+.r-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0; font-size: 12px; }
+.r-row .rl { color: var(--t3); min-width: 42px; flex: none; font-size: 11.5px; }
+.r-chips { margin: 4px 0 6px; }
+.r-chips button { padding: 0 8px; height: 24px; font-size: 12px; border: 1px solid var(--line2); border-radius: 5px; background: #fff; }
+.r-chips button.on, .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.r-chips button small { color: var(--t3); margin-left: 2px; font-size: 10.5px; }
+.r-chips button.on small { color: rgba(255,255,255,.7); }
+.r-el { width: 42px; height: 24px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 5px; text-align: center; font-size: 13px; }
+.r-hint { font-size: 11.5px; color: var(--t2); margin: 4px 0; }
+.r-sel { font-size: 11.5px; color: #0b7285; background: #e6fcf5; padding: 4px 8px; border-radius: 5px; margin: 4px 0; display: flex; align-items: center; justify-content: space-between; }
+.r-sel .lnk, .r-hint .lnk { color: var(--t2); text-decoration: underline; font-size: 11.5px; }
+.r-kv { margin: 6px 0 8px; }
+.cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 4px; font-size: 12px; }
+.rtbl { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; margin: 6px 0 8px; }
+.rtbl th { text-align: left; font-weight: 500; color: var(--t3); padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.rtbl td { padding: 4px 4px; border-bottom: 1px solid var(--s2); color: var(--t1); }
+.rtbl small { color: var(--t3); font-size: 10.5px; }
+.cfg-tbl tbody tr { cursor: pointer; }
+.cfg-tbl tbody tr:hover td { background: var(--s2); }
+.badge { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 600; background: var(--s3); color: var(--t1); }
+.badge.ok { background: #ebfbee; color: var(--ok); }
+.badge.bad { background: #fff5f5; color: var(--bad); }
+.rdf-box { margin-top: 6px; }
+.sm-seg button { height: 20px; padding: 0 6px; font-size: 11px; }
+.mini-svg { display: block; width: 100%; height: auto; margin: 4px 0 2px; background: var(--s1); border-radius: 6px; }
+.ph-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11.5px; }
+.ph-amp { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--t2); margin-left: auto; }
+.ph-amp input { width: 64px; accent-color: var(--ink); }
+.ph-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-height: 168px; overflow-y: auto; margin-top: 6px; }
+.ph-m { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 7px; border: 1px solid var(--line2); border-radius: 5px; font-size: 11.5px; background: #fff; font-variant-numeric: tabular-nums; }
+.ph-m:hover { background: var(--s2); }
+.ph-m.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ph-m.on .dim { color: rgba(255,255,255,.7); }
+.ph-m.imag { border-color: #ffa8a8; }
+

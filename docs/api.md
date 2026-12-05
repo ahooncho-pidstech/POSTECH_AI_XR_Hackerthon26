@@ -54,18 +54,24 @@ ops:
 응답: `{"structure": payload, "session": "..."}`. payload의 `kind`는 `defect`(치환·공공 있음) 또는 `supercell`, `extra.edit = {"root": "mp-149", "ops": [...], "scale": [2,2,2]}`가 붙는다 (내보내기·되돌리기·새로고침 뒤 복원에 씀). 잘못된 원소·번호, 원자 400개 초과는 `400` + 한국어 `detail`.
 
 ### `POST /api/analyze` — 셀 분석 (AI 없이, JSON)
-요청 `{base: 구조 payload (lattice, species, frac)}` → `{symmetry: {scan: [{symprec, symbol, number}], nsites, primitive_nsites}, sites: [{el, wyckoff, n, i, cn, cn_range, shape, dev(°), nbrs: {원소: 개수}, bond, baur, ox}], per_site: {cn, baur, ox, shape}, bonds: [{pair, n, min, mean, max, homo}], units: {dim, label, layers?: {axis, gap, layers}, clusters?}, rdf: {r, g, partial: {"A-B": [...]}}}`. 부분 점유 구조는 `400`.
+요청 `{base: 구조 payload (lattice, species, frac)}` → `{symmetry: {scan: [{symprec, symbol, number}], nsites, primitive_nsites}, sites: [{el, wyckoff, n, i, sites, cn, cn_range, shape, dev(°), nbrs: {원소: 개수}, bond, baur, ox}], per_site: {cn, baur, ox, shape, wyckoff, orbit}, bonds: [{pair, n, min, mean, max, homo}], units: {dim, label, layers?: {axis, gap, layers}, clusters?}, rdf: {r, g, partial: {"A-B": [...]}}}`. 초격자나 원시 셀에서도 `wyckoff`는 표준 격자 다중도 기준(`8a`, `4f`, `16d`)을 반환한다. 부분 점유 구조는 `400`.
 
-### `POST /api/configs` — 대칭으로 다른 치환 배치 (AI 없이, JSON)
-요청 `{base, sel (아래 고르기 형식), to, n (1–4), rank (CHGNet 순위, 배치 20개 이하)}` → `{total, distinct, ops, configs: [{sites, count, distances, e_meV_atom?, e_meV_cell?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub", sel: {idx: sites}, to}`.
+### `POST /api/select` — 원자 고르기 미리보기 (AI 없이, JSON)
+요청 `{base, sel (아래 고르기 형식), frac?, count?, mode?, seed?}` → `{total, matched, count, sites: [idx, ...], by_el, by_wyckoff}`. 3D 화면에서 편집 전 선택 원자를 미리 강조할 때 쓴다.
+
+### `POST /api/configs` — 대칭으로 다른 치환/공공 배치 (AI 없이, JSON)
+요청 `{base, sel (아래 고르기 형식), op: "sub"|"vac", to?, n (1–4), rank (MLIP 순위, 배치 20개 이하), temp_k (기본 300)}` → `{total, distinct, ops, op, to, n, configs: [{sites, count, distances, wyckoffs, e_meV_atom?, e_meV_cell?, boltzmann?}], truncated, rank?}`. 배치를 열 때는 `/api/edit`에 `{op: "sub"|"vac", sel: {idx: sites}, to?}`.
 
 ### 편집 op (v2, `/api/edit`)
-`supercell` (`scale` 또는 정수 3×3 `matrix`, 맨 앞만) · `sub`/`vac`/`move`(`by` Å) — `site` 하나 또는 `sel` 규칙 (+ `frac`|`count`, `mode`: `spread`|`random`, `seed`) · `strain` (`e: [ea, eb, ec]`, ±30%) · `insert` (`el`, `frac`). 고르기 `sel`: `{idx}`, `{el}`, `{orbit: i}`, `{sphere: {at: i|frac, r}}`, `{slab: {axis, from, to}}`, `{plane: {hkl, k, tol}}`, `{cn: {el?, lt|le|eq|ge|gt}}`, `{all|any: [...]}`, `{not: ...}`.
+`supercell` (`scale` 또는 정수 3×3 `matrix`, 맨 앞만), `sub`/`vac`/`move`(`by` Å) — `site` 하나 또는 `sel` 규칙 (+ `frac`|`count`, `mode`: `spread`|`random`, `seed`), `strain` (`e: [ea, eb, ec]`, ±30%), `insert` (`el`, `frac`). 고르기 `sel`: `{idx}`, `{el}`, `{orbit: i}`, `{wyckoff: "8a" | ["8a","16d"]}`, `{sphere: {at: i|frac, r}}`, `{slab: {axis, from, to}}`, `{plane: {hkl, k, tol}}`, `{cn: {el?, lt|le|eq|ge|gt}}`, `{all|any: [...]}`, `{not: ...}`.
 
-부분 점유(무질서) CIF를 올리면 질서 배치 후보를 만들어 CHGNet(없으면 Ewald) 에너지가 가장 낮은 것을 띄운다: `extra.order = {supercell, method, candidates: [{i, ewald, e_meV_atom?}]}`.
+부분 점유(무질서) CIF를 올리면 질서 배치 후보를 만들어 MLIP(없으면 Ewald) 에너지가 가장 낮은 것을 띄운다: `extra.order = {supercell, method, candidates: [{i, ewald, e_meV_atom?}]}`.
 
-### `POST /api/relax` — 원자 위치 풀기 (CHGNet, 셀 고정, JSON)
-요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], seconds}`, `extra.before` = 완화 전 분수좌표. chgnet이 없으면 `503` (`/api/health`의 `relax`가 설치 여부). AI 도구 `relax_structure`도 같은 계산.
+### `POST /api/relax` — 구조 완화 (MLIP, 기본 Orb-v3 conservative, JSON)
+요청 `{base: 구조 payload (lattice, species, frac, bonds, highlight, kind, name, mp, extra.vacancies/changes/delta), relax_cell (기본 false), session}` → `{structure, session}`. 새 구조 id는 `<원본 id>/relaxN`, `extra.relax = {model, fixed_cell, steps, fmax, energy: [처음, 끝], de, max_disp, max_site, max_el, disp: [[dx, dy, dz] Å, ...], pairs: [{label, n, before, after}], cell?: {abc_before, abc_after, angles_before, angles_after, vol_before, vol_after, dvol_pct}, seconds}`, `extra.before` = 완화 전 분수좌표. MLIP가 없으면 `503` (`/api/health`의 `relax`, `mlip` 확인). AI 도구 `relax_structure`도 같은 계산.
+
+### `POST /api/phonon` — 포논 진동 계산 (AI 없이, phonopy + MLIP, JSON)
+요청 `{base: 구조 payload, supercell?: [sx, sy, sz], distance?: 0.03}` → `{model, supercell, ndisp, distance, stable, imaginary_count, modes: [{i, freq_thz, freq_cm1, acoustic, imaginary, vecs: [[dx,dy,dz], ...]}], dos?: {freq, val}, thermal?: {temp_k, free_energy_kj_mol, entropy_j_k_mol, cv_j_k_mol, mesh, mesh_imag_points}, seconds}`. `vecs`는 화면 표시 셀 원자 인덱스와 1:1로 맞아 3D 진동 애니메이션에 바로 쓴다.
 
 결함 payload(`make_defect`, `/api/edit`)의 `extra.delta = {electrons, type: 'n' | 'p' | null, carriers (cm⁻³, 모두 이온화될 때), density: [전, 후], items}` = 속성 탭 '바뀐 점'.
 
@@ -84,7 +90,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 - `sem`: `{kind, wulff:{tri, facets} | null, note}` (MP 표면에너지가 없으면 `wulff` 없음)
 - hkl은 모두 뷰어 셀(`crystal.viewer_cell`) 기준이라 화면의 Miller 면과 맞는다.
 ### ⏳ `GET /api/molecule/{query}` — 분자 payload (`cid-241` / `241` / 영어 이름). PubChem 접속 실패면 `502`
-### `GET /api/health` — `{"ok": true, "model": "...", "token_required": false, "relax": true}`
+### `GET /api/health` — `{"ok": true, "model": "...", "token_required": false, "relax": true, "mlip": "Orb-v3 (conservative)", "phonon": true}`
 
 ## 2. 공통 응답 (`/api/ask`, `/api/upload`)
 ```json

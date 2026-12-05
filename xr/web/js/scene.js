@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { S, DATA, MEAS, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state.js';
+import { S, DATA, MEAS, ANAL, PHON, cur, kindOf, hasPlanes, hasSymmetry, on, emit, ANION } from './state.js';
 import { buildOrbitals, hasOrb } from './orbitals.js';
 import { buildRecip } from './recip.js';
 import { buildWulff } from './measure.js';
@@ -12,13 +12,48 @@ const AXC = { 2: 0x2f9e44, 3: 0xe8a200, 4: 0xd6336c, 6: 0x7048e8 };
 export const ACCENT = 0xd6336c;
 const ABC = ['#e03131', '#2f9e44', '#1c7ed6'];   // a·b·c 축 색 (VESTA와 같은 빨강·초록·파랑)
 export const HOME = new THREE.Vector3(0, 1.42, -0.78);   // 눈높이보다 조금 아래, 아래 패널과 겹치지 않게
+// 와이코프·배위수 등 범주형 색 (색약에도 구분되는 선명한 팔레트)
+const CAT_PAL = ['#1c7ed6', '#e8590c', '#2b8a3e', '#9c36b5', '#0ca678', '#d6336c', '#f08c00', '#3b5bdb'];
+function rampColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const stops = [[43, 108, 176], [12, 166, 120], [245, 159, 0], [214, 51, 108]];
+  const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), u = x - i;
+  const a = stops[i], b = stops[i + 1];
+  return new THREE.Color((a[0] + (b[0] - a[0]) * u) / 255, (a[1] + (b[1] - a[1]) * u) / 255, (a[2] + (b[2] - a[2]) * u) / 255);
+}
+export function siteColorSpec(d) {
+  const mode = S.colorBy;
+  if (!mode || mode === 'el') return null;
+  const an = ANAL[d?.mp];
+  if (!an || !an.per_site) return null;
+  const ps = an.per_site;
+  if (mode === 'wyckoff' && ps.wyckoff) {
+    const keys = [...new Set(ps.wyckoff.map((w, i) => `${d.species[i]} ${w}`))];
+    const map = new Map(keys.map((k, idx) => [k, CAT_PAL[idx % CAT_PAL.length]]));
+    return {
+      colorOf: j => new THREE.Color(map.get(`${d.species[j]} ${ps.wyckoff[j]}`) || '#adb5bd'),
+      legend: keys.map(k => [map.get(k), k]),
+    };
+  }
+  const arr = ps[mode];
+  if (!Array.isArray(arr)) return null;
+  const vals = arr.filter(v => typeof v === 'number' && Number.isFinite(v));
+  if (!vals.length) return null;
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const fmtV = v => mode === 'baur' ? v.toFixed(3) : mode === 'ox' ? (v > 0 ? `+${v}` : `${v}`) : String(v);
+  return {
+    colorOf: j => typeof arr[j] === 'number' ? rampColor(hi === lo ? 0.2 : (arr[j] - lo) / (hi - lo)) : new THREE.Color('#adb5bd'),
+    legend: hi === lo ? [['#2b6cb0', `${fmtV(lo)}`]] : [['#2b6cb0', fmtV(lo)], ['#0ca678', fmtV((lo + hi) / 2)], ['#d6336c', fmtV(hi)]],
+  };
+}
 
 export let renderer, scene, camera, controls, root, model, side, session = null;
 let pivA, pivB;
 const hooks = { frame: [], xrstart: [], xrend: [] };
 export const onFrame = f => hooks.frame.push(f);
 export const onXR = (kind, f) => hooks[kind].push(f);
-let host, pulses = [], moireTop = null, pickables = [], lastLattice = null, picks = [], pickId = '', pickGroup = null;
+let host, pulses = [], moireTop = null, pickables = [], lastLattice = null, picks = [], pickId = '', pickGroup = null, selGroup = null;
+let atomMeshes = [], phActive = false;
 
 export function init(el) {
   host = el;
@@ -50,12 +85,19 @@ export function init(el) {
     if (S.spin && !S.proc && !zoneLocked() && !ctrls.some(c => c.userData.grab)) { pivA.rotateY(dt * 0.3); pivB.rotateY(dt * 0.3); }
     if (procView && S.proc) { const r = procView.update(procPaused ? procPausedAt : procClock()); if (r && r.phase !== procPhase) { procPhase = r.phase; emit('proc'); } }
     if (pulses.length) { const o = 0.32 + 0.2 * Math.sin(clock.getElapsed() * 4); for (const m of pulses) m.opacity = o; }
+    updatePhonon(clock.getElapsed());
     if (session) xrInput(dt); else controls.update();
     for (const f of hooks.frame) f(dt, frame);
     renderer.render(scene, camera);
     if (!session) drawTriad();
   });
-  on(kind => { if (kind === 'struct' || kind === 'view' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build(); if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks(); if (kind === 'twist' || kind === 'twist-live') setTwistVisual(); });
+  on(kind => {
+    if (kind === 'struct' || kind === 'view' || kind === 'anal' || (kind === 'measure' && S.xrd && S.mtab === 'sem')) build();
+    if (kind === 'sel') selMarks();
+    if (kind === 'phonon') { if (S.phMode < 0) resetPhonon(); }
+    if (kind === 'twist' || kind === 'twist-live' || kind === 'view') pickMarks();
+    if (kind === 'twist' || kind === 'twist-live') setTwistVisual();
+  });
 }
 
 let shift = 0;
@@ -160,13 +202,24 @@ function drawStructure(d, tg, { primary = true, fit = 0.34, orient = null } = {}
   // 원자: 무광 재질 + 얇은 검은 윤곽선(뒷면을 조금 키워 그림, 논문 그림·VESTA 같은 인상, Quest에서도 가벼움)
   const sg = new THREE.SphereGeometry(1, 32, 20), olm = new THREE.MeshBasicMaterial({ color: 0x15181d, side: THREE.BackSide });
   const OL = 1 + 0.045 * Math.max(1, span / 6) ** 0.3;
-  if (primary) { pickables = []; lastLattice = L; }
+  if (primary) { pickables = []; atomMeshes = []; lastLattice = L; }
+  const cSpec = primary ? siteColorSpec(d) : null;
   for (const el of new Set(atoms.map(a => a.el))) {
     const list = atoms.filter(a => a.el === el), r = (d.radii?.[el] ?? .6) * (S.bonds ? .82 : 1);
-    const mesh = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.colors?.[el] ?? '#cccccc'), roughness: .55, metalness: 0 }), list.length);
+    const matColor = cSpec ? 0xffffff : new THREE.Color(d.colors?.[el] ?? '#cccccc');
+    const mesh = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: matColor, roughness: .55, metalness: 0 }), list.length);
     const ol = new THREE.InstancedMesh(sg, olm, list.length);
-    const m = new THREE.Matrix4(); list.forEach((a, i) => { m.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, m); m.makeScale(r * OL, r * OL, r * OL).setPosition(a.p); ol.setMatrixAt(i, m); });
-    if (primary) { mesh.userData.atoms = list; mesh.userData.r = r; pickables.push(mesh); }
+    const m = new THREE.Matrix4();
+    list.forEach((a, i) => {
+      m.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, m);
+      if (cSpec) mesh.setColorAt(i, cSpec.colorOf(a.j));
+      m.makeScale(r * OL, r * OL, r * OL).setPosition(a.p); ol.setMatrixAt(i, m);
+    });
+    if (cSpec && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (primary) {
+      mesh.userData.atoms = list; mesh.userData.r = r; pickables.push(mesh);
+      atomMeshes.push({ mesh, ol, list, r, olR: r * OL });
+    }
     tg.add(mesh, ol);
   }
   // 결함·흡착 강조: highlight 원자에 노란 껍질(깜빡임), 공공 자리에 빨간 와이어 구
@@ -313,6 +366,58 @@ export function build() {
     const w = buildWulff(semData(d), S.msel); if (w) { side.add(w); side.scale.setScalar(0.17); side.position.set(0, 0, 0); side.quaternion.copy(model.quaternion); }   // 결정과 같은 데카르트 방향
   }
   pickMarks();
+  selMarks();
+}
+
+const _pm = new THREE.Matrix4(), _pv = new THREE.Vector3();
+function resetPhonon() {
+  if (!phActive) return;
+  phActive = false;
+  for (const { mesh, ol, list, r, olR } of atomMeshes) {
+    list.forEach((a, i) => {
+      _pm.makeScale(r, r, r).setPosition(a.p); mesh.setMatrixAt(i, _pm);
+      _pm.makeScale(olR, olR, olR).setPosition(a.p); ol.setMatrixAt(i, _pm);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    ol.instanceMatrix.needsUpdate = true;
+  }
+}
+function updatePhonon(elapsed) {
+  const d = cur(), ph = d && PHON[d.mp];
+  const mode = ph && !ph.error && S.phMode >= 0 ? ph.modes?.[S.phMode] : null;
+  if (!mode || !atomMeshes.length || S.proc) { resetPhonon(); return; }
+  if (!S.phPlay) return;
+  phActive = true;
+  const s = Math.sin(elapsed * 5.2) * (S.phAmp || 0.32);
+  const vecs = mode.vecs;
+  for (const { mesh, ol, list, r, olR } of atomMeshes) {
+    list.forEach((a, i) => {
+      const v = vecs[a.j];
+      if (v) _pv.set(a.p.x + v[0] * s, a.p.y + v[1] * s, a.p.z + v[2] * s);
+      else _pv.copy(a.p);
+      _pm.makeScale(r, r, r).setPosition(_pv); mesh.setMatrixAt(i, _pm);
+      _pm.makeScale(olR, olR, olR).setPosition(_pv); ol.setMatrixAt(i, _pm);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    ol.instanceMatrix.needsUpdate = true;
+  }
+}
+function selMarks() {
+  if (selGroup) { disposeAll(selGroup); model.remove(selGroup); selGroup = null; }
+  const ids = S.selSites;
+  if (!ids?.length || !atomMeshes.length) return;
+  const want = new Set(ids);
+  selGroup = new THREE.Group(); model.add(selGroup);
+  const gm = new THREE.SphereGeometry(1, 20, 14);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0ca678, transparent: true, opacity: .45, depthTest: false, depthWrite: false });
+  for (const { list, r } of atomMeshes) {
+    for (const a of list) {
+      if (!want.has(a.j)) continue;
+      const m = new THREE.Mesh(gm, mat);
+      m.position.copy(a.p); m.scale.setScalar(r * 1.48); m.renderOrder = 6;
+      selGroup.add(m);
+    }
+  }
 }
 
 // 공정 애니메이션 (ALD·스퍼터링): 구조 대신 가운데에 개념도

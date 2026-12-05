@@ -1,7 +1,7 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
-import { S, A, DATA, cur, on, emit, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, emit, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt, ghostReflections } from './science.js';
@@ -23,7 +23,11 @@ const $ = id => document.getElementById(id);
 // 화학식·공간군·Miller 지수는 STIX Two(학술지 조판 글꼴)로
 const F = h => `<span class="f">${h}</span>`, SG = sg => sg && sg !== '-' ? `<span class="sg">${sgHTML(sg)}</span>` : '';
 const HKL = (hkl, d) => `<span class="f">${esc(hklText(hkl, d)).replace(/[-−](\d)/g, '<span class="ob">$1</span>')}</span>`;
-let scene3d, ui = { right: 'ai', menu: false, more: false, exp: false, edit: null, rm: null, fq: '' };   // edit: 편집 창 {scale} · exp: 내보내기 메뉴 · rm: 지우기 확인 중인 id
+let scene3d, ui = {
+  right: 'ai', menu: false, more: false, exp: false, edit: null, rm: null, fq: '',
+  rdfPair: 'total',
+  batch: { kind: 'wy', wy: '', el: '', op: 'sub', to: '', n: 2, scale: 1, mp: '' },
+};
 const phone = matchMedia('(max-width: 760px)'), narrow = matchMedia('(max-width: 1180px)');
 
 export function initWeb(sceneApi) {
@@ -55,9 +59,10 @@ export function initWeb(sceneApi) {
   phone.addEventListener('change', renderAll); narrow.addEventListener('change', renderAll);
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderDrawer, 120); });
   on(kind => {
-    if (kind === 'pick') return renderStatus();
+    if (kind === 'pick') { renderInfo(); return renderStatus(); }
     if (kind === 'relax') { renderInfo(); return renderStatus(); }
-    if (kind === 'agent') { renderAI(); renderServer(); if (A.busy && narrow.matches && document.body.dataset.sheet !== 'ai') { document.body.dataset.sheet = 'ai'; renderPanes(); } return; }
+    if (kind === 'anal' || kind === 'sel' || kind === 'cfg' || kind === 'phonon') { renderInfo(); renderLegend(); return; }
+    if (kind === 'agent') { renderAI(); renderServer(); renderInfo(); if (A.busy && narrow.matches && document.body.dataset.sheet !== 'ai') { document.body.dataset.sheet = 'ai'; renderPanes(); } return; }
     if (kind === 'twist' || kind === 'twist-live') return updateTwist();
     if (kind === 'view') { renderTools(); renderDrawer(); renderLegend(); renderInfo(); return; }
     if (kind === 'measure') { renderDrawer(); renderLegend(); return; }
@@ -175,11 +180,12 @@ function renderInfo() {
   // 바뀐 점 + 원자 위치 풀기 (결함 모델): 편집이 무엇을 바꿨는지 숫자로
   const chg = Fx.sections.find(s => s.h === '바뀐 점'), rlx = Fx.sections.find(s => s.h === '원자 위치 풀기');
   if (chg) h += sec('바뀐 점', kv(chg.rows));
-  if (rlx) h += sec('원자 위치 풀기', kv(rlx.rows), 'CHGNet');
+  if (rlx) h += sec('원자 위치 풀기', kv(rlx.rows), d.extra?.relax?.model || A.mlip || 'MLIP');
   else if (agent.relaxable(d) || A.relaxing === d.mp) {
     const on = A.relaxing === d.mp;
-    h += `<section class="is rx"><h3>원자 위치 풀기</h3><p class="lead">원자가 힘을 받는 쪽으로 움직여 자리를 잡습니다. 원자 수에 따라 수십 초 걸립니다.</p>`
-      + `<button class="btn" data-act="relax" ${A.relaxing ? 'disabled' : ''}>${on ? ic('loader-circle', 14, 'spin') + '계산 중…' : ic('move-3d', 14) + '원자 위치 풀기'}</button>`
+    h += `<section class="is rx"><h3>원자 위치 풀기<span>${esc(A.mlip || 'MLIP')}</span></h3><p class="lead">원자 위치를 완화하거나 격자 셀까지 함께 완화합니다.</p>`
+      + `<div class="brow"><button class="btn" data-act="relax" ${A.relaxing ? 'disabled' : ''}>${on ? ic('loader-circle', 14, 'spin') + '계산 중…' : ic('move-3d', 14) + '원자 위치 풀기'}</button>`
+      + `<button class="btn" data-act="relax-cell" ${A.relaxing ? 'disabled' : ''}>${on ? ic('loader-circle', 14, 'spin') + '계산 중…' : ic('box', 14) + '셀까지 완화'}</button></div>`
       + (A.relaxErr ? `<p class="err">${esc(A.relaxErr)}</p>` : '') + `</section>`;
   }
   if (k === 'molecule') { $('pg-info').innerHTML = h + molInfo(d, Fx, sec, kv); return; }
@@ -197,6 +203,12 @@ function renderInfo() {
       ['회절각', '', PV.info.tth ? I('2<i>θ</i>', `${PV.info.tth.toFixed(2)}°`).replace('<i class="f">2<i>θ</i></i>', '<span class="f">2<i>θ</i></span>') : '관측 안 됨'],
       ['구조인자', '', PV.info.extinct ? '0 <span class="dim">소멸</span>' : `|<i class="f">F</i>| = ${PV.info.F.toFixed(1)}`],
       pk?.multiplicity ? ['다중도', `${pk.multiplicity}`] : null].filter(Boolean))}</section>`;
+  }
+  // 연구 도구: 와이코프 일괄 편집 및 대칭 배치 비교 + 셀 정밀 분석 + 포논 진동
+  if (agent.editable(d)) {
+    h += renderBatchSec(d);
+    h += renderAnalysisSec(d);
+    if (A.phonon && d.species.length <= 48) h += renderPhononSec(d);
   }
   // 격자: 결정계가 정하지 않는 값만
   const N = d.species.length, fu = parts(d.formula).reduce((a, [, n]) => a + (+n || 1), 0);
@@ -219,12 +231,12 @@ function renderInfo() {
   const C = composition(d), els = Object.keys(C);
   if (els.length > 1) h += sec('조성', `<div class="cbar">${els.map(e => `<i style="flex:${C[e]};background:${esc(d.colors?.[e] || '#adb5bd')}"></i>`).join('')}</div>
     <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`);
-  // 원자 자리: 대칭으로 같은 자리는 한 줄. 모든 좌표는 펼쳐서
+  // 원자 자리: 대칭으로 같은 자리는 한 줄. 누르면 해당 와이코프 자리를 3D에서 강조
   const hl = new Set(d.highlight || []);
   const rows = d.species.map((e, i) => `<tr${hl.has(i) ? ' class="hl"' : ''}><td><span class="f">${esc(e)}</span><sub>${i + 1}</sub></td>${d.frac[i].map(v => `<td>${(((v % 1) + 1) % 1).toFixed(4)}</td>`).join('')}</tr>`).join('');
   const all = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
   if (d.sites?.length) {
-    const ws = `<table class="ws">${d.sites.map(w => `<tr><td><i style="background:${esc(d.colors?.[w.el] || '#adb5bd')}"></i><span class="f">${esc(w.el)}</span></td>`
+    const ws = `<table class="ws">${d.sites.map(w => `<tr class="ws-click" data-act="wysel:${esc(w.w)}:${esc(w.el)}" title="눌러서 ${esc(w.w)} 자리 모두 선택"><td><i style="background:${esc(d.colors?.[w.el] || '#adb5bd')}"></i><span class="f">${esc(w.el)}</span></td>`
       + `<td class="w">${esc(w.w).replace(/([a-z]+)$/, '<i class="f">$1</i>')}</td><td>${d.frac[w.i].map(fracText).join(', ')}</td></tr>`).join('')}</table>`;
     h += sec('원자 자리', `${ws}<details class="all"><summary>${N}개 모두 보기 ${ic('chevron-down', 13)}</summary>${all}</details>`, '분수 좌표');
   } else h += N <= 16 ? sec('원자 위치', all, '분수 좌표') : `<section class="is"><details><summary><h3>원자 위치<span>${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${all}</details></section>`;
@@ -241,6 +253,193 @@ function renderInfo() {
   const an = Fx.sections.find(s => s.h === '분석');
   if (an) h += sec('분석', kv(an.rows.filter(r => r[0] !== '밀도')));
   $('pg-info').innerHTML = h;
+  const amp = $('phAmp');
+  if (amp) amp.addEventListener('input', e => { S.phAmp = +e.target.value; });
+  const bEl = $('bToEl');
+  if (bEl) bEl.addEventListener('change', e => { const v = normSym(e.target.value); if (isElement(v)) { ui.batch.to = v; renderInfo(); } });
+}
+
+// ---------- 연구 패널 1: 와이코프 일괄 편집 및 대칭 배치 비교 ----------
+function syncBatch(d) {
+  const b = ui.batch;
+  const an = ANAL[d.mp] && !ANAL[d.mp].error && ANAL[d.mp] !== 'loading' ? ANAL[d.mp] : null;
+  const wyList = an?.sites?.length ? an.sites.map(s => ({ w: s.wyckoff, el: s.el, n: s.n, i: s.i }))
+    : (d.sites || []).map(s => ({ w: s.w, el: s.el, n: s.n, i: s.i }));
+  const els = [...new Set(d.species)];
+  if (b.mp !== d.mp) {
+    b.mp = d.mp;
+    b.kind = wyList.length ? 'wy' : 'el';
+    b.wy = wyList[0]?.w || '';
+    b.el = wyList[0]?.el || els[0] || '';
+    b.op = 'sub';
+    b.to = suggest(b.el || els[0] || 'Si', 1)[0] || 'P';
+    b.n = 2;
+    b.scale = agent.defaultScale(d);
+  }
+  return { b, wyList, els };
+}
+function currentBatchSel(d) {
+  const { b } = syncBatch(d);
+  if (b.kind === 'wy' && b.wy) return b.el ? { wyckoff: b.wy, el: b.el } : { wyckoff: b.wy };
+  if (b.kind === 'el' && b.el) return { el: b.el };
+  if (b.kind === 'plane') return { plane: { hkl: S.hkl, k: 0, tol: 0.35 } };
+  if (b.kind === 'pick') {
+    const p = scene3d.picked?.() || [];
+    return p.length ? { idx: p.map(x => x.j) } : null;
+  }
+  return null;
+}
+function renderBatchSec(d) {
+  const { b, wyList, els } = syncBatch(d);
+  const off = A.online === false;
+  const cf = CFGS[d.mp];
+  const pk = scene3d.picked?.() || [];
+  const targetEl = b.kind === 'wy' ? (wyList.find(x => x.w === b.wy && (!b.el || x.el === b.el))?.el || b.el || els[0])
+    : b.kind === 'el' ? (b.el || els[0]) : (pk[0]?.el || els[0]);
+  const subs = suggest(targetEl || 'Si', 6);
+  const canScale2 = (d.kind === 'bulk' || d.kind === 'upload') && d.species.length * 8 <= 400;
+  let body = `<div class="r-row"><span class="rl">고르기</span><span class="seg">`
+    + (wyList.length ? `<button class="${b.kind === 'wy' ? 'on' : ''}" data-act="bkind:wy">와이코프</button>` : '')
+    + `<button class="${b.kind === 'el' ? 'on' : ''}" data-act="bkind:el">원소</button>`
+    + `<button class="${b.kind === 'plane' ? 'on' : ''}" data-act="bkind:plane">면</button>`
+    + `<button class="${b.kind === 'pick' ? 'on' : ''}" data-act="bkind:pick">직접${pk.length ? ` (${pk.length})` : ''}</button>`
+    + `</span></div>`;
+  if (b.kind === 'wy' && wyList.length) {
+    body += `<div class="chips r-chips">${wyList.map(w => {
+      const on = b.wy === w.w && (!b.el || b.el === w.el);
+      return `<button class="${on ? 'on' : ''}" data-act="bwy:${esc(w.w)}:${esc(w.el)}"><span class="f">${esc(w.el)}</span> ${esc(w.w)} <small>${w.n}</small></button>`;
+    }).join('')}</div>`;
+  } else if (b.kind === 'el') {
+    body += `<div class="chips r-chips">${els.map(e => `<button class="f ${b.el === e ? 'on' : ''}" data-act="bel:${esc(e)}">${esc(e)}</button>`).join('')}</div>`;
+  } else if (b.kind === 'plane') {
+    body += `<p class="r-hint">현재 지정된 ${HKL(S.hkl, d)} 면 위 원자를 고릅니다. <button class="lnk" data-act="bprev">3D 미리보기</button></p>`;
+  } else if (b.kind === 'pick') {
+    body += `<p class="r-hint">${pk.length ? `직접 고른 원자 ${pk.map(x => `${x.el}${x.j + 1}`).join(', ')}` : '3D 화면에서 원자를 클릭해 여러 개 고르세요.'}</p>`;
+  }
+  if (S.selSites.length) body += `<p class="r-sel"><span>3D 강조됨: <b>${S.selSites.length}개</b></span><button class="lnk" data-act="sel-clr">해제</button></p>`;
+  body += `<div class="r-row"><span class="rl">작업</span><span class="seg">`
+    + `<button class="${b.op === 'sub' ? 'on' : ''}" data-act="bop:sub">치환</button>`
+    + `<button class="${b.op === 'vac' ? 'on' : ''}" data-act="bop:vac">공공</button></span>`
+    + (canScale2 ? `<span class="seg"><button class="${b.scale === 1 ? 'on' : ''}" data-act="bscale:1">현재 셀</button><button class="${b.scale === 2 ? 'on' : ''}" data-act="bscale:2">2×2×2</button></span>` : '')
+    + `</div>`;
+  if (b.op === 'sub') {
+    body += `<div class="r-row"><span class="rl">원소</span><span class="chips">${subs.map(e => `<button class="f ${b.to === e ? 'on' : ''}" data-act="bto:${esc(e)}">${esc(e)}</button>`).join('')}</span>`
+      + `<input id="bToEl" class="r-el f" value="${esc(b.to)}" maxlength="2" aria-label="치환 원소"></div>`;
+  }
+  body += `<div class="r-row"><span class="rl">배치 수</span><span class="seg">${[1, 2, 3, 4].map(n => `<button class="${b.n === n ? 'on' : ''}" data-act="bn:${n}">${n}개</button>`).join('')}</span>`
+    + `<button class="btn sm primary" data-act="cfg-run" ${off || cf?.loading ? 'disabled' : ''}>${cf?.loading && !cf?.ranking ? ic('loader-circle', 13, 'spin') + '나열 중…' : '대칭 배치 비교'}</button>`
+    + `<button class="btn sm" data-act="batch-apply" ${off || A.editing ? 'disabled' : ''} title="고른 자리 전체에 한 번에 적용">일괄 적용</button></div>`;
+  if (cf?.error) body += `<p class="err">${esc(cf.error)}</p>`;
+  else if (cf?.configs?.length) {
+    const canRank = A.relax && cf.configs.length <= 20;
+    body += `<div class="cfg-head"><span>고유 배치 <b>${cf.distinct}개</b> <span class="dim">(전체 ${cf.total.toLocaleString()}개)</span></span>`
+      + (canRank ? `<button class="btn sm" data-act="cfg-rank" ${cf.loading ? 'disabled' : ''}>${cf.ranking ? ic('loader-circle', 13, 'spin') + '순위 계산 중…' : `${esc((A.mlip || 'MLIP').split(' ')[0])} 에너지 순위`}</button>` : '')
+      + `</div>`;
+    if (cf.rank) body += `<p class="foot">${esc(cf.rank.model)} 기준, 300 K 볼츠만 확률 (${cf.rank.seconds}초)</p>`;
+    body += `<table class="rtbl cfg-tbl"><thead><tr><th>#</th><th>와이코프</th><th>거리(Å)</th><th>겹침</th>${cf.rank ? '<th>ΔE(meV)</th><th>확률</th>' : ''}<th></th></tr></thead><tbody>`
+      + cf.configs.slice(0, 12).map((c, idx) => {
+        const wy = [...new Set(c.wyckoffs || [])].join(',');
+        const dist = c.distances?.length ? `${c.distances[0].toFixed(2)}` : '—';
+        const de = cf.rank ? `<td>${c.e_meV_cell === 0 ? '<b>0</b>' : '+' + c.e_meV_cell}</td><td>${c.boltzmann != null ? Math.round(c.boltzmann * 100) + '%' : ''}</td>` : '';
+        return `<tr data-act="cfg-prev:${idx}"><td>${idx + 1}</td><td>${esc(wy || '-')}</td><td>${dist}</td><td>×${c.count}</td>${de}`
+          + `<td><button class="btn sm" data-act="cfg-open:${idx}">열기</button></td></tr>`;
+      }).join('') + `</tbody></table>`;
+  }
+  return `<section class="is res"><h3>일괄 편집 및 대칭 배치<span>와이코프 지원</span></h3>${body}</section>`;
+}
+
+// ---------- 연구 패널 2: 셀 정밀 분석 (/api/analyze) ----------
+function renderAnalysisSec(d) {
+  const an = ANAL[d.mp], off = A.online === false;
+  if (!an) {
+    return `<section class="is res"><h3>셀 정밀 분석<span>AI 없이 계산</span></h3>`
+      + `<p class="lead">와이코프별 배위 모양, 동종 결합, 차원, 쌍 분포 함수 g(r)를 계산합니다.</p>`
+      + `<button class="btn sm" data-act="anal-run" ${off ? 'disabled' : ''}>${ic('sparkles', 13)}셀 정밀 분석 실행</button></section>`;
+  }
+  if (an === 'loading') return `<section class="is res"><h3>셀 정밀 분석</h3><p class="busy-line">${ic('loader-circle', 13, 'spin')}계산 중…</p></section>`;
+  if (an.error) return `<section class="is res"><h3>셀 정밀 분석</h3><p class="err">${esc(an.error)}</p><button class="btn sm" data-act="anal-run">다시 시도</button></section>`;
+  const hasOx = Array.isArray(an.per_site?.ox);
+  const cModes = [['el', '원소'], ['wyckoff', '와이코프'], ['cn', '배위수'], ['baur', '뒤틀림'], ...(hasOx ? [['ox', '산화수']] : [])];
+  const dimText = an.units?.label ? an.units.label.replace(/·/g, ' ') : '—';
+  const layerTxt = an.units?.layers ? `, ${an.units.layers.axis}축 층간 ${an.units.layers.gap} Å` : '';
+  const scanTxt = (an.symmetry?.scan || []).map(x => `${x.symbol} (${x.symprec})`).join(' → ');
+  let body = `<div class="r-row"><span class="rl">색칠</span><span class="seg">${cModes.map(([k, t]) => `<button class="${S.colorBy === k ? 'on' : ''}" data-act="color:${k}">${t}</button>`).join('')}</span></div>`;
+  body += `<dl class="kv r-kv"><dt>차원</dt><dd>${esc(dimText + layerTxt)}</dd>`
+    + (scanTxt ? `<dt>대칭 스캔</dt><dd class="dim">${esc(scanTxt)}</dd>` : '') + `</dl>`;
+  if (an.sites?.length) {
+    body += `<table class="rtbl"><thead><tr><th>자리</th><th>CN</th><th>배위 모양</th><th>결합(Å)</th><th>왜곡</th></tr></thead><tbody>`
+      + an.sites.map(s => `<tr class="ws-click" data-act="wysel:${esc(s.wyckoff)}:${esc(s.el)}" title="눌러서 선택">`
+        + `<td><span class="f">${esc(s.el)}</span> ${esc(s.wyckoff)} <small>${s.n}</small></td>`
+        + `<td>${s.cn}</td><td>${esc(s.shape || '—')}${s.dev != null ? ` <small>${s.dev}°</small>` : ''}</td>`
+        + `<td>${s.bond != null ? s.bond.toFixed(3) : '—'}</td><td>${s.baur != null ? s.baur.toFixed(3) : '—'}</td></tr>`).join('')
+      + `</tbody></table>`;
+  }
+  if (an.bonds?.length) {
+    body += `<table class="rtbl"><thead><tr><th>결합 쌍</th><th>수</th><th>최소</th><th>평균</th><th>최대</th></tr></thead><tbody>`
+      + an.bonds.map(b => `<tr><td><span class="f">${esc(b.pair)}</span>${b.homo ? ' <span class="badge">동종</span>' : ''}</td>`
+        + `<td>${b.n}</td><td>${b.min.toFixed(3)}</td><td><b>${b.mean.toFixed(3)}</b></td><td>${b.max.toFixed(3)}</td></tr>`).join('')
+      + `</tbody></table>`;
+  }
+  if (an.rdf?.r?.length) body += renderRdfSVG(an.rdf);
+  return `<section class="is res"><h3>셀 정밀 분석<span>${an.nsites}원자</span></h3>${body}</section>`;
+}
+
+function renderRdfSVG(rdf) {
+  const pairs = ['total', ...Object.keys(rdf.partial || {})];
+  const curKey = pairs.includes(ui.rdfPair) ? ui.rdfPair : 'total';
+  const ys = curKey === 'total' ? rdf.g : rdf.partial[curKey];
+  const W = 310, H = 104, x0 = 26, x1 = W - 8, y0 = H - 20, y1 = 10;
+  const maxR = rdf.r[rdf.r.length - 1] || 8, maxY = Math.max(2, ...ys) * 1.08;
+  const X = r => x0 + (r / maxR) * (x1 - x0), Y = v => y0 - (v / maxY) * (y0 - y1);
+  const pts = rdf.r.map((r, i) => `${X(r).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ');
+  const tabs = pairs.map(k => `<button class="${curKey === k ? 'on' : ''}" data-act="rdf:${esc(k)}">${k === 'total' ? '전체' : esc(k)}</button>`).join('');
+  return `<div class="rdf-box"><div class="r-row"><span class="rl">g(r)</span><span class="seg sm-seg">${tabs}</span></div>`
+    + `<svg class="mini-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="쌍 분포 함수 g(r)">`
+    + `<path d="M${x0} ${y1}V${y0}H${x1}" fill="none" stroke="#868e99"/>`
+    + [2, 4, 6, 8].map(r => `<text x="${X(r)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#868e99">${r}Å</text>`).join('')
+    + `<polyline fill="none" stroke="${curKey === 'total' ? '#15181d' : '#d6336c'}" stroke-width="1.6" points="${pts}"/>`
+    + `</svg></div>`;
+}
+
+// ---------- 연구 패널 3: 포논 진동 (/api/phonon, phonopy + Orb-v3) ----------
+function renderPhononSec(d) {
+  const ph = PHON[d.mp], off = A.online === false;
+  if (!ph) {
+    return `<section class="is res"><h3>포논 진동<span>phonopy + ${esc((A.mlip || 'MLIP').split(' ')[0])}</span></h3>`
+      + `<p class="lead">감마점 진동 모드, 허수 모드 안정성, 300 K 열역학량을 계산하고 3D 진동을 재생합니다.</p>`
+      + `<button class="btn sm" data-act="ph-run" ${off ? 'disabled' : ''}>${ic('sparkles', 13)}포논 계산</button></section>`;
+  }
+  if (ph === 'loading') return `<section class="is res"><h3>포논 진동</h3><p class="busy-line">${ic('loader-circle', 13, 'spin')}유한 변위 포논 계산 중…</p></section>`;
+  if (ph.error) return `<section class="is res"><h3>포논 진동</h3><p class="err">${esc(ph.error)}</p><button class="btn sm" data-act="ph-run">다시 시도</button></section>`;
+  const stab = ph.stable
+    ? `<span class="badge ok">동역학적 안정</span>`
+    : `<span class="badge bad">허수 모드 ${ph.imaginary_count}개 경고</span>`;
+  let body = `<div class="ph-head">${stab}<span class="dim">${ph.supercell.join('×')} 셀, ${ph.seconds}초</span></div>`;
+  if (ph.thermal) {
+    body += `<dl class="kv r-kv"><dt>300 K 물성</dt><dd>F ${ph.thermal.free_energy_kj_mol} kJ/mol, S ${ph.thermal.entropy_j_k_mol}, Cv ${ph.thermal.cv_j_k_mol} J/K/mol</dd></dl>`;
+  }
+  if (ph.dos?.freq?.length) body += renderDosSVG(ph.dos);
+  const modes = ph.modes.filter(m => !m.acoustic);
+  body += `<div class="r-row"><button class="btn sm ${S.phMode >= 0 && S.phPlay ? 'primary' : ''}" data-act="ph-play">${ic(S.phPlay && S.phMode >= 0 ? 'pause' : 'play', 13)}${S.phMode >= 0 && S.phPlay ? '진동 멈춤' : '진동 재생'}</button>`
+    + `<button class="btn sm" data-act="ph-stop" ${S.phMode < 0 ? 'disabled' : ''}>정지</button>`
+    + `<label class="ph-amp">진폭 <input id="phAmp" type="range" min="0.08" max="0.6" step="0.04" value="${S.phAmp}"></label></div>`;
+  body += `<div class="ph-list">${modes.map(m => `<button class="ph-m ${S.phMode === m.i ? 'on' : ''} ${m.imaginary ? 'imag' : ''}" data-act="ph-mode:${m.i}">`
+    + `<b>${m.freq_thz.toFixed(2)} THz</b><span class="dim">${m.freq_cm1.toFixed(0)} cm⁻¹</span>${m.imaginary ? '<span class="badge bad">허수</span>' : ''}</button>`).join('')}</div>`;
+  body += `<p class="foot">${esc(ph.model)} 계산값입니다 (DFT가 아닙니다).</p>`;
+  return `<section class="is res"><h3>포논 진동<span>${modes.length}개 광학 모드</span></h3>${body}</section>`;
+}
+
+function renderDosSVG(dos) {
+  const W = 310, H = 74, x0 = 18, x1 = W - 8, y0 = H - 16, y1 = 8;
+  const lo = Math.min(0, ...dos.freq), hi = Math.max(1, ...dos.freq), maxV = Math.max(0.1, ...dos.val) * 1.1;
+  const X = f => x0 + ((f - lo) / (hi - lo)) * (x1 - x0), Y = v => y0 - (v / maxV) * (y0 - y1);
+  const pts = dos.freq.map((f, i) => `${X(f).toFixed(1)},${Y(dos.val[i]).toFixed(1)}`).join(' ');
+  const xZero = X(0);
+  return `<svg class="mini-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="포논 상태밀도 DOS">`
+    + `<path d="M${x0} ${y0}H${x1}" fill="none" stroke="#868e99"/>`
+    + (lo < -0.2 ? `<line x1="${xZero}" x2="${xZero}" y1="${y1}" y2="${y0}" stroke="#c92a2a" stroke-dasharray="2 2"/>` : '')
+    + `<polyline fill="none" stroke="#15181d" stroke-width="1.5" points="${pts}"/>`
+    + `<text x="${x1}" y="${H - 3}" text-anchor="end" font-size="9.5" fill="#868e99">진동수 (THz)</text></svg>`;
 }
 // 분수 좌표를 흔한 분수로: 0.25 → 1/4, 0.3333 → 1/3. 아니면 소수 셋째 자리
 function fracText(v) {
@@ -327,11 +526,15 @@ function renderTools() {
 }
 function renderLegend() {
   const d = cur(), Fx = facts(d);
-  const els = kindOf(d) === 'moire' ? [] : [...new Set(d.species)].map(e => `<span><i style="background:${d.colors?.[e] || '#ccc'}"></i>${esc(e)}</span>`);
+  const cSpec = sc3.siteColorSpec?.(d);
+  const els = kindOf(d) === 'moire' ? [] : cSpec
+    ? cSpec.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`)
+    : [...new Set(d.species)].map(e => `<span><i style="background:${d.colors?.[e] || '#ccc'}"></i>${esc(e)}</span>`);
   if (S.proc) { const pv = sc3.procState().view; $('legend').innerHTML = (pv?.legend || []).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); $('sidecap').hidden = true; return; }
   const orb = S.orb !== 'off' && hasOrb(d) ? orbLegend(d, S.orb).map(([c, t]) => `<span class="ob"><i style="background:${c}"></i>${esc(t)}</span>`).join('') : '';
   const pln = S.plane && hasPlanes(d) && kindOf(d) !== 'moire' ? `<span class="lp"><i></i>${HKL(S.hkl, d)} 면</span>` : '';
-  $('legend').innerHTML = pln + els.join('') + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') + orb;
+  const sel = S.selSites.length ? `<span><i style="background:#0ca678"></i>선택 ${S.selSites.length}개</span>` : '';
+  $('legend').innerHTML = pln + els.join('') + sel + Fx.legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('') + orb;
   // 좌우로 나눠 그릴 때: 무엇이 어느 쪽인지
   const mode = sc3.sideMode(d), cap = $('sidecap'), c2 = S.cmp && DATA.find(x => x.mp === S.cmp);
   cap.hidden = !mode;
@@ -664,7 +867,80 @@ function onClick(e) {
     case 'fup': agent.ask(A.followups[+b]); break;
     case 'upload': e.preventDefault(); $('file').click(); break;
     case 'tts': agent.toggleTTS(); renderTools(); break;
-    case 'relax': agent.relaxStructure(cur()); break;
+    case 'relax': agent.relaxStructure(cur(), false); break;
+    case 'relax-cell': agent.relaxStructure(cur(), true); break;
+    case 'wysel': {
+      const d = cur();
+      const sel = c ? { wyckoff: b, el: c } : { wyckoff: b };
+      syncBatch(d); ui.batch.kind = 'wy'; ui.batch.wy = b; if (c) ui.batch.el = c;
+      agent.selectAtoms(d, sel);
+      break;
+    }
+    case 'anal-run': agent.analyzeStructure(cur(), true); break;
+    case 'color': S.colorBy = b; emit('anal'); break;
+    case 'rdf': ui.rdfPair = b; renderInfo(); break;
+    case 'bkind': {
+      const d = cur(); syncBatch(d); ui.batch.kind = b;
+      const sel = currentBatchSel(d);
+      if (sel && A.online !== false) agent.selectAtoms(d, sel); else { S.selSites = []; emit('sel'); }
+      break;
+    }
+    case 'bwy': {
+      const d = cur(); syncBatch(d); ui.batch.kind = 'wy'; ui.batch.wy = b; ui.batch.el = c || '';
+      ui.batch.to = suggest(c || 'Si', 1)[0] || ui.batch.to;
+      agent.selectAtoms(d, currentBatchSel(d));
+      break;
+    }
+    case 'bel': {
+      const d = cur(); syncBatch(d); ui.batch.kind = 'el'; ui.batch.el = b;
+      ui.batch.to = suggest(b, 1)[0] || ui.batch.to;
+      agent.selectAtoms(d, { el: b });
+      break;
+    }
+    case 'bop': ui.batch.op = b; renderInfo(); break;
+    case 'bscale': ui.batch.scale = +b; renderInfo(); break;
+    case 'bto': ui.batch.to = b; renderInfo(); break;
+    case 'bn': ui.batch.n = +b; renderInfo(); break;
+    case 'bprev': { const d = cur(), sel = currentBatchSel(d); if (sel) agent.selectAtoms(d, sel); break; }
+    case 'sel-clr': S.selSites = []; emit('sel'); break;
+    case 'batch-apply': {
+      const d = cur(), sel = currentBatchSel(d), bt = ui.batch;
+      if (!sel) { toast('먼저 고르기 조건을 선택하세요.'); break; }
+      const to = normSym($('bToEl')?.value || bt.to);
+      if (bt.op === 'sub' && !isElement(to)) { toast('올바른 원소 기호를 입력하세요.'); break; }
+      const opObj = bt.op === 'vac' ? { op: 'vac', sel } : { op: 'sub', sel, to };
+      agent.editAtom(d, opObj, agent.edited(d) ? 1 : bt.scale);
+      break;
+    }
+    case 'cfg-run':
+    case 'cfg-rank': {
+      const d = cur(), sel = currentBatchSel(d), bt = ui.batch;
+      if (!sel) { toast('먼저 고르기 조건을 선택하세요.'); break; }
+      const to = normSym($('bToEl')?.value || bt.to);
+      if (bt.op === 'sub' && !isElement(to)) { toast('올바른 원소 기호를 입력하세요.'); break; }
+      agent.enumerateConfigs(d, { sel, op: bt.op, to, n: bt.n, scale: bt.scale, rank: a === 'cfg-rank' });
+      break;
+    }
+    case 'cfg-prev': {
+      const d = cur(), cf = CFGS[d.mp], item = cf?.configs?.[+b];
+      if (item && cf.scale === 1) { S.selSites = item.sites; emit('sel'); }
+      break;
+    }
+    case 'cfg-open': {
+      e.stopPropagation();
+      const d = cur(), cf = CFGS[d.mp], item = cf?.configs?.[+b];
+      if (item) agent.openConfig(d, item, cf);
+      break;
+    }
+    case 'ph-run': agent.computePhonon(cur()); break;
+    case 'ph-mode': S.phMode = +b; S.phPlay = true; S.spin = false; emit('phonon'); break;
+    case 'ph-play': {
+      const ph = PHON[cur()?.mp];
+      if (S.phMode < 0 && ph?.modes) { const opt = [...ph.modes].reverse().find(m => !m.acoustic); if (opt) S.phMode = opt.i; S.phPlay = true; }
+      else S.phPlay = !S.phPlay;
+      emit('phonon'); break;
+    }
+    case 'ph-stop': S.phMode = -1; S.phPlay = false; emit('phonon'); break;
     case 'reset-chat': agent.resetChat(); break;
     case 'vr': scene3d.toggleXR('immersive-vr'); break;
     case 'ar': scene3d.toggleXR('immersive-ar'); break;

@@ -198,18 +198,24 @@ def analyze(s, rdf_pairs=True):
     for i, e in enumerate(equiv):
         orbits.setdefault(int(e), []).append(i)
     sites = []
+    wy_scale = len(eq.std_types) / max(1, len(s))
+    wy_per_site = [""] * len(s)
     for rep, members in orbits.items():
         p = per[rep]
         nb_count = {}
         for x in p["nbrs"]:
             nb_count[x] = nb_count.get(x, 0) + 1
-        sites.append(dict(el=p["el"], wyckoff=f"{len(members)}{wy[rep]}", n=len(members), i=rep, cn=p["cn"],
+        wlabel = f"{max(1, int(round(len(members) * wy_scale)))}{wy[rep]}"
+        for j in members:
+            wy_per_site[j] = wlabel
+        sites.append(dict(el=p["el"], wyckoff=wlabel, n=len(members), i=rep, sites=members, cn=p["cn"],
                           shape=p["shape"], dev=p["q"], nbrs=nb_count, bond=p["bond"], baur=p["baur"], ox=p["ox"],
                           cn_range=[min(per[j]["cn"] for j in members), max(per[j]["cn"] for j in members)]))
-    sites.sort(key=lambda x: (x["el"], x["wyckoff"]))
+    sites.sort(key=lambda x: (x["el"], x["wyckoff"], x["i"]))
     out["sites"] = sites
     out["per_site"] = dict(cn=[p["cn"] for p in per], baur=[p["baur"] for p in per],
-                           ox=[p["ox"] for p in per] if ox else None, shape=[p["shape"] for p in per])
+                           ox=[p["ox"] for p in per] if ox else None, shape=[p["shape"] for p in per],
+                           wyckoff=wy_per_site, orbit=[int(e) for e in equiv])
     out["bonds"] = [dict(pair=k, n=len(v), min=round(min(v), 3), mean=round(float(np.mean(v)), 3), max=round(max(v), 3),
                          homo=k.split("-")[0] == k.split("-")[1])
                     for k, v in sorted(bonds.items())]

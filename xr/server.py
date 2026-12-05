@@ -235,23 +235,29 @@ class XRAgent(front.Agent):
             self.objs[mp_id] = obj
         return self.structures[mp_id]
 
-    def relax_payload(self, b, s0):
+    def relax_payload(self, b, s0, relax_cell=False):
         """b: 구조 payload, s0: 그 Structure → 완화한 새 payload (세션에 등록). relax.relax의 ValueError는 그대로 올린다."""
         import relax
         ex = dict(b.get("extra") or {})
         t0 = time.time()
-        s1, info = relax.relax(s0, b.get("highlight") or (), ex.get("vacancies") or ())
+        s1, info = relax.relax(s0, b.get("highlight") or (), ex.get("vacancies") or (), relax_cell=relax_cell)
         info["seconds"] = round(time.time() - t0, 1)
         root = str(b.get("mp") or b.get("id") or "구조")
         pid = self._new_id(root, "relax")
         name = str(b.get("name") or s1.composition.reduced_formula)
-        p = crystal.payload(s1, pid, name=f"{name} 완화", standardize=False, kind=b.get("kind") or "defect",
-                            highlight=b.get("highlight") or [], bonds=b.get("bonds") or {}, source=b.get("source", ""),
-                            extra=dict(vacancies=ex.get("vacancies") or [], changes=ex.get("changes") or [],
-                                       delta=ex.get("delta"), relax=info, relaxed_from=root,
-                                       before=[[round(float(x), 5) for x in f] for f in s0.frac_coords]))
+        extra = dict(vacancies=ex.get("vacancies") or [], changes=ex.get("changes") or [],
+                     delta=ex.get("delta"), relax=info, relaxed_from=root,
+                     before=[[round(float(x), 5) for x in f] for f in s0.frac_coords])
+        if relax_cell and (b.get("kind") or "bulk") in ("bulk", "upload"):
+            try:
+                extra["xrd"] = builder.xrd_pattern(s1)
+            except Exception:
+                pass
+        p = crystal.payload(s1, pid, name=f"{name} {'셀 ' if relax_cell else ''}완화", standardize=False,
+                            kind=b.get("kind") or "defect", highlight=b.get("highlight") or [],
+                            bonds=b.get("bonds") or {}, source=b.get("source", ""), extra=extra)
         self._show(p, s1)
-        print(f"[relax] {root} → {pid} {len(s1)}원자 {info['steps']}걸음 {info['seconds']}s 최대 {info['max_disp']} Å")
+        print(f"[relax] {root} → {pid} {len(s1)}원자 ({info['model']}, cell={relax_cell}) {info['steps']}걸음 {info['seconds']}s 최대 {info['max_disp']} Å")
         return p, info
 
     def _obj(self, sid):
@@ -274,8 +280,8 @@ class XRAgent(front.Agent):
             self.mol_analysis[sid] = an
             return self._show(p), an
         order = None
-        if not s.is_ordered:     # 부분 점유 CIF → 질서 배치 후보를 만들고 (CHGNet이 있으면) 에너지로 골라 가장 낮은 것을 띄운다
-            import configs
+        if not s.is_ordered:     # 부분 점유 CIF → 질서 배치 후보를 만들고 MLIP가 있으면 에너지로 골라 가장 낮은 것을 띄운다
+            import configs, relax
             try:
                 cands, info = configs.order_disordered(s, k=8)
             except ValueError as e:
@@ -283,7 +289,7 @@ class XRAgent(front.Agent):
             ranked = configs.rank([c["structure"] for c in cands]) if len(cands) > 1 else None
             if ranked:
                 e0 = ranked[0][1]
-                order = dict(info, method="CHGNet (셀 고정 완화 뒤 원자당 에너지)",
+                order = dict(info, method=f"{relax.model_name()} (셀 고정 완화 뒤 원자당 에너지)",
                              candidates=[dict(i=i, ewald=round(cands[i]["ewald"], 3), e_meV_atom=round((e - e0) * 1000, 1)) for i, e, _ in ranked])
                 s = ranked[0][2]
             else:
@@ -516,9 +522,13 @@ _stt = None
 _stt_lock = threading.Lock()
 
 
-def mp():
+def mp(required=True):
     global _mp
     if _mp is None:
+        if not os.environ.get("MP_API_KEY"):
+            if required:
+                raise HTTPException(503, "MP_API_KEY가 .env에 설정되어 있지 않습니다.")
+            return None
         _mp = front.MP()
     return _mp
 
@@ -535,7 +545,7 @@ def session(sid):
     for k in [k for k, (_, _, t) in _sessions.items() if now - t > 6 * 3600]:
         _sessions.pop(k, None)
     if sid not in _sessions:
-        _sessions[sid] = (XRAgent(mp(), pc()), threading.Lock(), now)
+        _sessions[sid] = (XRAgent(mp(required=False), pc()), threading.Lock(), now)
     ag, lock, _ = _sessions[sid]
     _sessions[sid] = (ag, lock, now)
     return ag, lock
@@ -570,8 +580,16 @@ class AskBody(BaseModel):
 
 @app.get("/api/health")
 def health():
+    import phonon
     import relax
-    return {"ok": True, "model": front.MODEL, "token_required": bool(APP_TOKEN), "relax": relax.available()}
+    return {
+        "ok": True,
+        "model": front.MODEL,
+        "token_required": bool(APP_TOKEN),
+        "relax": relax.available(),
+        "mlip": relax.model_name() or None,
+        "phonon": phonon.available(),
+    }
 
 
 @app.post("/api/ask")
@@ -686,19 +704,20 @@ def edit_structure(req: EditReq):
 
 class RelaxReq(BaseModel):
     base: dict                 # 화면의 구조 payload (lattice, species, frac, bonds, highlight, extra.vacancies/changes/delta, mp, name)
+    relax_cell: bool = False   # true면 셀 격자 상수까지 함께 완화 (FrechetCellFilter)
     session: str = ""
 
 
 @app.post("/api/relax")
 def relax_structure(req: RelaxReq):
-    """원자 위치 풀기: CHGNet으로 셀은 고정하고 원자 위치만 완화. 새 구조로 돌려준다 (원본은 그대로)."""
+    """원자 위치 풀기 (MLIP, 기본 Orb-v3 conservative). relax_cell=true면 셀까지 함께 완화."""
     import edit
     import relax
     if not relax.available():
-        raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+        raise HTTPException(503, "이 서버에는 구조 완화 MLIP 모델이 설치되어 있지 않습니다.")
     sid = req.session or uuid.uuid4().hex
     ag, lock = session(sid)
-    if not lock.acquire(timeout=120):
+    if not lock.acquire(timeout=180):
         raise HTTPException(429, "이전 요청을 처리 중입니다.")
     try:
         b = req.base
@@ -707,7 +726,7 @@ def relax_structure(req: RelaxReq):
         except builder.BuildError as e:
             raise HTTPException(400, str(e))
         try:
-            p, info = ag.relax_payload(b, s0)
+            p, info = ag.relax_payload(b, s0, relax_cell=req.relax_cell)
         except ValueError as e:
             raise HTTPException(400, str(e))
         except Exception as e:
@@ -717,6 +736,35 @@ def relax_structure(req: RelaxReq):
         return dict(structure=p, session=sid)
     finally:
         lock.release()
+
+
+class PhononReq(BaseModel):
+    base: dict                       # 화면의 구조 payload (lattice, species, frac)
+    supercell: list[int] | None = None
+    distance: float = 0.03
+
+
+@app.post("/api/phonon")
+def phonon_api(req: PhononReq):
+    """포논 계산 (AI 없이, phonopy + MLIP): 감마점 모드, 허수 모드 경고, 진동 벡터, DOS, 300 K 열역학량."""
+    import edit
+    import phonon
+    if not phonon.available():
+        raise HTTPException(503, "phonopy 또는 구조 완화 MLIP 모델이 설치되어 있지 않습니다.")
+    try:
+        s = edit.root_structure(req.base)
+    except builder.BuildError as e:
+        raise HTTPException(400, str(e))
+    try:
+        r = phonon.compute(s, supercell=req.supercell, distance=req.distance)
+        print(f"[phonon] {s.composition.reduced_formula} sc={r['supercell']} ndisp={r['ndisp']} "
+              f"imag={r['imaginary_count']} {r['seconds']}s")
+        return r
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        print(f"[phonon] 실패: {type(e).__name__}: {e}")
+        raise HTTPException(500, f"포논 계산에 실패했습니다: {type(e).__name__}")
 
 
 class AnalyzeReq(BaseModel):
@@ -738,41 +786,80 @@ def analyze_structure_api(req: AnalyzeReq):
         raise HTTPException(400, str(e))
 
 
+class SelectReq(BaseModel):
+    base: dict                 # 화면의 구조 payload (lattice, species, frac)
+    sel: dict                  # atomsel 형식 (idx, el, orbit, wyckoff, sphere, slab, plane, cn, all, any, not)
+    frac: float | None = None
+    count: int | None = None
+    mode: str = "spread"
+    seed: int = 0
+
+
+@app.post("/api/select")
+def select_atoms_api(req: SelectReq):
+    """원자 고르기 미리보기 (AI 없이): 규칙으로 고른 원자 번호와 와이코프 분포를 돌려준다."""
+    import atomsel
+    import edit
+    try:
+        s = edit.root_structure(req.base)
+        matched = atomsel.resolve(s, req.sel)
+        picked = atomsel.pick(s, matched, req.frac, req.count, req.mode, req.seed)
+        wy, _, _ = atomsel.wyckoff_info(s)
+    except (builder.BuildError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    by_el, by_wy = {}, {}
+    for i in picked:
+        el = s[i].specie.symbol
+        by_el[el] = by_el.get(el, 0) + 1
+        by_wy[wy[i]] = by_wy.get(wy[i], 0) + 1
+    return dict(total=len(s), matched=len(matched), count=len(picked), sites=picked,
+                by_el=by_el, by_wyckoff=by_wy)
+
+
 class ConfigsReq(BaseModel):
     base: dict                 # 화면의 구조 payload (lattice, species, frac)
-    sel: dict                  # 바꿀 후보 자리 (atomsel 형식, 예: {"el": "Si"})
-    to: str                    # 바꿀 원소
+    sel: dict                  # 바꿀 후보 자리 (atomsel 형식, 예: {"el": "Si"} 또는 {"wyckoff": "8a"})
+    op: str = "sub"            # sub(치환) 또는 vac(공공)
+    to: str = ""               # 바꿀 원소 (op == "vac"이면 생략)
     n: int = 2                 # 몇 개
-    rank: bool = False         # CHGNet으로 완화해 에너지 순위 (후보 수만큼 시간이 걸림)
+    rank: bool = False         # MLIP로 완화해 에너지 순위 (후보 수만큼 시간이 걸림)
+    temp_k: float = 300.0      # 볼츠만 확률 온도 (K)
 
 
 @app.post("/api/configs")
 def configs_api(req: ConfigsReq):
-    """대칭으로 서로 다른 치환 배치 나열 (+ 선택: CHGNet 에너지 순위). 배치를 열려면 /api/edit에 {op: sub, sel: {idx: sites}}."""
+    """대칭으로 서로 다른 치환/공공 배치 나열 (+ 선택: MLIP 에너지 순위와 볼츠만 가중치)."""
     import atomsel
     import configs
     import edit
     try:
         s = edit.root_structure(req.base)
         sites = atomsel.resolve(s, req.sel)
-        to = edit._element(req.to)
-        r = configs.substitutions(s, sites, to, req.n)
+        op = "vac" if req.op == "vac" else "sub"
+        to = None if op == "vac" else edit._element(req.to)
+        r = configs.substitutions(s, sites, to=to, n=req.n, op=op)
     except (builder.BuildError, ValueError) as e:
         raise HTTPException(400, str(e))
     if req.rank:
         import relax
         if not relax.available():
-            raise HTTPException(503, "이 서버에는 구조 완화 모델(CHGNet)이 설치되어 있지 않습니다.")
+            raise HTTPException(503, "이 서버에는 구조 완화 모델이 설치되어 있지 않습니다.")
         if len(r["configs"]) > 20:
             raise HTTPException(400, f"배치가 {len(r['configs'])}개라 순위를 매기기엔 많습니다 (최대 20개).")
         t0 = time.time()
-        rk = configs.rank([configs.apply_sub(s, c["sites"], to) for c in r["configs"]])
+        rk = configs.rank([configs.apply_config(s, c["sites"], to=to, op=op) for c in r["configs"]])
         e0 = rk[0][1]
         for i, e, _ in rk:
+            ns = len(s) - (req.n if op == "vac" else 0)
             r["configs"][i]["e_meV_atom"] = round((e - e0) * 1000, 2)
-            r["configs"][i]["e_meV_cell"] = round((e - e0) * 1000 * len(s), 1)
+            r["configs"][i]["e_meV_cell"] = round((e - e0) * 1000 * ns, 1)
         r["configs"].sort(key=lambda c: c["e_meV_atom"])
-        r["rank"] = dict(model="CHGNet", fixed_cell=True, fmax=0.05, seconds=round(time.time() - t0, 1))
+        bw = configs.boltzmann_weights(r["configs"], T=req.temp_k)
+        for c, p in zip(r["configs"], bw):
+            c["boltzmann"] = p
+        model_name = getattr(relax, "model_name", lambda: "CHGNet")()
+        r["rank"] = dict(model=model_name, fixed_cell=True, fmax=0.05, temp_k=req.temp_k,
+                         seconds=round(time.time() - t0, 1))
     return r
 
 
@@ -933,7 +1020,8 @@ def main():
         if s.connect_ex(("127.0.0.1", a.port)) == 0:
             sys.exit(f"포트 {a.port}을 이미 다른 프로그램(이전에 켠 서버일 수 있음)이 쓰고 있습니다. "
                      f"그 창을 닫거나 --port 8001 로 실행하세요.")
-    mp()
+    if mp(required=False) is None:
+        print("안내: MP_API_KEY가 없어 Materials Project 검색은 비활성화됩니다. 분석, 편집, 완화, 포논은 키 없이 동작합니다.", flush=True)
     if a.preload_stt:
         stt()
     import uvicorn

@@ -18,12 +18,19 @@ export const S = {
   plane: false, hkl: [1, 1, 1], twist: 5, xrd: true,
   // 팀 기능 이식: 오비탈(off|hybrid|pi|mo)·MO 번호(0부터), 역격자, 비교 상대 id, 측정 탭(xrd|saed|eels|sem)·정대축·고른 항목, 공정 애니메이션
   orb: 'off', mo: 0, recip: false, cmp: null, mtab: 'xrd', zone: null, msel: null, hlEl: null, proc: null,
+  // 연구 고도화: 원자 색칠(el|wyckoff|cn|baur|ox), 다중 선택/미리보기 인덱스, 포논 모드 애니메이션
+  colorBy: 'el', selSites: [], phMode: -1, phAmp: 0.32, phPlay: true,
 };
 // 측정 결과(서버 /api/measure) 캐시: key `${mp}|${kind}|${zone}` → 결과 | 'loading' | {error}
 export const MEAS = {};
+// 셀 정밀 분석(/api/analyze), 포논(/api/phonon), 대칭 배치(/api/configs) 캐시 (key = d.mp)
+export const ANAL = {};
+export const PHON = {};
+export const CFGS = {};
 export const A = {
   sid: store.get('cx.sid') || null, busy: '', heard: '', err: '', rec: false, want: false,
   tts: store.get('cx.tts') !== '0', followups: [], thread: [], online: null, tokenRequired: false,
+  relax: false, mlip: '', phonon: false,
 };
 
 export const cur = () => DATA[S.i];
@@ -69,6 +76,7 @@ export function select(i, { quiet = false } = {}) {
     if (!Array.isArray(d.lattice) || k === 'moire') S.recip = false;
     if (!/^mp-[0-9a-z]+$/.test(d.mp || '') && S.mtab !== 'xrd') S.mtab = 'xrd';
     S.msel = null; S.hlEl = null; S.zone = S.mtab === 'saed' ? [0, 0, 1] : null; S.proc = null;
+    S.colorBy = 'el'; S.selSites = []; S.phMode = -1;
     if (isHex(d) && S.hkl.join() === '1,1,1') S.hkl = [0, 0, 1];
   }
   if (S.cmp === d.mp) S.cmp = null;
@@ -232,18 +240,32 @@ export function facts(d = cur()) {
       ]);
     }
     if (rx) {
-      add('원자 위치 풀기', [
+      const mName = rx.model || 'MLIP';
+      const rows = [
         ['최대 이동', `${rx.max_disp.toFixed(2)} Å, ${rx.max_el}`],
         ...rx.pairs.map(q => [`${q.label.replace(/V<sub>(\w+)<\/sub>/, '$1 공공')} 거리`, `${q.before.toFixed(2)} → ${q.after.toFixed(2)} Å`,
           null, `${q.label} 거리`]),
+        rx.cell ? ['격자 변화', `${rx.cell.abc_before[0].toFixed(3)} → ${rx.cell.abc_after[0].toFixed(3)} Å`] : null,
+        rx.cell ? ['부피 변화', `${rx.cell.vol_before.toFixed(1)} → ${rx.cell.vol_after.toFixed(1)} Å³ (${rx.cell.dvol_pct >= 0 ? '+' : ''}${rx.cell.dvol_pct}%)`] : null,
         ['에너지', `${Math.abs(rx.de).toFixed(2)} eV 낮아짐`],
-      ]);
-      notes.push('CHGNet으로 원자 위치를 풀었습니다. 셀 크기는 그대로입니다.');
+      ];
+      add('원자 위치 풀기', rows);
+      notes.push(`${mName}으로 ${rx.fixed_cell ? '셀을 고정하고 원자 위치를 풀었습니다.' : '셀과 원자 위치를 함께 풀었습니다.'}`);
       if (rx.max_disp >= 0.03) legend.push(['#1c7ed6', '이동 방향, 6배']);
     } else notes.push('구조 완화 전 모델입니다.');
     if (dl?.type) notes.push('운반자 농도는 결함이 모두 이온화된다고 본 값입니다.');
     if (d.highlight?.length) legend.push(['#f59f00', '치환 원자']);
     if (ex.vacancies?.length) legend.push(['#e03131', '공공 자리']);
+  } else if (ex.relax) {
+    const rx = ex.relax, mName = rx.model || 'MLIP';
+    add('원자 위치 풀기', [
+      ['모델', mName],
+      rx.cell ? ['격자 변화', `${rx.cell.abc_before[0].toFixed(3)} → ${rx.cell.abc_after[0].toFixed(3)} Å`] : null,
+      rx.cell ? ['부피 변화', `${rx.cell.vol_before.toFixed(1)} → ${rx.cell.vol_after.toFixed(1)} Å³ (${rx.cell.dvol_pct >= 0 ? '+' : ''}${rx.cell.dvol_pct}%)`] : null,
+      ['최대 이동', `${rx.max_disp.toFixed(3)} Å, ${rx.max_el}`],
+      ['에너지', `${Math.abs(rx.de).toFixed(3)} eV 낮아짐`],
+    ]);
+    notes.push(`${mName}으로 ${rx.fixed_cell ? '셀을 고정하고 완화했습니다.' : '셀과 원자를 함께 완화했습니다.'}`);
   }
   if (k === 'slab' && ex.slab) {
     const s = ex.slab;

@@ -1,5 +1,5 @@
-// 서버 연결: /api/ask, /api/upload, /api/stt, /api/health (docs/api.md). 음성 녹음·읽어주기.
-import { A, S, DATA, MEAS, cur, emit, store, addStructures, select, selectId, applyView, viewSnap, viewChanges } from './state.js';
+// 서버 연결: /api/ask, /api/upload, /api/stt, /api/health, /api/analyze, /api/select, /api/configs, /api/phonon (docs/api.md). 음성 녹음·읽어주기.
+import { A, S, DATA, MEAS, ANAL, PHON, CFGS, cur, emit, store, addStructures, select, selectId, applyView, viewSnap, viewChanges } from './state.js';
 
 const cmpCtx = () => { const c = S.cmp && DATA.find(x => x.mp === S.cmp); return c ? { compare: { mp: c.mp, name: c.name || c.formula } } : {}; };
 
@@ -48,7 +48,8 @@ export async function health() {
   try {
     const r = await fetch(API + '/api/health', { headers: { 'ngrok-skip-browser-warning': '1' } });
     const j = await r.json();
-    A.online = !!j.ok; A.tokenRequired = !!j.token_required; A.relax = !!j.relax;
+    A.online = !!j.ok; A.tokenRequired = !!j.token_required;
+    A.relax = !!j.relax; A.mlip = j.mlip || ''; A.phonon = !!j.phonon;
   } catch { A.online = false; }
   emit('agent');
 }
@@ -118,9 +119,16 @@ export async function editAtom(d, op, scale = 1) {
     base = baseOf(d);
     // 새 편집본 id는 화면이 정한다 (새로고침 뒤 되살린 구조나 다른 서버 세션의 id와 겹치지 않게)
     for (let n = 1; ; n++) { const c = `${d.mp}/edit${n}`; if (!DATA.some(x => x.mp === c)) { id = c; break; } }
-    ops = scale > 1 ? [{ op: 'supercell', scale: [scale, scale, scale] }, { ...op, root: true }] : [op];
+    ops = scale > 1 ? [{ op: 'supercell', scale: [scale, scale, scale] }, ...(op.sel || op.op === 'strain' || op.op === 'insert' ? [op] : [{ ...op, root: true }])] : [op];
   }
   return runEdit(base, ops, id, d);
+}
+export async function editNew(d, ops) {
+  if (A.editing) return;
+  const base = baseOf(d);
+  let id = '';
+  for (let n = 1; ; n++) { const c = `${d.mp}/cfg${n}`; if (!DATA.some(x => x.mp === c)) { id = c; break; } }
+  return runEdit(base, ops, id, null);
 }
 export async function undoEdit(d) {
   if (!edited(d) || A.editing) return;
@@ -144,29 +152,101 @@ async function runEdit(base, ops, id, prev) {
     if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
     const p = r.structure; p._base = base;
     if (id && prev) { const h = editHist.get(id) || []; h.push(prev); editHist.set(id, h.slice(-30)); }
+    S.selSites = [];
     addStructures([p], { replace: true }); selectId(p.mp);
     persist();
   } catch (e) {
     A.editErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message;
   } finally { A.editing = false; emit('pick'); }
 }
-// ---------- 원자 위치 풀기 (/api/relax, CHGNet): 결함 모델을 완화한 새 구조를 목록에 더한다 ----------
-// A.relaxing = 완화 중인 구조 id, A.relaxErr = 실패 문구. 원본은 그대로 둔다 (전후 비교).
-export const relaxable = d => !!A.relax && !!d && d.kind === 'defect' && Array.isArray(d.lattice) && !d.extra?.relax;
-export async function relaxStructure(d) {
+// ---------- 구조 완화 (/api/relax, MLIP): 고정 셀 또는 셀까지 완화 ----------
+export const relaxable = d => !!A.relax && editable(d) && !d.extra?.relax;
+export async function relaxStructure(d, relaxCell = false) {
   if (A.relaxing || !relaxable(d)) return;
   A.relaxing = d.mp; A.relaxErr = ''; emit('relax');
   try {
     const ex = d.extra || {};
     const base = { ...baseOf(d), name: d.name, extra: { vacancies: ex.vacancies, changes: ex.changes, delta: ex.delta } };
     const r = await api('/api/relax', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ base, session: A.sid || '' }) });
+      body: JSON.stringify({ base, relax_cell: !!relaxCell, session: A.sid || '' }) });
     if (r.session) { A.sid = r.session; store.set('cx.sid', r.session); }
     addStructures([r.structure]); selectId(r.structure.mp);
     persist();
   } catch (e) {
     A.relaxErr = /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message;
   } finally { A.relaxing = null; emit('relax'); }
+}
+// ---------- 셀 정밀 분석 (/api/analyze, AI 없이) ----------
+export async function analyzeStructure(d, force = false) {
+  if (!editable(d)) return null;
+  if (!force && ANAL[d.mp] && ANAL[d.mp] !== 'loading' && !ANAL[d.mp].error) return ANAL[d.mp];
+  if (ANAL[d.mp] === 'loading') return null;
+  ANAL[d.mp] = 'loading'; emit('anal');
+  try {
+    ANAL[d.mp] = await api('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base: baseOf(d) }) });
+  } catch (e) {
+    ANAL[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message };
+  }
+  emit('anal'); return ANAL[d.mp];
+}
+// ---------- 규칙 기반 원자 고르기 미리보기 (/api/select, AI 없이) ----------
+export async function selectAtoms(d, sel, opts = {}) {
+  if (!editable(d)) return null;
+  try {
+    const r = await api('/api/select', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base: baseOf(d), sel, ...opts }) });
+    S.selSites = r.sites || [];
+    emit('sel'); return r;
+  } catch (e) {
+    A.editErr = e.message; emit('pick'); return null;
+  }
+}
+// ---------- 대칭 배치 나열 + MLIP 에너지 순위 (/api/configs, AI 없이) ----------
+export async function enumerateConfigs(d, { sel, op = 'sub', to = '', n = 2, rank = false, scale = 1, temp_k = 300 } = {}) {
+  if (!editable(d)) return null;
+  const prev = CFGS[d.mp];
+  CFGS[d.mp] = { ...(prev && !prev.error ? prev : {}), loading: true, ranking: !!rank, error: '' };
+  emit('cfg');
+  try {
+    let target = d, workBase = baseOf(d);
+    // 초격자 배수가 2 이상이면 먼저 초격자를 만든 뒤 그 위에서 대칭 배치를 나열한다
+    if (scale > 1) {
+      const er = await api('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base: workBase, ops: [{ op: 'supercell', scale: [scale, scale, scale] }], session: A.sid || '' }) });
+      target = er.structure; workBase = baseOf(target);
+    }
+    const r = await api('/api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base: workBase, sel, op, to, n, rank, temp_k }) });
+    CFGS[d.mp] = { ...r, sel, scale, workBase, rootMp: d.mp, loading: false, ranking: false };
+  } catch (e) {
+    CFGS[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message, loading: false };
+  }
+  emit('cfg'); return CFGS[d.mp];
+}
+export async function openConfig(d, cfg, meta) {
+  const opObj = meta.op === 'vac' ? { op: 'vac', sel: { idx: cfg.sites } } : { op: 'sub', sel: { idx: cfg.sites }, to: meta.to };
+  const ops = meta.scale > 1 ? [{ op: 'supercell', scale: [meta.scale, meta.scale, meta.scale] }, opObj] : [opObj];
+  return editNew(d, ops);
+}
+// ---------- 포논 진동 (/api/phonon, phonopy + MLIP) ----------
+export async function computePhonon(d, supercell = null) {
+  if (!editable(d) || !A.phonon) return null;
+  if (PHON[d.mp] === 'loading') return null;
+  PHON[d.mp] = 'loading'; emit('phonon');
+  try {
+    const r = await api('/api/phonon', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base: baseOf(d), ...(supercell ? { supercell } : {}) }) });
+    PHON[d.mp] = r;
+    // 허수 모드가 있으면 첫 허수 모드, 아니면 가장 센 광학 모드를 바로 선택
+    const im = r.modes.find(m => m.imaginary);
+    const opt = [...r.modes].reverse().find(m => !m.acoustic);
+    S.phMode = im ? im.i : (opt ? opt.i : -1);
+    S.phPlay = true; S.spin = false;
+  } catch (e) {
+    PHON[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message };
+  }
+  emit('phonon'); return PHON[d.mp];
 }
 // ---------- 물질 찾기 (AI 없이): /api/search → /api/structure ----------
 // A.find = { q, busy, res, err } (왼쪽 목록이 그린다). 같은 검색어는 다시 묻지 않는다.

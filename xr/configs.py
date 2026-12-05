@@ -35,14 +35,21 @@ def _perms(s, symprec=0.01):
     return np.array(out)
 
 
-def substitutions(s, sites, to, n=2):
+def substitutions(s, sites, to=None, n=2, op="sub"):
     sites = sorted(int(i) for i in sites)
     n = int(n)
+    op = "vac" if (op == "vac" or to is None or to == "") else "sub"
     if not 1 <= n <= 4:
         raise ValueError("한 번에 1~4개까지 나열합니다.")
+    if op == "vac" and n >= len(s):
+        raise ValueError("원자를 모두 비울 수는 없습니다.")
     total = comb(len(sites), n)
+    if total == 0:
+        raise ValueError(f"고른 자리({len(sites)}개)가 개수({n}개)보다 적습니다.")
     if total > MAX_COMBOS:
         raise ValueError(f"경우의 수가 {total:,}개라 너무 많습니다. 고르는 범위를 줄이거나 개수를 줄이세요.")
+    import atomsel
+    wy_labels, _, _ = atomsel.wyckoff_info(s)
     P = _perms(s)
     N = len(s)
     combos = np.array(list(itertools.combinations(sites, n)), dtype=np.int64)
@@ -60,18 +67,36 @@ def substitutions(s, sites, to, n=2):
     out = []
     for key, (c, mult) in seen.items():
         d = sorted(round(float(s.get_distance(a, b)), 3) for a, b in itertools.combinations(c, 2))
-        out.append(dict(sites=list(c), count=mult, distances=d))
+        wy = [wy_labels[a] for a in c]
+        out.append(dict(sites=list(c), count=mult, distances=d, wyckoffs=wy))
     out.sort(key=lambda x: (x["distances"][::-1] if x["distances"] else [], -x["count"]))
     out.sort(key=lambda x: -(min(x["distances"]) if x["distances"] else 0))   # 서로 먼 배치부터
     return dict(total=total, distinct=len(out), ops=int(len(P)), configs=out[:MAX_OUT],
-                truncated=len(out) > MAX_OUT, to=to, n=n)
+                truncated=len(out) > MAX_OUT, op=op, to=(None if op == "vac" else to), n=n)
 
 
 def apply_sub(s, sites, to):
+    return apply_config(s, sites, to=to, op="sub")
+
+
+def apply_config(s, sites, to=None, op="sub"):
     t = s.copy()
-    for i in sites:
-        t.replace(int(i), to)
+    if op == "vac" or not to:
+        t.remove_sites(sorted((int(i) for i in sites), reverse=True))
+    else:
+        for i in sites:
+            t.replace(int(i), to)
     return t
+
+
+def boltzmann_weights(configs, T=300.0):
+    """대칭 다중도(count)와 셀당 상대 에너지(e_meV_cell)로 온도 T(K)의 볼츠만 확률(0~1)을 계산한다."""
+    kB_meV = 0.08617333262 * float(T)
+    e = np.array([float(c["e_meV_cell"]) for c in configs], dtype=float)
+    g = np.array([float(c.get("count", 1)) for c in configs], dtype=float)
+    w = g * np.exp(-(e - e.min()) / max(kB_meV, 1e-6))
+    p = w / w.sum()
+    return [round(float(x), 4) for x in p]
 
 
 def order_disordered(s, k=8, max_cell=8):
@@ -125,15 +150,15 @@ def order_disordered(s, k=8, max_cell=8):
     return uniq, dict(supercell=scale, candidates=len(uniq))
 
 
-def rank(structs, relax_steps=120):
-    """CHGNet 완화(셀 고정, 느슨한 기준) 뒤 원자당 에너지. 반환: [(index, e_per_atom, 완화 Structure)] 에너지 순."""
+def rank(structs, relax_steps=30, fmax=0.08):
+    """MLIP 완화(셀 고정, 빠른 기준) 뒤 원자당 에너지. 반환: [(index, e_per_atom, 완화 Structure)] 에너지 순."""
     import relax
     if not relax.available():
         return None
     out = []
     for i, st in enumerate(structs):
-        r = relax._optimizer().relax(st.copy(), fmax=0.05, steps=relax_steps, relax_cell=False, verbose=False)
-        e = float(r["trajectory"].energies[-1]) / len(st)
-        out.append((i, e, r["final_structure"]))
+        s1, e_list = relax.relax_ase(st.copy(), fmax=fmax, steps=relax_steps, relax_cell=False)
+        e = float(e_list[-1]) / len(s1)
+        out.append((i, e, s1))
     out.sort(key=lambda x: x[1])
     return out
