@@ -86,11 +86,11 @@ export function applyView(v = {}) {
 
 // ---------- 화면에 보일 정보 (웹·VR 공통) ----------
 // 이름 규칙: 별칭("Si:P 도핑") 대신 화학식 + 모델 설명(Kröger–Vink 비슷한 결함 표기)을 쓴다.
-const ORD = { NM: '비자성', FM: '강자성', AFM: '반강자성', FiM: '준강자성' };
+export const ORD = { NM: '비자성', FM: '강자성', AFM: '반강자성', FiM: '준강자성' };
 const SITE = { ontop: '꼭대기', bridge: '다리', hollow: '오목' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SUBD = '₀₁₂₃₄₅₆₇₈₉';
-const parts = f => [...String(f || '').matchAll(/([A-Z][a-z]?)(\d*)/g)].map(m => [m[1], m[2]]).filter(p => p[0]);
+export const parts = f => [...String(f || '').matchAll(/([A-Z][a-z]?)(\d*)/g)].map(m => [m[1], m[2]]).filter(p => p[0]);
 // 화학식: HTML(아래첨자 태그) / 평문(유니코드 아래첨자, VR·title용)
 export const formulaHTML = f => parts(f).map(([e, n]) => esc(e) + (n && n !== '1' ? `<sub>${n}</sub>` : '')).join('') || esc(f);
 export const formulaText = f => parts(f).map(([e, n]) => e + (n && n !== '1' ? [...n].map(c => SUBD[c]).join('') : '')).join('') || String(f || '');
@@ -129,8 +129,8 @@ export function label(d) {
 }
 export const displayName = d => label(d).f;
 
-const vol = d => { const [a, b, c] = d.lattice; return Math.abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])); };
-const composition = d => { const n = {}; d.species.forEach(e => n[e] = (n[e] || 0) + 1); return n; };
+export const vol = d => { const [a, b, c] = d.lattice; return Math.abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])); };
+export const composition = d => { const n = {}; d.species.forEach(e => n[e] = (n[e] || 0) + 1); return n; };
 
 // 정보 표: sections = [{ h: 제목, rows: [[이름, 값(평문), 값HTML?]] }], rows = 전체 평문 (VR용)
 export function facts(d = cur()) {

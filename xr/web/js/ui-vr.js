@@ -1,5 +1,5 @@
 // VR 패널: Meta Horizon 디자인 시스템(pmndrs uikit-horizon) + 한글 Pretendard MSDF 글꼴.
-// 왼쪽 = 구조·보기·정보, 오른쪽 = AI 조교, 아래(책상처럼 기울임) = XRD·Miller 면 / 모아레 꼬임각.
+// 왼쪽 = 구조·보기·정보, 오른쪽 = AI, 아래(책상처럼 기울임) = XRD·Miller 면 / 모아레 꼬임각.
 // 컨트롤러 광선은 @pmndrs/pointer-events (트리거 = 누르기, 패널 안에서 끌면 스크롤).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, Sparkles, GraduationCap, FlaskConical, ChartColumn,
@@ -25,7 +25,7 @@ export function initVR(api) {
     stix: { normal: 'fonts/stix-regular.json', 'semi-bold': 'fonts/stix-semibold.json' }, stixi: { normal: 'fonts/stix-italic.json' } };
   const base = { pixelSize: PX, fontFamilies, fontFamily: 'pretendard', color: 'rgba(255,255,255,0.93)', flexDirection: 'column' };
   // 패널 배경은 Horizon OS 다크 패널 그대로 (회색 그라데이션). 결정(가운데 1.35 m 높이)을 가리지 않게 양옆·아래에 둔다.
-  // 왼쪽 = 구조 고르기 · 오른쪽 = AI 조교 · 아래(결정 바로 밑, 책상처럼 기울임) = 지금 구조의 정보와 보기 조작
+  // 왼쪽 = 구조 고르기 · 오른쪽 = AI · 아래(결정 바로 밑, 책상처럼 기울임) = 지금 구조의 정보와 보기 조작
   panels.left = place(new H.Panel({ ...base, width: 480, padding: 24, gap: 14 }), [-0.68, 1.42, -0.52], 0, 0.62);
   panels.right = place(new H.Panel({ ...base, width: 560, padding: 24, gap: 14 }), [0.7, 1.42, -0.5], 0, -0.64);
   panels.bottom = place(new H.Panel({ ...base, width: 920, padding: 24, gap: 16 }), [0, 0.93, -0.5], -0.55, 0);
@@ -131,7 +131,7 @@ const shortName = x => { const k = kindOf(x), s = x.extra?.slab;
   const t = k === 'slab' && s ? `${(x.name || '').split('(')[0].trim()}(${s.miller.join('')})${s.adsorbate ? '+' + s.adsorbate : ''}` : k === 'moire' ? '그래핀 이중층' : label(x).f;
   return vrText(t); };
 
-// ---------- 오른쪽: AI 조교 ----------
+// ---------- 오른쪽: AI ----------
 let ai = {};
 function renderAI() {
   const P = panels.right;
@@ -139,7 +139,7 @@ function renderAI() {
     clear(P);
     ai.tts = iconBtn(A.tts ? Volume2 : VolumeX, () => agent.toggleTTS(), A.tts);
     P.add(row({ justifyContent: 'space-between' },
-      txt('AI 조교', { fontSize: 22, fontWeight: 'semi-bold' }),
+      txt('AI', { fontSize: 22, fontWeight: 'semi-bold' }),
       row({ gap: 4 }, ai.ttsWrap = row({ gap: 0 }, ai.tts), iconBtn(RotateCcw, () => agent.resetChat()))));
     // 말하기: 강조색은 이 버튼에만
     ai.mic = new UI.Container({ height: 76, borderRadius: 24, backgroundColor: ACC, hover: { backgroundColor: ACC_H }, active: { backgroundColor: '#c81d5e' },

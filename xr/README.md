@@ -1,12 +1,12 @@
 # Crystal XR (Quest APK 버전)
 
-물질을 말하면 → AI 조교가 Materials Project 데이터로 설명하고 → 그 결정구조가 눈앞에 XR로 뜨고 → 후속 질문("거울면 보여줘", "(110)면은?")에 따라 화면도 바뀌는 앱.
+물질을 말하면 → AI가 Materials Project 데이터로 설명하고 → 그 결정구조가 눈앞에 XR로 뜨고 → 후속 질문("거울면 보여줘", "(110)면은?")에 따라 화면도 바뀌는 앱.
 
 ```
 Quest (APK = Quest 브라우저 PWA)            노트북
  web/index.html  ── https(ngrok) ──▶  server.py
   · three.js WebXR 뷰어                 · /api/ask   Claude 에이전트 (front.py) + MP 조회 + 결정구조 생성(crystal.py)
-  · AI 조교 패널, 음성 녹음              · /api/stt   faster-whisper
+  · AI 패널, 음성 녹음              · /api/stt   faster-whisper
                                         · 웹앱 파일 서빙
 ```
 API 키(Claude, MP)는 노트북의 `.env`에만 있고 APK에는 들어가지 않는다.

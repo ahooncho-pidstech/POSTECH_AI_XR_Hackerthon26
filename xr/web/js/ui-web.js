@@ -1,10 +1,10 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
-// 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI 조교 / 속성.
+// 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
 import { S, A, DATA, cur, on, emit, select, setMode, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
-  facts, planeView, label, sgHTML } from './state.js';
+  facts, planeView, label, sgHTML, ORD, vol, composition, parts } from './state.js';
 import { LESSONS, EXAMPLES, WELCOME } from './content.js';
-import { hklText, moirePeriod, isHex } from './science.js';
+import { hklText, moirePeriod, isHex, fmt } from './science.js';
 import * as agent from './agent.js';
 
 export const ic = (n, s = 18, cls = '') => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -58,7 +58,7 @@ export function setXRButtons({ vr, ar }) {
 
 // ---------- 패널 전환 (넓은 화면: 오른쪽 탭 / 좁은 화면: 아래·옆 시트 탭) ----------
 function sheetPages() {
-  const d = cur(), p = [['ai', 'AI 조교'], ['lib', '구조'], ['info', '속성']];
+  const d = cur(), p = [['ai', 'AI'], ['lib', '구조'], ['info', '속성']];
   if (phone.matches) { if (kindOf(d) === 'moire') p.push(['xrd', '꼬임각']); else if (hasXRD(d)) p.push(['xrd', 'XRD']); else if (hasPlanes(d)) p.push(['xrd', 'Miller 면']); }
   return p;
 }
@@ -69,7 +69,7 @@ function renderPanes() {
   $('sheetTabs').innerHTML = pages.map(([k, t]) => `<button class="${sheet === k ? 'on' : ''}" data-act="sheet:${k}">${t}</button>`).join('');
   const pane = narrow.matches ? (sheet === 'lib' ? 'ai' : sheet) : ui.right;
   const tools = pane === 'ai' ? `<span class="spacer"></span><button class="ib sm ${A.tts ? 'on' : ''}" data-act="tts" title="답변 소리로 읽기" aria-pressed="${A.tts}">${ic(A.tts ? 'volume-2' : 'volume-x', 15)}</button><button class="ib sm" data-act="reset-chat" title="새 대화">${ic('rotate-ccw', 15)}</button>` : '';
-  $('rightTabs').innerHTML = [['ai', 'AI 조교'], ['info', '속성']].map(([k, t]) => `<button class="${ui.right === k ? 'on' : ''}" data-act="right:${k}">${t}</button>`).join('') + tools;
+  $('rightTabs').innerHTML = [['ai', 'AI'], ['info', '속성']].map(([k, t]) => `<button class="${ui.right === k ? 'on' : ''}" data-act="right:${k}">${t}</button>`).join('') + tools;
   $('pane-ai').hidden = pane !== 'ai'; $('pane-info').hidden = pane !== 'info'; $('pane-xrd').hidden = pane !== 'xrd';
   const dr = $('drawer');
   if (phone.matches) { if (dr.parentElement.id !== 'pg-xrd') $('pg-xrd').appendChild(dr); dr.classList.add('in-sheet'); }
@@ -110,19 +110,63 @@ function renderLib() {
 }
 
 // ---------- 속성 ----------
+// 구조 보고서 한 장: 이름 → (모델 정보) → 단위격자 → 대칭 → 조성 → 원자 위치 → 계산 물성 → 설명.
+// 표·숫자 위주, 같은 값은 한 번만, 접는 칸은 길어지는 원자 위치 하나만.
 function renderInfo() {
-  const d = cur(), Fx = facts(d);
-  const src = d.mp?.startsWith('mp-') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">Materials Project ${esc(d.mp)} ↗</a>` : esc(Fx.src);
-  let h = `<div class="insp-h"><h2>${F(Fx.titleHTML)}</h2><p>${Fx.subHTML}</p><p class="src">${src}</p></div>`;
-  const warn = Fx.notes.filter(n => /모델|짧은|극성/.test(n)), info = Fx.notes.filter(n => !warn.includes(n));
+  const d = cur(), Fx = facts(d), k = kindOf(d), P = d.props || {};
+  const sec = (h, body, aside = '') => `<section class="is"><h3>${h}${aside ? `<span>${aside}</span>` : ''}</h3>${body}</section>`;
+  const kv = rows => `<dl class="kv">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(r[1])}</dd>`).join('')}</dl>`;
+  // 머리: 화학식 · 이름 · 공간군 · 결정계 · 출처
+  const src = d.mp?.startsWith('mp-') ? `<a href="https://next-gen.materialsproject.org/materials/${encodeURIComponent(d.mp)}" target="_blank" rel="noopener">${esc(d.mp)} ↗</a>` : esc(Fx.src);
+  const sg = d.spacegroup && d.spacegroup !== '-' ? `${SG(d.spacegroup)} <span class="dim">(${d.sg_number})</span>` : '';
+  let h = `<header class="ih"><h2>${F(Fx.titleHTML)}</h2>${Fx.subHTML ? `<p>${Fx.subHTML}</p>` : ''}
+    <p class="meta">${[sg, d.system && k !== 'moire' ? esc(d.system) : '', src].filter(Boolean).join('<i class="sep"></i>')}</p></header>`;
+  const warn = k === 'moire' ? [] : Fx.notes.filter(n => /모델|짧은|극성/.test(n));
   if (warn.length) h += `<p class="note">${warn.map(esc).join(' ')}</p>`;
-  const sci = v => v.replace(/^(.*?)\b([A-Z][a-z]?\d*(?:[A-Z][a-z]?\d*)*)\b/, '$1$2');
-  for (const s of Fx.sections) {
-    h += `<details class="grp" ${/격자|대칭|모델|슬랩|모아레/.test(s.h) ? 'open' : ''}><summary class="sec">${esc(s.h)}</summary><dl class="kv">${s.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${r[2] ? r[2].replace(/<i>/g, '<i class="f">') : esc(sci(r[1]))}</dd>`).join('')}</dl></details>`;
+  // 결함·슬랩·모아레·분석: 만든 조건
+  for (const s of Fx.sections.filter(s => /^(모델|슬랩|모아레)$/.test(s.h))) h += sec(s.h, kv(s.rows));
+  if (k === 'moire') {
+    const info = Fx.notes.filter(n => !warn.includes(n));
+    if (info.length) h += `<p class="foot is">${info.map(esc).join(' ')}</p>`;
+    $('pg-info').innerHTML = h; return;
   }
-  if (info.length) h += `<p class="note dim">${info.map(esc).join(' ')}</p>`;
-  if (Fx.desc) h += `<details class="grp" open><summary class="sec">설명</summary><p class="desc">${esc(Fx.desc)}</p></details>`;
-  if (Fx.topics.length) h += `<details class="grp"><summary class="sec">수업 포인트</summary><ul class="points">${Fx.topics.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`;
+  // 단위격자: a b c / α β γ 를 결정학 표처럼 한 표에. V · Z · 밀도는 그 아래 한 줄
+  const N = d.species.length, fu = parts(d.formula).reduce((a, [, n]) => a + (+n || 1), 0), Z = k === 'bulk' && fu && Number.isInteger(N / fu) ? N / fu : null;
+  const rho = P.density ?? d.analysis?.density;
+  const cellKind = { conventional: '관용 셀', primitive: '기본 셀', as_is: '파일 셀' }[d.cell_kind] || '';
+  h += sec('단위격자', `<table class="lat">
+      <tr>${['a', 'b', 'c'].map(x => `<th><i class="f">${x}</i> (Å)</th>`).join('')}</tr><tr>${d.abc.map(v => `<td>${fmt(v, 4)}</td>`).join('')}</tr>
+      <tr>${['α', 'β', 'γ'].map(x => `<th><i class="f">${x}</i> (°)</th>`).join('')}</tr><tr>${d.angles.map(v => `<td>${fmt(v, 2)}</td>`).join('')}</tr></table>
+    <dl class="stats"><div><dt><i class="f">V</i></dt><dd>${fmt(vol(d), 2)} Å³</dd></div>${Z ? `<div><dt><i class="f">Z</i></dt><dd>${Z}</dd></div>` : ''}${rho != null ? `<div><dt><i class="f">ρ</i></dt><dd>${fmt(rho, 3)} g/cm³</dd></div>` : ''}</dl>`, cellKind);
+  // 대칭
+  const sym = [d.spacegroup && d.spacegroup !== '-' ? ['공간군', '', `${SG(d.spacegroup)} <span class="dim">No. ${d.sg_number}</span>`] : null,
+    d.pointgroup && d.pointgroup !== '-' ? ['점군', '', SG(d.pointgroup)] : null,
+    hasSymmetry(d) ? ['대칭 요소', `회전축 ${d.axes.length} · 거울면 ${d.mirrors.length} · 반전 중심 ${d.inversion ? '있음' : '없음'}`] : null].filter(Boolean);
+  if (sym.length) h += sec('대칭', kv(sym));
+  // 조성: VESTA 색 막대 + 원소별 개수
+  const C = composition(d), els = Object.keys(C);
+  h += sec('조성', `<div class="cbar">${els.map(e => `<i style="flex:${C[e]};background:${esc(d.colors?.[e] || '#adb5bd')}" title="${esc(e)} ${(100 * C[e] / N).toFixed(1)} at.%"></i>`).join('')}</div>
+    <ul class="clist">${els.map(e => `<li><i style="background:${esc(d.colors?.[e] || '#adb5bd')}"></i><span class="f">${esc(e)}</span><b>${C[e]}</b><span class="dim">${(100 * C[e] / N).toFixed(1)}%</span></li>`).join('')}</ul>`, `원자 ${N}개`);
+  // 원자 위치 (분수 좌표). 많으면 접어 둔다
+  const hl = new Set(d.highlight || []);
+  const rows = d.species.map((e, i) => `<tr${hl.has(i) ? ' class="hl"' : ''}><td><span class="f">${esc(e)}</span><sub>${i + 1}</sub></td>${d.frac[i].map(v => `<td>${(((v % 1) + 1) % 1).toFixed(4)}</td>`).join('')}</tr>`).join('');
+  const tbl = `<table class="pos"><thead><tr><th></th><th><i class="f">x</i></th><th><i class="f">y</i></th><th><i class="f">z</i></th></tr></thead><tbody>${rows}</tbody></table>`;
+  h += N <= 16 ? sec('원자 위치', tbl, '분수 좌표') : `<section class="is"><details><summary><h3>원자 위치<span>분수 좌표 · ${N}개 ${ic('chevron-down', 13)}</span></h3></summary>${tbl}</details></section>`;
+  // 계산 물성 (MP, DFT)
+  if (Object.keys(P).length) {
+    const pr = [P.band_gap != null ? ['밴드갭', '', P.is_metal || P.band_gap === 0 ? '0 eV <span class="dim">금속</span>' : `${fmt(P.band_gap, 2)} eV <span class="dim">${P.is_gap_direct ? '직접' : '간접'}</span>`] : null,
+      P.energy_above_hull != null ? ['', '', `${Math.round(P.energy_above_hull * 1000)} meV/atom${Math.round(P.energy_above_hull * 1000) === 0 ? ' <span class="dim">안정상</span>' : ''}`] : null,
+      P.formation_energy_per_atom != null ? ['형성 에너지', `${fmt(P.formation_energy_per_atom, 3)} eV/atom`] : null,
+      ORD[P.ordering] ? ['자성', ORD[P.ordering]] : null,
+      P.bulk_modulus_vrh ? ['체적탄성률', `${fmt(P.bulk_modulus_vrh, 0)} GPa`] : null].filter(Boolean);
+    const hullDt = `<i class="f">E</i><sub>hull</sub>`;
+    h += sec('계산 물성', `<dl class="kv">${pr.map(r => `<dt>${r[0] ? esc(r[0]) : hullDt}</dt><dd>${r[2] || esc(r[1])}</dd>`).join('')}</dl>
+      <p class="foot">DFT(GGA) 계산값입니다. 밴드갭은 실험값보다 작게 나오는 경향이 있습니다.</p>`, 'Materials Project');
+  }
+  const an = Fx.sections.find(s => s.h === '분석');
+  if (an) h += sec('분석', kv(an.rows.filter(r => r[0] !== '밀도')));
+  // 설명 + 수업 주제
+  if (Fx.desc || Fx.topics.length) h += sec('설명', `${Fx.desc ? `<p class="desc">${esc(Fx.desc)}</p>` : ''}${Fx.topics.length ? `<p class="tags">${Fx.topics.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}`);
   $('pg-info').innerHTML = h;
 }
 
@@ -254,7 +298,7 @@ function xrdSVG(d, W = 900) {
   return s + '</svg>';
 }
 
-// ---------- 오른쪽: AI 조교 ----------
+// ---------- 오른쪽: AI ----------
 function renderAI() {
   let h = '';
   if (A.online === false) h += `<p class="note">AI 서버에 연결되지 않았습니다. 구조 보기와 예시 모델은 그대로 됩니다.</p>`;

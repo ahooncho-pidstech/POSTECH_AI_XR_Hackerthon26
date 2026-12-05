@@ -28,7 +28,7 @@ catch { Write-Warning "$base/api/health 에 접속할 수 없습니다. 서버�
 $manifest = [ordered]@{
   name             = "Crystal XR"
   short_name       = "Crystal XR"
-  description      = "소재구조론 결정구조 XR 뷰어 + AI 조교"
+  description      = "소재구조론 결정구조 XR 뷰어 + AI"
   start_url        = $start
   scope            = "$base/"
   display          = "standalone"

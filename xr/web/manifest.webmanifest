@@ -1,7 +1,7 @@
 {
   "name": "Crystal XR",
   "short_name": "Crystal XR",
-  "description": "AI와 함께 원자 구조를 손으로 — 수업에서 연구까지. 결정구조 XR 뷰어 + AI 조교 (POSTECH)",
+  "description": "AI와 함께 원자 구조를 손으로 — 수업에서 연구까지. 결정구조 XR 뷰어 + AI (POSTECH)",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",
