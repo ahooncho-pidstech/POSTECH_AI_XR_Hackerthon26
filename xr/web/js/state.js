@@ -47,8 +47,14 @@ export const KIND = {
   molecule: { label: '분자', icon: 'atom' },
 };
 export const kindOf = d => d.kind || 'bulk';
-export const hasXRD = d => !!d.extra?.xrd?.peaks?.length && ['bulk', 'upload'].includes(kindOf(d));
-export const hasPlanes = d => ['bulk', 'upload', 'supercell'].includes(kindOf(d));
+export const hasXRD = d => !!d.extra?.xrd?.peaks?.length && ['bulk', 'upload', 'supercell', 'defect'].includes(kindOf(d));
+// 편집·완화한 구조의 XRD에 '바꾸기 전' 피크를 겹쳐 그린다: 바로 앞 구조 (완화 → 완화 전, 편집 → 편집 전 원래 결정)
+export function xrdBefore(d) {
+  const id = d?.extra?.relaxed_from || d?.extra?.edit?.root;
+  const p = (id && id !== d.mp && DATA.find(x => x.mp === id)) || (d?.extra?.edit && d._base) || null;
+  return p?.extra?.xrd?.peaks?.length ? { name: p.extra?.relax ? '완화 전' : '편집 전', peaks: p.extra.xrd.peaks } : null;
+}
+export const hasPlanes = d => ['bulk', 'upload', 'supercell', 'defect'].includes(kindOf(d));
 // 배위 다면체: 음이온(O·F·Cl·S…)이 있고 다른 원소가 있는 구조. 실제로 그릴 다면체가 있는지는 scene.js가 계산해 d._poly에 적는다
 export const ANION = new Set(['O', 'F', 'Cl', 'Br', 'I', 'S', 'Se', 'Te', 'N']);
 export const hasPoly = d => kindOf(d) !== 'moire' && (d._poly ?? (d.species.some(e => ANION.has(e)) && d.species.some(e => !ANION.has(e))));
@@ -97,7 +103,8 @@ export function addStructures(list, { replace = false } = {}) {   // replace: �
 }
 
 export function setPlane(hkl, show = true) {
-  S.hkl = hkl.map(x => Math.max(-6, Math.min(6, Math.round(x)))); S.plane = show && S.hkl.some(x => x); emit('view');
+  // ±12: 초격자 지수 (2×2×2의 (440) 등)
+  S.hkl = hkl.map(x => Math.max(-12, Math.min(12, Math.round(x)))); S.plane = show && S.hkl.some(x => x); emit('view');
 }
 export function setTwist(t, kind = 'twist') { S.twist = Math.round(Math.max(0, Math.min(30, t)) * 100) / 100; emit(kind); }
 export function toggle(k) { S[k] = !S[k]; emit('view'); }

@@ -220,6 +220,15 @@ class XRAgent(front.Agent):
         self.current = p["mp"]
         return p
 
+    @staticmethod
+    def _xrd_as_is(st, extra):
+        """편집·완화·결함 구조의 XRD (화면 셀 그대로). 실패해도 구조는 그대로 보낸다."""
+        try:
+            extra["xrd"] = builder.xrd_pattern(st, top=15, standard=False)
+        except Exception as e:
+            print(f"[xrd] 실패: {e}")
+        return extra
+
     def _bulk_payload(self, structure, sid, **kw):
         p = crystal.payload(structure, sid, **kw)
         try:
@@ -251,11 +260,8 @@ class XRAgent(front.Agent):
         extra = dict(vacancies=ex.get("vacancies") or [], changes=ex.get("changes") or [],
                      delta=ex.get("delta"), relax=info, relaxed_from=root,
                      before=[[round(float(x), 5) for x in f] for f in s0.frac_coords])
-        if relax_cell and (b.get("kind") or "bulk") in ("bulk", "upload"):
-            try:
-                extra["xrd"] = builder.xrd_pattern(s1)
-            except Exception:
-                pass
+        if (b.get("kind") or "bulk") != "slab":      # 완화 전후 피크를 견줄 수 있게 (슬랩은 진공층 때문에 뜻이 없다)
+            self._xrd_as_is(s1, extra)
         p = crystal.payload(s1, pid, name=f"{name} {'셀 ' if relax_cell else ''}완화", standardize=False,
                             kind=b.get("kind") or "defect", highlight=b.get("highlight") or [],
                             bonds=b.get("bonds") or {}, source=b.get("source", ""), extra=extra)
@@ -350,7 +356,7 @@ class XRAgent(front.Agent):
             sc, scale = builder.make_supercell(s, args["scale"])
             sid = self._new_id(base, "super")
             p = crystal.payload(sc, sid, name=f"{sc.composition.reduced_formula} {'×'.join(map(str, scale))} 초격자",
-                                standardize=False, kind="supercell", bonds=builder.parent_bonds(s),
+                                standardize=False, kind="supercell", bonds=builder.parent_bonds(s), extra=self._xrd_as_is(sc, {}),
                                 source=self.structures.get(base, {}).get("source", ""))
             self._show(p, sc)
             return dict(id=sid, scale=scale, nsites=len(sc), formula=sc.composition.formula), None
@@ -367,8 +373,8 @@ class XRAgent(front.Agent):
                               for c in d["changes"])
             p = crystal.payload(st, sid, name=f"{s.composition.reduced_formula} 결함 ({label})", standardize=False,
                                 kind="defect", highlight=d["highlight"], bonds=d["bonds"],
-                                extra=dict(vacancies=d["vacancy_frac"], changes=d["changes"],
-                                           delta=change.summary(builder.conventional(s), st, d["changes"])),
+                                extra=self._xrd_as_is(st, dict(vacancies=d["vacancy_frac"], changes=d["changes"],
+                                           delta=change.summary(builder.conventional(s), st, d["changes"]))),
                                 source=self.structures.get(base, {}).get("source", ""))
             self._show(p, st)
             return dict(id=sid, supercell=d["scale"], parent_sites=n_parent, nsites=len(st),
@@ -788,9 +794,9 @@ def edit_structure(req: EditReq):
         st = r["structure"]
         p = crystal.payload(st, pid, name=edit.label(req.base, r), standardize=False, kind=r["kind"],
                             highlight=r["highlight"], bonds=r["bonds"], source=req.base.get("source", ""),
-                            extra=dict(vacancies=r["vacancy_frac"], changes=r["changes"],
+                            extra=XRAgent._xrd_as_is(st, dict(vacancies=r["vacancy_frac"], changes=r["changes"],
                                        delta=change.summary(edit.root_structure(req.base), st, r["changes"]),
-                                       edit=dict(root=root, ops=req.ops, scale=r["scale"])))
+                                       edit=dict(root=root, ops=req.ops, scale=r["scale"]))))
         ag._show(p, st)          # AI에게 물어볼 때 이 구조를 id로 가리킬 수 있게 세션에 등록
         ag.turn_structs = []
         print(f"[edit] {sid[:6]} {root} ops {len(req.ops)} → {pid} {len(st)}원자")

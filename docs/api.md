@@ -153,7 +153,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 | `spacegroup`, `sg_number`, `system` | | 공간군·결정계 |
 | `props` | `{"band_gap": 0.6, ...}` | MP 물성 (MP 구조만) |
 | **`highlight`** | `[22]` | 강조할 원자 인덱스 (`species`/`frac` 기준): 치환 도펀트, 흡착 분자 |
-| **`extra.xrd`** | `{"wavelength":"CuKa1","peaks":[{"two_theta":28.37,"intensity":100,"d":3.1356,"hkl":[1,1,1],"multiplicity":8}, ...]}` | bulk·upload 구조의 분말 XRD 상위 12개 피크 (2θ 10–90°, 2θ 순) |
+| **`extra.xrd`** | `{"wavelength":"CuKa1","peaks":[{"two_theta":28.37,"intensity":100,"d":3.1356,"hkl":[1,1,1],"multiplicity":8}, ...]}` | bulk·upload 구조의 분말 XRD 상위 12개 피크 (2θ 10–90°, 2θ 순, conventional 셀). 편집·완화·결함·초격자 구조(`/api/edit`, `/api/relax`, `make_defect`, `make_supercell`)는 화면 셀 그대로 계산한 상위 15개 (세기 0.5 미만 제외, 초격자 지수라 (110)이 (220)) |
 | **`extra.vacancies`** | `[{"element":"Si","frac":[0.375,0.375,0.375]}]` | 공공 자리 (원자는 없고 위치만) |
 | **`extra.changes`** | `[{"kind":"치환","element":"Si","new":"P"}, {"kind":"공공","element":"Si"}]` | 결함 목록 |
 | **`extra.edit`** | `{"root":"mp-149","ops":[{"op":"supercell","scale":[2,2,2]},{"op":"sub","site":3,"to":"P","root":true}],"scale":[2,2,2]}` | 직접 편집으로 만든 구조: 뿌리 구조 id와 편집 목록 (`/api/edit`) |
@@ -172,7 +172,7 @@ multipart `audio` (webm/mp4) → `{"text": "..."}`. 받은 텍스트로 `/api/as
 - `kind: slab`: 진공을 빼고 원자 범위로 크기·중심을 맞추고, 표면 법선(a×b)이 위를 향하게 세운다. 단위격자 테두리는 그리지 않는다
 - 그 밖의 구조는 c축이 위를 향하게 그린다 (VESTA 기본 보기와 같음)
 - `kind: moire`: 원판 두 장(아래 파랑, 위 주황)을 그리고 위층만 돌린다. 웹은 슬라이더, Quest는 아래 패널 슬라이더나 오른쪽 스틱 좌우
-- `extra.xrd`: 웹은 3D 아래 XRD 판(SVG), VR은 아래 패널 막대그래프. 피크를 누르면 `plane = peak.hkl`, 같은 d 간격의 피크가 강조된다. Miller 면·XRD는 `bulk`·`upload`(면은 `supercell`도)에서만 보인다
+- `extra.xrd`: 웹은 3D 아래 XRD 판(SVG), VR은 아래 패널 막대그래프. 피크를 누르면 `plane = peak.hkl`, 같은 d 간격의 피크가 강조된다. Miller 면·XRD는 `bulk`·`upload`·`supercell`·`defect`에서 보인다 (슬랩·모아레·분자는 없음). 편집·완화한 구조는 바로 앞 구조(`extra.relaxed_from`, `extra.edit.root`)의 피크를 흐린 막대로 겹쳐 그린다 (`state.js` `xrdBefore`). TEM·EELS·SEM은 MP 원본 결정에서만 된다
 - 정보 탭(웹)·왼쪽 패널(VR)은 `kind`에 따라 결함 목록, 슬랩 정보, 모아레 주기, 업로드 `analysis`를 보여 준다
 - 프리셋(`presets.json`)에는 기본 결정 17개(XRD 포함), 모아레(그래핀 5°), 연구 예시 3개(`demo/...`: Si:P 도핑, TiO₂ 산소 공공, Cu(111)+CO)가 들어 있어 AI·네트워크 없이 시연된다
 

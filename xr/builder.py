@@ -218,10 +218,12 @@ def make_slab(s, miller, layers=4, vacuum=12.0, adsorbate=None, site="ontop", mi
 
 
 # ---------------------------------------------------------------- 분석
-def xrd_pattern(s, top=12, wavelength="CuKa1"):
-    """conventional 셀 기준 분말 XRD. 세기 상위 top개 피크를 2θ 순으로."""
+def xrd_pattern(s, top=12, wavelength="CuKa1", standard=True):
+    """분말 XRD. 세기 상위 top개 피크를 2θ 순으로.
+    standard=True: conventional 셀 기준 (MP·업로드 결정). False: 받은 셀 그대로 (편집·완화한 구조는 화면 셀이 곧 이 셀이라
+    (hkl)이 화면의 면과 맞는다. 초격자 지수라 (110)이 (220)으로 나온다)."""
     from pymatgen.analysis.diffraction.xrd import XRDCalculator
-    pat = XRDCalculator(wavelength=wavelength).get_pattern(conventional(s), two_theta_range=(10, 90))
+    pat = XRDCalculator(wavelength=wavelength).get_pattern(conventional(s) if standard else s, two_theta_range=(10, 90))
     peaks = []
     for tt, I, hkls, d in zip(pat.x, pat.y, pat.hkls, pat.d_hkls):
         fam = [list(h["hkl"]) for h in hkls]
@@ -230,7 +232,7 @@ def xrd_pattern(s, top=12, wavelength="CuKa1"):
             hkl = [hkl[0], hkl[1], hkl[3]]
         peaks.append(dict(two_theta=round(float(tt), 2), intensity=round(float(I), 1), d=round(float(d), 4),
                           hkl=[int(x) for x in hkl], multiplicity=int(sum(h["multiplicity"] for h in hkls))))
-    best = sorted(peaks, key=lambda p: -p["intensity"])[:top]
+    best = sorted((p for p in peaks if p["intensity"] >= 0.5), key=lambda p: -p["intensity"])[:top]   # 0으로 보이는 초격자 반사는 뺀다
     return dict(wavelength=wavelength, peaks=sorted(best, key=lambda p: p["two_theta"]))
 
 

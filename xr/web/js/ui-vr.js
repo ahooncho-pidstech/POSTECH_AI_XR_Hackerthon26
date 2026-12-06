@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves } from '../vendor/uikit.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, xrdBefore, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
 import * as agent from './agent.js';
@@ -623,6 +623,11 @@ function xrdChart(d, I) {
   for (let t = 10; t <= 90; t += 20) chart.add(new UI.Text({ text: `${t}`, fontSize: 17, color: T3, positionType: 'absolute', positionLeft: X(t) - 14, positionBottom: 4 }));
   chart.add(new UI.Container({ positionType: 'absolute', positionLeft: 20, positionBottom: base, width: W - 40, height: 2, backgroundColor: 'rgba(255,255,255,0.25)' }));
   const top = [...d.extra.xrd.peaks].sort((a, b) => b.intensity - a.intensity).slice(0, 5).map(p => p.two_theta);
+  const B = xrdBefore(d);   // 바꾸기 전 패턴 (편집·완화한 구조)
+  if (B) {
+    for (const q of B.peaks) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(q.two_theta) - 5, positionBottom: base, width: 10, height: Math.max(6, q.intensity / 100 * (H - base - 74)), borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)' }));
+    chart.add(new UI.Text({ text: `흐린 막대: ${B.name}`, fontSize: 15, color: T3, positionType: 'absolute', positionLeft: 90, positionTop: 12 }));
+  }
   for (const p of d.extra.xrd.peaks) {
     const on = S.plane && I && Math.abs(p.d - I.d) < 2e-3, h = Math.max(6, p.intensity / 100 * (H - base - 74));
     const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 17, positionBottom: base, width: 34, height: H - base - 6,

@@ -1,7 +1,7 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, emit, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, emit, select, toggle, setPlane, setTwist, kindOf, hasXRD, xrdBefore, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt, ghostReflections } from './science.js';
@@ -699,6 +699,13 @@ function xrdSVG(d, W = 900) {
     const x = X(g.two_theta);
     s += `<g class="pk ghost" data-hkl="${g.hkl.join(',')}"><title>${esc(hklText(g.hkl, d))} 소멸  2θ ${g.two_theta.toFixed(2)}°</title><rect x="${x - 6}" y="${y0 - 60}" width="12" height="60" fill="transparent"/>`
       + `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y0 - 52}" stroke="${grey}" stroke-dasharray="2 3"/>${gLab(g, x)}</g>`;
+  }
+  // 바꾸기 전 패턴: 굵은 회색 막대를 뒤에 깔아 세기와 새로 생긴 피크를 견준다
+  const B = xrdBefore(d);
+  if (B) {
+    for (const q of B.peaks) s += `<line x1="${X(q.two_theta)}" x2="${X(q.two_theta)}" y1="${y0}" y2="${Y(q.intensity)}" stroke="#cfd4db" stroke-width="6"/>`;
+    s += `<line x1="${x1 - 150}" x2="${x1 - 150}" y1="${y1 - 13}" y2="${y1 - 3}" stroke="#cfd4db" stroke-width="6"/><text x="${x1 - 143}" y="${y1 - 4}" fill="${grey}" font-size="11">${B.name}</text>`
+      + `<line x1="${x1 - 95}" x2="${x1 - 95}" y1="${y1 - 13}" y2="${y1 - 3}" stroke="${ink}" stroke-width="1.5"/><text x="${x1 - 89}" y="${y1 - 4}" fill="${grey}" font-size="11">지금</text>`;
   }
   for (const p of P) {
     const on = same(p), x = X(p.two_theta), lab = hklText(p.hkl, d).replace(/[() ]/g, '');

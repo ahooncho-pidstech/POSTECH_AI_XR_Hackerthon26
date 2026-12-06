@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Box, Link, Axis3d, Layers, Rotate3d,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves, Eye } from './uikit-bridge.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from '../../web/js/state.js';
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, xrdBefore, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from '../../web/js/state.js';
 import { EXAMPLES } from '../../web/js/content.js';
 import { hklText, moirePeriod, isHex } from '../../web/js/science.js';
 import * as agent from '../../web/js/agent.js';
@@ -896,6 +896,12 @@ function xrdChart(d, I, H = 210) {
     const bx = [X(p.two_theta) - lw(p) / 2, X(p.two_theta) + lw(p) / 2, barH(p)];
     if (!isOn(p) && boxes.some(b => bx[0] < b[1] + 4 && b[0] < bx[1] + 4 && Math.abs(b[2] - bx[2]) < 22)) continue;
     boxes.push(bx); top.push(p.two_theta);
+  }
+  // 바꾸기 전 패턴 (편집·완화한 구조): 흐린 굵은 막대를 뒤에 깐다
+  const B = xrdBefore(d);
+  if (B) {
+    for (const q of B.peaks) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(q.two_theta) - 5, positionBottom: base, width: 10, height: barH(q), borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)' }));
+    chart.add(T({ text: `흐린 막대: ${B.name}`, fontSize: 13, color: T3, positionType: 'absolute', positionLeft: 76, positionTop: 12 }));
   }
   for (const p of d.extra.xrd.peaks) {
     const on = isOn(p), h = barH(p);
