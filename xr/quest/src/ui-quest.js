@@ -914,21 +914,24 @@ function xrdChart(d, I, H = 210) {
   }
   for (const p of d.extra.xrd.peaks) {
     const on = isOn(p), h = barH(p), named = top.includes(p.two_theta) || on, cw = Math.max(28, named ? Math.ceil(lw(p)) : 0);
-    const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - cw / 2, positionBottom: base, width: cw, height: H - base - 6,
+    // 끝의 피크는 칸을 그래프 안으로 당기고, 막대만 제 자리(2θ)로 옮긴다
+    const left = Math.min(W - cw, Math.max(0, X(p.two_theta) - cw / 2)), off = X(p.two_theta) - (left + cw / 2);
+    const hit = new UI.Container({ positionType: 'absolute', positionLeft: left, positionBottom: base, width: cw, height: H - base - 6,
       flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 9, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
       onClick: () => (on ? setPlane(S.hkl, false) : setPlane(p.hkl)), cursor: 'pointer' });
     if (named) hit.add(T({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
-    hit.add(new UI.Container({ width: on ? 5 : 3, height: h, borderRadius: 1.5, backgroundColor: on ? '#ff8ab4' : 'rgba(255,255,255,0.9)' }));
+    hit.add(new UI.Container({ width: on ? 5 : 3, height: h, marginLeft: 2 * off, borderRadius: 1.5, backgroundColor: on ? '#ff8ab4' : 'rgba(255,255,255,0.9)' }));
     chart.add(hit);
   }
   // 소멸 반사 (격자는 허용, 구조인자 0): 바닥선 위 빈 동그라미. 누르면 그 면과 '소멸'을 보여 준다
   if (kindOf(d) === 'bulk') for (const g of ghostReflections(d, d.extra.xrd.peaks)) {
     const on = S.plane && I && Math.abs(g.d - I.d) < 2e-3;
-    chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(g.two_theta) - 14, positionBottom: base - 14, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
+    const gl = Math.min(W - 28, Math.max(0, X(g.two_theta) - 14)), goff = X(g.two_theta) - (gl + 14);
+    chart.add(new UI.Container({ positionType: 'absolute', positionLeft: gl, positionBottom: base - 14, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', paddingLeft: Math.max(0, 2 * goff), paddingRight: Math.max(0, -2 * goff),
       borderRadius: 14, hover: { backgroundColor: 'rgba(255,255,255,0.08)' }, cursor: 'pointer', onClick: () => (on ? setPlane(S.hkl, false) : setPlane(g.hkl)) })
       .add(new UI.Container({ width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: on ? '#ff8ab4' : 'rgba(255,255,255,0.6)', backgroundColor: '#2b2d31' })));
   }
-  if (S.plane && I?.extinct && I.tth) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(I.tth) - 1, positionBottom: base, width: 3, height: H - base - 10, backgroundColor: 'rgba(229,36,109,0.6)' }));
+  if (S.plane && I?.extinct && I.tth >= 10 && I.tth <= 90) chart.add(new UI.Container({ positionType: 'absolute', positionLeft: X(I.tth) - 1, positionBottom: base, width: 3, height: H - base - 10, backgroundColor: 'rgba(229,36,109,0.6)' }));
   return chart;
 }
 function setMeasTab(d, mk) {
