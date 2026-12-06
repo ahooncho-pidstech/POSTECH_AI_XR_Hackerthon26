@@ -143,9 +143,12 @@ function place(key, panel, pos, rx, ry, gap, anchorY, fill = true) {
   // 스크롤 창: 바깥 칸(창 높이까지만, 스크롤)이 안쪽 칸(제 키대로, 줄지 않음)을 담는다. 안쪽을 돌려준다
   let inner = content;
   if (!fill) {
+    // 머리칸: 스크롤해도 늘 보이는 줄 (왼쪽 패널의 탭). 비어 있으면 숨긴다
+    const head = new UI.Container({ flexDirection: 'column', alignSelf: 'stretch', flexShrink: 0, display: 'none', marginRight: 14 });
+    panel.remove(content); panel.add(head, content);
     content.setProperties({ overflow: 'scroll', scrollbarWidth: 8, scrollbarColor: 'rgba(255,255,255,0.35)', scrollbarBorderRadius: 4, gap: 0 });
     inner = new UI.Container({ flexDirection: 'column', gap, flexShrink: 0, marginRight: 14 });
-    content.add(inner); scrollers.add(content); inner.scrollBox = content;
+    content.add(inner); scrollers.add(content); inner.scrollBox = content; inner.head = head;
   }
   // 막대는 가늘게 보이지만 누를 곳은 48 높이 (Meta 최소 누를 곳)
   const bar = new UI.Container({ width: 140, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.35)', pointerEvents: 'none' });
@@ -356,14 +359,14 @@ const tabBar = d => row({ gap: 2, backgroundColor: S2, borderRadius: 999, paddin
   ...tabsFor(d).map(([t, l]) => btn(l, () => setTab(t), { on: tab === t, grow: true, variant: tab === t ? 'primary' : 'tertiary', paddingX: 6, minWidth: 0 })));
 let planeDial = false;   // 면 탭의 지수 다이얼을 펼쳤는지
 function renderLeft() {
-  const P = panels.left; clear(P); tw = {};
+  const P = panels.left; clear(P); clear(P.head); P.head.setProperties({ display: 'none' }); tw = {};
   const d = cur(); if (!d) return;
   const k = kindOf(d), pk = scene3d.picked?.() || [];
   if (S.proc) return renderProc(P);
   if (k === 'moire') return renderMoire(P);
   if (pk.length === 1) return atomCard(P, d, pk[0]);
   syncTab(d);
-  P.add(tabBar(d));
+  P.head.add(tabBar(d)); P.head.setProperties({ display: 'flex' });
   if (tab === 'calc') return calcCard(P, d);
   if (tab === 'meas') return measDetail(P, d);
   if (tab === 'plane') {
