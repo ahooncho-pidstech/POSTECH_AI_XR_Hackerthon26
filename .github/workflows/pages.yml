@@ -4,7 +4,6 @@ name: Pages
 on:
   push:
     branches: [main, claude/clever-hypatia-v4bipn]
-    paths: ['xr/web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +27,13 @@ jobs:
             echo "::warning::저장소 Variables에 CX_API_URL이 없습니다. AI 없이 기본 구조만 보이는 화면으로 올립니다."
           fi
           cat _site/config.js
+      - name: Pages가 켜져 있는지 확인
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "::error::저장소에 Pages가 꺼져 있습니다. Settings → Pages → Build and deployment → Source를 'GitHub Actions'로 바꾼 뒤, 이 실행을 Re-run all jobs로 다시 돌리세요 (docs/DEPLOY.md 2단계)."
+            exit 1
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
