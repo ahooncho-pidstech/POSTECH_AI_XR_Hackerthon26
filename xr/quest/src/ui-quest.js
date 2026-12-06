@@ -545,7 +545,7 @@ const VR_BODY = {
       const pairs = Object.keys(rdf.partial || {}), pk = pairs.includes(grPair[d.mp]) ? grPair[d.mp] : (an.bonds?.[0]?.pair && pairs.includes(an.bonds[0].pair) ? an.bonds[0].pair : 'all');
       P.add(row({ gap: 6, flexWrap: 'wrap' }, txt('g(r)', { fontSize: 15, fontFamily: 'stixi', color: T2, marginRight: 4 }),
         ...['all', ...pairs].map(k => { const on = k === pk, b = btn(null, () => { grPair[d.mp] = k; renderLeft(); }, { on, size: 'sm', variant: on ? 'primary' : 'secondary' });
-          b.add(k === 'all' ? bLabel('전체', {}, 'sm') : line([{ t: k.replace('-', '–'), f: 'stix', fs: 16, w: 'semi-bold' }])); return b; })));
+          b.add(k === 'all' ? bLabel('전체', {}, 'sm') : line(k.split('-').flatMap((e, i) => [i ? { t: '–', fs: 16, w: 'semi-bold' } : null, { t: e, f: 'stix', fs: 16, w: 'semi-bold' }]))   /* STIX 글꼴에 – 가 없어 Pretendard로 */); return b; })));
       const ys = pk === 'all' ? rdf.g : rdf.partial[pk], bd = an.bonds?.find(b => b.pair === pk) || (pk === 'all' ? an.bonds?.[0] : null);
       let mark = null;
       if (bd) { let i = rdf.r.findIndex(r => r >= bd.mean - 0.05); const lo = Math.max(0, i - 2); i = lo + ys.slice(lo, i + 3).indexOf(Math.max(...ys.slice(lo, i + 3))); mark = { x: rdf.r[i], y: ys[i], label: `최근접 ${bd.mean.toFixed(3)} Å` }; }
