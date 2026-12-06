@@ -1,7 +1,7 @@
 // 웹 화면 (PC·태블릿·휴대폰). 상태(state.js)를 그려 주고, 누르면 상태를 바꾼다.
 // 영역마다 할 일 하나: 왼쪽 = 구조 고르기, 가운데 = 결정과 그 조작, 오른쪽 = AI / 속성.
 import ICONS from '../vendor/icons.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, emit, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, emit, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly,
   facts, planeView, label, sgHTML, ORD, vol, composition, parts, isMol, schHTML, formulaHTML } from './state.js';
 import { EXAMPLES, WELCOME } from './content.js';
 import { hklText, moirePeriod, isHex, fmt, ghostReflections } from './science.js';
@@ -727,8 +727,6 @@ function renderAI() {
   if (qs.length) h += `<div class="qlist">${qs.map((f, j) => `<button data-act="${A.followups.length ? 'fup' : 'ex'}:${j}">${esc(f)}</button>`).join('')}</div>`;
   const sc0 = $('aiScroll'), stick = !A.live || sc0.scrollHeight - sc0.scrollTop - sc0.clientHeight < 60;   // 쓰는 중에 위로 올려 읽고 있으면 끌어내리지 않는다
   $('aiBody').innerHTML = h;
-  $('lvl').innerHTML = `<span>답변</span><div class="seg" role="tablist" aria-label="답 수준">${[['easy', '쉽게'], ['deep', '자세히']]
-    .map(([l, t]) => `<button role="tab" aria-selected="${S.level === l}" class="${S.level === l ? 'on' : ''}" data-act="lvl:${l}">${t}</button>`).join('')}</div>`;
   const sc = $('aiScroll'); if (!stick) { } else if (A.thread.length || A.busy || A.err) sc.scrollTop = sc.scrollHeight; else sc.scrollTop = 0;
   const mic = $('mic');
   mic.classList.toggle('rec', !!A.rec);
@@ -767,7 +765,6 @@ function onClick(e) {
   const [a, b, c] = el.dataset.act.split(':');
   if (A.changed && el.closest('#tools, #drawer')) { A.changed = null; setTimeout(renderTools); }
   switch (a) {
-    case 'lvl': setLevel(b); renderAI(); break;
     case 'sel': A.changed = null; select(+b); break;
     case 'right': ui.right = b; renderPanes(); break;
     case 'sheet': document.body.dataset.sheet = b; renderPanes(); renderDrawer(); break;

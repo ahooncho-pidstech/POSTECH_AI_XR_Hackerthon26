@@ -382,7 +382,6 @@ svg.mo .lv:hover line { stroke-width: 3.5; }
 #title .meta .gap { display: inline-block; width: 10px; }
 
 /* AI 답 수준 (입력칸 위) */
-.lvl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 12px 0; font-size: 12px; color: var(--t3); flex: none; }
 
 /* ---------- 계산 탭: 카드 넷, 하나만 펼침 ---------- */
 #pg-calc { padding: 6px 0 24px; }

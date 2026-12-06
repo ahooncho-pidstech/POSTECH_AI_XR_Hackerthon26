@@ -1,6 +1,6 @@
 // Quest 앱 패널 (Meta Immersive Web SDK 위). Meta Horizon 디자인 시스템 부품(@pmndrs/uikit-horizon)과 Meta 배치 규칙을 따른다.
 // 기능은 웹 VR 화면(xr/web/js/ui-vr.js)과 같다: 도구 막대, 구조 수치, 면, 측정(XRD·TEM·EELS·SEM), 계산(셀 분석·배치·위치 풀기·포논),
-// 원자 편집, 오비탈, 꼬임각, 공정, 물질 고르기, AI(말하기·흘려 쓰기·스크롤·이어 묻기·쉽게/자세히·소리), 패널 옮기기, 컨트롤러 안내.
+// 원자 편집, 오비탈, 꼬임각, 공정, 물질 고르기, AI(말하기·흘려 쓰기·스크롤·이어 묻기·소리), 패널 옮기기, 컨트롤러 안내.
 // 다른 점은 생김새와 자리:
 //  - 크기 단위: 1 = 1 mm. 패널을 약 0.8 m에 두므로 1 = 약 1.25 dp (Meta: 1 dp = 1 m 거리에서 1 mm).
 //    Horizon 부품은 기본 크기 그대로 (버튼 높이 44 → 약 55 dp, 최소 48 dp 충족). 본문 16 (약 20 dp), 제목 24 (약 30 dp), 작은 글 13 (약 16 dp).
@@ -8,11 +8,11 @@
 //  - 자리: 결정은 0.9 m 앞 눈보다 조금 아래, 양옆 창은 0.87 m에서 눈을 향해 ±32°, 도구 막대는 결정 아래 눈을 향해 기울임 (약 30° 아래).
 //    창마다 아래 가운데 손잡이(Meta 창 규칙)로 잡아 옮긴다. 옮긴 자리는 기기에 기억하고 제자리 버튼으로 되돌린다.
 //  - 왼쪽 창은 탭(구조 | 면 | 측정 | 계산 | 오비탈)으로 무엇을 볼지 고른다. 원자를 고르거나 모아레·공정이면 그 내용이 먼저 나온다.
-//  - 오른쪽 AI 창에 답 수준(쉽게/자세히)과 소리 켜기를 둔다. 도구 막대는 보기 켜고 끄기만 (숨긴 메뉴 없음).
+//  - 오른쪽 AI 창에 소리 켜기를 둔다. 도구 막대는 보기 켜고 끄기만 (숨긴 메뉴 없음).
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, ChevronLeft, Box, Link, Axis3d, Layers, Rotate3d,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves, Eye } from './uikit-bridge.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from '../../web/js/state.js';
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from '../../web/js/state.js';
 import { EXAMPLES } from '../../web/js/content.js';
 import { hklText, moirePeriod, isHex } from '../../web/js/science.js';
 import * as agent from '../../web/js/agent.js';
@@ -743,14 +743,11 @@ function renderAI() {
     ai.icon = new H.ButtonIcon(); ai.label = T({ text: '', fontSize: 14, lineHeight: 20 / 14, fontWeight: 'semi-bold' }); ai.key = keycap('A', DARK);
     ai.mic.add(ai.icon, new H.ButtonLabel().add(ai.label), ai.key); P.add(ai.mic);
   }
-  // 머리: 제목 | 답 수준(쉽게/자세히) · 소리 · 새 대화
-  const hk = S.level + '|' + A.tts;
+  // 머리: 제목 | 소리 · 새 대화
+  const hk = String(A.tts);
   if (ai.hk !== hk) { ai.hk = hk; clear(ai.head);
   ai.head.add(txt('AI', { fontSize: FS.title, fontWeight: 'semi-bold', lineHeight: 1.3 }),
     row({ gap: 4 },
-      row({ gap: 2, backgroundColor: S2, borderRadius: 999, padding: 2 },
-        btn('쉽게', () => setLevel('easy'), { on: S.level === 'easy', variant: S.level === 'easy' ? 'primary' : 'tertiary' }),
-        btn('자세히', () => setLevel('deep'), { on: S.level === 'deep', variant: S.level === 'deep' ? 'primary' : 'tertiary' })),
       iconBtn(A.tts ? Volume2 : VolumeX, () => agent.toggleTTS(), A.tts),
       iconBtn(RotateCcw, () => agent.resetChat()))); }
   const busy = !!A.busy && !A.rec;

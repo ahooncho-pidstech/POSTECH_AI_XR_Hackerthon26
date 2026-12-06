@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { UI, H, createRayPointer, Mic, Square, Volume2, VolumeX, RotateCcw, ChartColumn, ChevronUp, ChevronDown, ChevronRight, Box, Link, Axis3d, Layers,
   Play, Pause, LoaderCircle, TriangleAlert, Hexagon, Orbit, Diamond, X, Check, ArrowLeftRight, Ellipsis, Trash2, Move3d, FlaskConical, Minus, Plus, Waves } from '../vendor/uikit.js';
-import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, setLevel, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
+import { S, A, DATA, ANAL, PHON, CFGS, cur, on, select, toggle, setPlane, setTwist, kindOf, hasXRD, hasPlanes, hasSymmetry, hasPoly, facts, planeView, label } from './state.js';
 import { EXAMPLES } from './content.js';
 import { hklText, moirePeriod, isHex } from './science.js';
 import * as agent from './agent.js';
@@ -244,9 +244,6 @@ function renderStrip() {
     if (Array.isArray(d.lattice) && k !== 'molecule') r.add(tool('역격자', Diamond, 'recip', S.recip, () => { S.recip = !S.recip; if (S.recip) S.cmp = null; emitView(); }));
     r.add(tool('자동 회전', S.spin ? Pause : Play, 'spin', S.spin, () => toggle('spin')));
     if (extra) r.add(vsep());
-    r.add(row({ gap: 4, backgroundColor: S2, borderRadius: 999, padding: 4 },
-      btn('쉽게', user(() => setLevel('easy')), { on: S.level === 'easy', size: 'sm' }),
-      btn('자세히', user(() => setLevel('deep')), { on: S.level === 'deep', size: 'sm' })));
     r.add(tool(A.tts ? '소리 켬' : '소리 끔', A.tts ? Volume2 : VolumeX, 'tts', A.tts, () => agent.toggleTTS()));
     P.add(r);
   }

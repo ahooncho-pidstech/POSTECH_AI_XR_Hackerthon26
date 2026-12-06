@@ -104,7 +104,7 @@ export async function ask(text) {
   if (A.online === false) { await health(); if (!A.online) { A.err = 'AI에 연결되지 않았습니다.'; return emit('agent'); } }
   stopSpeak(); A.heard = text; A.live = null; busy('생각하는 중…');
   const d = cur();
-  const body = JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, level: S.level, ...(inXR() ? { device: 'xr' } : {}), ...cmpCtx() } });
+  const body = JSON.stringify({ text, session: A.sid, context: { id: d.mp, mp: d.mp, formula: d.formula, name: d.name, ...(inXR() ? { device: 'xr' } : {}), ...cmpCtx() } });
   const fail = e => { A.busy = ''; A.live = null; A.err = /fetch|NetworkError|network/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message; emit('agent'); };
   try {
     const headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
