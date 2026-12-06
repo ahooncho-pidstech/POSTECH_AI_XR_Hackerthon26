@@ -12,20 +12,20 @@ AI 서버가 잠들었거나 꺼져 있어도 기본 구조 21개는 모든 탭�
 
 키(ANTHROPIC_API_KEY, MP_API_KEY)는 Hugging Face Space의 Secrets에만 둔다. 저장소, 화면 파일, APK에는 넣지 않는다. 공개 서버에는 APP_TOKEN을 쓰지 않는다. 대신 서버가 사용량을 제한한다: IP 하나당 시간당 120번(`RATE_PER_HOUR`), 전체 하루 3000번(`RATE_PER_DAY`).
 
-아래 순서대로 한 번만 하면 된다. 1~2단계와 4단계는 저장소 주인(bj0322)만 할 수 있다.
+아래 순서대로 한 번만 하면 된다. 1~2단계와 4단계는 저장소 주인(ahooncho-pidstech)만 할 수 있다.
 
-## 1. 저장소를 공개로 바꾸기 (주인)
+## 1. 저장소를 공개로 바꾸기 (저장소 주인) — 2026-12-06 끝남
 
 무료 GitHub Pages와 Space 빌드(코드를 GitHub에서 받음)에 필요하다.
 
 1. GitHub 저장소 → Settings → General → 맨 아래 Danger Zone → Change visibility → Public.
 2. 공개 전에 확인한 것: 커밋 기록 전체에 키가 없다 (`.env`는 커밋된 적 없음, `.env.example`은 빈 값).
 
-## 2. GitHub Pages 켜기 (주인)
+## 2. GitHub Pages 켜기 (저장소 주인)
 
 1. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 2. Settings → Environments → `github-pages` → Deployment branches and tags에 `claude/clever-hypatia-v4bipn`을 추가한다. main에 합쳤다면 이 단계는 필요 없다.
-3. Actions 탭 → Pages → Run workflow. 끝나면 주소가 나온다: `https://bj0322.github.io/POSTECH_AI_XR_Hackerthon26/`
+3. Actions 탭 → 왼쪽 Pages → 가장 최근 실행 → 오른쪽 위 Re-run jobs → Re-run all jobs. (Run workflow 버튼은 워크플로 파일이 main에 있어야 보인다. 작업 브랜치만 있으면 Re-run을 쓴다.) 끝나면 주소가 나온다: `https://ahooncho-pidstech.github.io/POSTECH_AI_XR_Hackerthon26/`
    - 이 단계에서는 아직 AI 서버 주소가 없다. 기본 구조만 보이는 화면으로 먼저 올라간다. 3단계 뒤에 다시 실행한다.
 
 ## 3. AI 서버: Hugging Face Space 만들기
@@ -44,7 +44,7 @@ AI 서버가 잠들었거나 꺼져 있어도 기본 구조 21개는 모든 탭�
    `"ok": true`가 나오면 된다. 첫 AI 질문과 첫 포논은 모델을 받느라 1~2분 걸린다.
 5. Anthropic 콘솔(console.anthropic.com) → Settings → Limits에서 월 사용 한도를 정한다. 서버가 공개되어 있으므로 사용량 제한과 별개로 꼭 한다.
 
-## 4. 저장소 설정값 넣기 (주인)
+## 4. 저장소 설정값 넣기 (저장소 주인)
 
 Settings → Secrets and variables → Actions.
 
@@ -54,22 +54,22 @@ Settings → Secrets and variables → Actions.
 - Secrets 탭:
   - `HF_TOKEN` = Hugging Face → Settings → Access Tokens에서 만든 **Write** 토큰
 
-그다음 Actions → Pages → Run workflow를 다시 실행한다. 이제 화면의 `config.js`에 AI 서버 주소가 들어간다.
+그다음 2단계 3번처럼 Pages 실행을 다시 돌린다 (Re-run all jobs). 이제 화면의 `config.js`에 AI 서버 주소가 들어간다.
 
 - 서버 코드(`*.py`, `xr/*.py`)를 바꿔 푸시하면 Space 워크플로가 Space를 새로 빌드한다.
 - 화면(`xr/web/**`)을 바꿔 푸시하면 Pages 워크플로가 다시 올린다.
-- 서버 깨우기(keepalive.yml)는 GitHub 규칙상 **기본 브랜치(main)에 있을 때만** 돈다. 작업 브랜치를 main에 합치거나, 그 전까지는 Actions → Keepalive → Run workflow로 직접 깨운다.
+- 서버 깨우기(keepalive.yml)는 GitHub 규칙상 **기본 브랜치(main)에 있을 때만** 돈다. 작업 브랜치를 main에 합쳐야 돈다 (Run workflow 버튼도 main에 있어야 보인다). 합치기 전에는 48시간 안 쓰면 Space가 잠들고, 첫 요청에 1~2분 걸린다.
 
-## 5. Quest 앱 확인 파일 (주인)
+## 5. Quest 앱 확인 파일 (저장소 주인)
 
-Quest 몰입형 앱은 주소 뿌리 `https://bj0322.github.io/.well-known/assetlinks.json`을 확인한다. 이 확인에 실패하면 앱이 바로 닫힌다. 프로젝트 주소(`/POSTECH_AI_XR_Hackerthon26/`) 아래가 아니라 뿌리에 있어야 하므로 저장소를 하나 더 만든다.
+Quest 몰입형 앱은 주소 뿌리 `https://ahooncho-pidstech.github.io/.well-known/assetlinks.json`을 확인한다. 이 확인에 실패하면 앱이 바로 닫힌다. 프로젝트 주소(`/POSTECH_AI_XR_Hackerthon26/`) 아래가 아니라 뿌리에 있어야 하므로 저장소를 하나 더 만든다.
 
-1. 새 공개 저장소 `bj0322.github.io`를 만든다.
+1. 새 공개 저장소 `ahooncho-pidstech.github.io`를 만든다.
 2. 6단계의 APK 스크립트가 만든 `xr/apk/assetlinks.json`을 그 저장소의 `.well-known/assetlinks.json`으로 올린다. 빈 `.nojekyll` 파일도 올린다. 점으로 시작하는 폴더를 Pages가 내보내게 하는 파일이다.
 3. 그 저장소의 Settings → Pages → Source: Deploy from a branch, `main` / root.
 4. 확인한다. JSON이 나와야 한다:
    ```bash
-   curl -s -A "Mozilla/5.0" https://bj0322.github.io/.well-known/assetlinks.json
+   curl -s -A "Mozilla/5.0" https://ahooncho-pidstech.github.io/.well-known/assetlinks.json
    ```
 
 서명 키(`xr/apk/build/crystal.keystore`)가 바뀌면 assetlinks.json도 다시 올려야 한다. 키 파일은 커밋되지 않으니 따로 보관한다.
@@ -77,7 +77,7 @@ Quest 몰입형 앱은 주소 뿌리 `https://bj0322.github.io/.well-known/asset
 ## 6. APK 만들기 (Mac)
 
 ```bash
-xr/apk/build_apk.sh bj0322.github.io/POSTECH_AI_XR_Hackerthon26 "" 2
+xr/apk/build_apk.sh ahooncho-pidstech.github.io/POSTECH_AI_XR_Hackerthon26 "" 2
 ```
 
 - 첫 인자에 경로가 있으면 토큰을 넣지 않는다. `.env`도 읽지 않는다.
@@ -90,7 +90,7 @@ xr/apk/build_apk.sh bj0322.github.io/POSTECH_AI_XR_Hackerthon26 "" 2
 
 ## 7. 확인 순서
 
-1. 휴대폰 브라우저로 `https://bj0322.github.io/POSTECH_AI_XR_Hackerthon26/`을 연다. 토큰 입력창이 뜨지 않아야 한다.
+1. 휴대폰 브라우저로 `https://ahooncho-pidstech.github.io/POSTECH_AI_XR_Hackerthon26/`을 연다. 토큰 입력창이 뜨지 않아야 한다.
 2. 실리콘 → 측정 → TEM, EELS, SEM과 계산 → 셀 분석, 포논이 나오는지 본다 (미리 계산한 결과).
 3. "루타일 알려줘"로 AI 답을 확인한다. 서버가 잠들어 있었다면 첫 질문에 "깨어나는 중" 안내가 나오고 1~2분 뒤 동작한다.
 4. Quest에서 APK를 실행해 AR이 바로 시작되는지 본다.

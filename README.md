@@ -71,7 +71,7 @@ HMD (APK = Quest 브라우저 PWA)              노트북
 Python 3.11 기준입니다.
 
 ```powershell
-git clone https://github.com/bj0322/POSTECH_AI_XR_Hackerthon26.git
+git clone https://github.com/ahooncho-pidstech/POSTECH_AI_XR_Hackerthon26.git
 cd POSTECH_AI_XR_Hackerthon26
 py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements-front.txt

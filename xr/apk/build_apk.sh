@@ -2,9 +2,9 @@
 # Crystal XR → Meta Quest 앱(APK). Meta가 지금 안내하는 방식(Bubblewrap, 몰입형 PWA)으로 만든다. Mac/Linux.
 #
 #   xr/apk/build_apk.sh <주소> [APP_TOKEN] [버전번호]   (버전만 줄 때는 토큰 자리에 "")
-#   제출용) xr/apk/build_apk.sh bj0322.github.io/POSTECH_AI_XR_Hackerthon26 "" 2
+#   제출용) xr/apk/build_apk.sh ahooncho-pidstech.github.io/POSTECH_AI_XR_Hackerthon26 "" 2
 #           화면은 GitHub Pages, AI 서버는 Hugging Face Space (docs/DEPLOY.md). 토큰을 넣지 않는다.
-#           assetlinks.json은 주소 뿌리(https://bj0322.github.io/.well-known/)에 있어야 한다: 끝에 안내가 나온다.
+#           assetlinks.json은 주소 뿌리(https://ahooncho-pidstech.github.io/.well-known/)에 있어야 한다: 끝에 안내가 나온다.
 #   개인 서버) xr/apk/build_apk.sh my-mac.tailXXXX.ts.net   (주소에 경로가 없으면 .env의 APP_TOKEN을 넣는다)
 #
 # 공개 주소는 ngrok 무료 주소를 쓰면 안 된다: 브라우저처럼 보이는 요청에 ngrok 경고 페이지(HTML)를 주는데,
@@ -29,7 +29,7 @@
 # 토큰을 넣으면 APK 안 시작 주소에 들어가므로, 토큰이 든 APK는 팀 밖에 나눠 주지 않는다.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-site="${1:?주소를 주세요 (예: bj0322.github.io/POSTECH_AI_XR_Hackerthon26 또는 my-mac.tailXXXX.ts.net)}"
+site="${1:?주소를 주세요 (예: ahooncho-pidstech.github.io/POSTECH_AI_XR_Hackerthon26 또는 my-mac.tailXXXX.ts.net)}"
 token="${2:-}"
 site="${site#http://}"; site="${site#https://}"; site="${site%/}"
 domain="${site%%/*}"

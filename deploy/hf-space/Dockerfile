@@ -3,7 +3,7 @@
 # 코드를 바꾼 뒤에는 GitHub Actions(deploy-space.yml)가 Space를 다시 빌드시킨다. 순서는 docs/DEPLOY.md.
 FROM python:3.11-slim
 
-ARG REPO=https://github.com/bj0322/postech_ai_xr_hackerthon26.git
+ARG REPO=https://github.com/ahooncho-pidstech/POSTECH_AI_XR_Hackerthon26.git
 ARG BRANCH=claude/clever-hypatia-v4bipn
 # 다시 빌드할 때 코드를 새로 받게 하는 값 (Actions가 커밋 번호를 넣는다)
 ARG REV=latest
@@ -30,6 +30,6 @@ ENV RELAX_MODEL=7net-mf-ompa \
     WHISPER_MODEL=small \
     RATE_PER_HOUR=120 \
     RATE_PER_DAY=3000 \
-    CORS_ORIGINS=https://bj0322.github.io
+    CORS_ORIGINS=https://ahooncho-pidstech.github.io
 EXPOSE 7860
 CMD ["python", "xr/server.py", "--host", "0.0.0.0", "--port", "7860"]
