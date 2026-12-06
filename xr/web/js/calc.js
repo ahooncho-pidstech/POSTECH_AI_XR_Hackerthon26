@@ -23,14 +23,16 @@ function serverWhy() {
   if (A.online === false) return '서버에 연결되지 않았습니다.';
   return '';
 }
+// 기본 구조(편집 안 한 것)는 미리 계산한 결과가 있으면 서버 없이도 연다
+const pre = (d, kind) => !!d && !agent.edited(d) && agent.offlineHas(kind, d.mp);
 export function tools(d) {
   const N = d?.species?.length || 0, srv = serverWhy(), model = A.mlip || '구조 완화 모델';
   const t = (key, title, sub, why = '') => ({ key, title, sub, ok: !why, why });
   return [
-    t('anal', '셀 분석', '배위, 결합 길이, g(r)', srv),
+    t('anal', '셀 분석', '배위, 결합 길이, g(r)', pre(d, 'analyze') ? '' : srv),
     t('cfg', '배치 나열', '대칭으로 다른 치환과 공공', srv || (siteOptions(d).length ? '' : '고를 수 있는 원자가 없습니다.')),
     t('relax', '원자 위치 풀기', model, srv || (!A.relax ? '서버에 구조 완화 모델이 없습니다.' : N > LIMIT.relax ? `원자 ${LIMIT.relax}개 이하만 풉니다.` : '')),
-    t('phonon', '포논', '감마점 진동 모드', srv || (!A.phonon ? '서버에 phonopy가 없습니다.' : N > LIMIT.phonon ? `원자 ${LIMIT.phonon}개 이하 셀만 계산합니다.` : '')),
+    t('phonon', '포논', '감마점 진동 모드', pre(d, 'phonon') ? '' : srv || (!A.phonon ? '서버에 phonopy가 없습니다.' : N > LIMIT.phonon ? `원자 ${LIMIT.phonon}개 이하 셀만 계산합니다.` : '')),
   ];
 }
 

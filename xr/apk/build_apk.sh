@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Crystal XR → Meta Quest 앱(APK). Meta가 지금 안내하는 방식(Bubblewrap, 몰입형 PWA)으로 만든다. Mac/Linux.
 #
-#   xr/apk/build_apk.sh <도메인> [APP_TOKEN] [버전번호]   (APP_TOKEN을 빼면 .env에서 읽는다. 버전만 줄 때는 토큰 자리에 "")
-#   예) xr/apk/build_apk.sh my-mac.tailXXXX.ts.net        (토큰은 .env의 APP_TOKEN, 버전 1)
+#   xr/apk/build_apk.sh <주소> [APP_TOKEN] [버전번호]   (버전만 줄 때는 토큰 자리에 "")
+#   제출용) xr/apk/build_apk.sh bj0322.github.io/postech_ai_xr_hackerthon26 "" 2
+#           화면은 GitHub Pages, AI 서버는 Hugging Face Space (docs/DEPLOY.md). 토큰을 넣지 않는다.
+#           assetlinks.json은 주소 뿌리(https://bj0322.github.io/.well-known/)에 있어야 한다: 끝에 안내가 나온다.
+#   개인 서버) xr/apk/build_apk.sh my-mac.tailXXXX.ts.net   (주소에 경로가 없으면 .env의 APP_TOKEN을 넣는다)
 #
 # 공개 주소는 ngrok 무료 주소를 쓰면 안 된다: 브라우저처럼 보이는 요청에 ngrok 경고 페이지(HTML)를 주는데,
 # Quest가 /.well-known/assetlinks.json 을 그렇게 받아 확인에 실패하고 앱을 바로 닫는다 (2026-12-06 실기기 확인).
@@ -21,15 +24,19 @@
 #      몰입형 앱은 이 확인이 실패하면 실행되지 않는다. 서버를 다시 켤 필요는 없다(요청마다 파일을 읽음).
 # 결과: xr/apk/crystal-xr.apk → adb install -r xr/apk/crystal-xr.apk
 #
-# APK는 서버 주소를 여는 껍데기다. 시연할 때 노트북 서버와 공개 주소(Tailscale Funnel)가 켜져 있어야 한다.
-# 토큰을 넣으면 APK 안 시작 주소에 들어가므로, 이 APK는 팀 밖에 나눠 주지 않는다.
+# APK는 화면 주소를 여는 껍데기다. 개인 서버로 만들면 노트북 서버와 공개 주소가 켜져 있어야 하고,
+# 제출용(GitHub Pages)으로 만들면 화면은 늘 열리고 AI 서버가 잠들어도 기본 구조는 그대로 보인다.
+# 토큰을 넣으면 APK 안 시작 주소에 들어가므로, 토큰이 든 APK는 팀 밖에 나눠 주지 않는다.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-domain="${1:?도메인을 주세요 (예: my-mac.tailXXXX.ts.net)}"
+site="${1:?주소를 주세요 (예: bj0322.github.io/postech_ai_xr_hackerthon26 또는 my-mac.tailXXXX.ts.net)}"
 token="${2:-}"
-# 토큰을 안 주면 저장소의 .env에서 APP_TOKEN을 읽는다 (긴 토큰을 명령줄에 붙여 넣지 않아도 되게)
+site="${site#http://}"; site="${site#https://}"; site="${site%/}"
+domain="${site%%/*}"
+path=""; [ "$site" != "$domain" ] && path="/${site#*/}"      # GitHub Pages 프로젝트 주소면 /저장소이름
+# 개인 서버(경로 없는 주소)에서 토큰을 안 주면 저장소의 .env에서 APP_TOKEN을 읽는다
 envf="$here/../../.env"
-if [ -z "$token" ] && [ -f "$envf" ]; then
+if [ -z "$token" ] && [ -z "$path" ] && [ -f "$envf" ]; then
   token="$( (grep -E '^[[:space:]]*APP_TOKEN[[:space:]]*=' "$envf" | tail -1 || true) | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//; s/^["'\'']//; s/["'\'']$//')"
   [ -n "$token" ] && echo ".env의 APP_TOKEN을 씁니다 (${#token}자)."
 fi
@@ -39,13 +46,18 @@ package="${PACKAGE:-com.crystalxr.amse208}"
 pass="${KEYSTORE_PASSWORD:-crystalxr-key}"     # 팀 안에서만 쓰는 시연용 키. 바꾸려면 KEYSTORE_PASSWORD=...
 command -v bubblewrap >/dev/null || { echo "bubblewrap이 없습니다: npm install --global @meta-quest/bubblewrap-cli"; exit 1; }
 
-domain="${domain#http://}"; domain="${domain#https://}"; domain="${domain%%/*}"
-base="https://$domain"
-start="/quest/index.html?app=1"                 # app=1: 앱이면 버튼 없이 바로 XR로 (index.js)
+root="https://$domain"                            # assetlinks.json은 여기(주소 뿌리)에 있어야 한다
+base="$root$path"                                # 화면 파일이 있는 곳
+start="$path/quest/index.html?app=1"             # app=1: 앱이면 버튼 없이 바로 XR로 (index.js)
 [ -n "$token" ] && start="$start&token=$token"
 
-curl -fsS -H 'ngrok-skip-browser-warning: 1' "$base/api/health" >/dev/null \
-  || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요."
+if [ -z "$path" ]; then
+  curl -fsS -H 'ngrok-skip-browser-warning: 1' "$base/api/health" >/dev/null \
+    || echo "경고: $base/api/health 에 접속할 수 없습니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요."
+else
+  curl -fsS "$base/config.js" | grep -q "api: 'https" \
+    || echo "경고: $base/config.js 에 AI 서버 주소가 없습니다. GitHub 저장소 설정의 Variables에 CX_API_URL을 넣고 Pages를 다시 배포하세요 (docs/DEPLOY.md)."
+fi
 
 # 아이콘은 이 컴퓨터에서 바로 준다: bubblewrap이 ngrok 주소로 받으면 ngrok 안내 페이지(HTML)가 와서
 # "invalid Content-Type text/html"로 멈추는 일이 있었다 (서버가 꺼졌거나 ngrok 무료 경고 페이지)
@@ -56,8 +68,8 @@ sleep 1
 ibase="http://127.0.0.1:$iport"
 curl -fsS -o /dev/null "$ibase/icons/icon-512.png" || { echo "아이콘을 이 컴퓨터에서 줄 수 없습니다 ($web/icons)."; exit 1; }
 ct="$(curl -sI "$base/icons/icon-512.png" | awk -F': ' 'tolower($1)=="content-type"{print $2}' | tr -d '\r')"
-al="$(curl -s -A 'Mozilla/5.0 (Linux; Android 12) Chrome/120' "$base/.well-known/assetlinks.json" | head -c 1)"
-[ "$al" = "[" ] || [ ! -f "$here/assetlinks.json" ] || echo "경고: 브라우저로 보면 $base/.well-known/assetlinks.json 이 JSON이 아닙니다 (ngrok 무료 경고 페이지?). 이러면 Quest에서 앱이 열리자마자 닫힙니다."
+al="$(curl -s -A 'Mozilla/5.0 (Linux; Android 12) Chrome/120' "$root/.well-known/assetlinks.json" | head -c 1)"
+[ "$al" = "[" ] || [ ! -f "$here/assetlinks.json" ] || echo "경고: 브라우저로 보면 $root/.well-known/assetlinks.json 이 JSON이 아닙니다 (ngrok 무료 경고 페이지?). 이러면 Quest에서 앱이 열리자마자 닫힙니다."
 [ "$ct" = "image/png" ] || echo "경고: $base 가 그림 대신 '$ct'를 돌려줍니다. 서버와 공개 주소(Tailscale Funnel)가 켜져 있는지 확인하세요 (APK는 만들어지지만 실행하려면 필요)."
 
 work="$here/build"; mkdir -p "$work"
@@ -123,5 +135,8 @@ cat > "$here/assetlinks.json" <<JSON
 JSON
 cp "$work/app-release-signed.apk" "$here/crystal-xr.apk"
 echo "완료: $here/crystal-xr.apk"
-echo "확인: $base/.well-known/assetlinks.json 이 열려야 앱이 실행됩니다."
+echo "확인: $root/.well-known/assetlinks.json 이 열려야 앱이 실행됩니다."
+if [ -n "$path" ]; then
+  echo "제출용 주소입니다. 방금 만든 $here/assetlinks.json 을 $domain 저장소의 .well-known/assetlinks.json 으로 올리세요 (docs/DEPLOY.md 4단계)."
+fi
 echo "설치: adb install -r \"$here/crystal-xr.apk\"  (Quest 개발자 모드 + USB 연결)"

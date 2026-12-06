@@ -325,7 +325,7 @@ function calcCard(P, d) {
 const VR_BODY = {
   anal(P, d) {
     const an = ANAL[d.mp];
-    if (!an || an === 'loading') { if (!an && A.online === true) queueMicrotask(() => agent.analyzeStructure(cur())); P.add(busyRow('계산 중…')); return; }
+    if (!an || an === 'loading') { if (!an && (A.online === true || agent.offlineHas('analyze', d.mp))) queueMicrotask(() => agent.analyzeStructure(cur())); P.add(busyRow('계산 중…')); return; }
     if (an.error) { P.add(txt(an.error, { fontSize: 18, color: BAD })); P.add(btn('다시 계산', () => agent.analyzeStructure(d, true), { size: 'sm' })); return; }
     P.add(row({ gap: 6, flexWrap: 'wrap' }, ...calc.colorModes(an).map(([k, l]) => btn(l, () => calc.setColor(k), { on: S.colorBy === k, size: 'sm' }))));
     const dim = (an.units?.label || '').replace(/·/g, ' ') + (an.units?.layers ? `, ${an.units.layers.axis}축 층 사이 ${an.units.layers.gap} Å` : '');
@@ -644,14 +644,14 @@ function setTab(d, mk) {
 const CW = 552, CH = 340, CS = 2;
 function measCard(d) {
   const kind = S.mtab, m = MEAS[agent.measKey(d.mp, kind, S.zone)], card = col({ gap: 10, backgroundColor: S2, borderRadius: 16, padding: 0 });
-  if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
+  if (!m && (A.online !== false || agent.offlineHas('measure', agent.measKey(d.mp, kind, S.zone)))) agent.measure(d.mp, kind, S.zone);
   if (kind === 'saed') {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = (S.zone || [0, 0, 1]).join();
     card.add(row({ gap: 8, padding: 12, paddingBottom: 0 }, txt('빔 방향', { fontSize: 17, color: T3 }),
       ...Z.map(v => { const b = btn(null, () => { S.zone = v; S.msel = null; agent.measure(d.mp, 'saed', v); emitView(); }, { on: v.join() === z, size: 'sm' });
         b.add(new UI.Text({ text: `[${v.map(x => x < 0 ? '-' + -x : x).join('')}]`, fontFamily: 'stix', fontSize: 20, lineHeight: 1.2 })); return b; })));
   }
-  if (A.online === false && !(m && m !== 'loading' && !m.error)) { card.add(txt('서버에 연결되어야 계산할 수 있습니다.', { fontSize: 19, color: T2, padding: 20 })); return card; }
+  if (A.online === false && (!m || m.error)) { card.add(txt('서버에 연결되어야 계산할 수 있습니다.', { fontSize: 19, color: T2, padding: 20 })); return card; }
   if (!m || m === 'loading') { card.add(row({ gap: 10, padding: 20 }, new LoaderCircle({ width: 24, height: 24, color: T2 }), txt('계산하는 중…', { fontSize: 19, color: T2 }))); return card; }
   if (m.error) { card.add(txt(m.error, { fontSize: 18, color: '#ff8ab4', padding: 20 })); return card; }
   const { canvas, hits } = canvasChart(kind, m, S.msel, CW * CS, CH * CS, { hex: isHex(d) });

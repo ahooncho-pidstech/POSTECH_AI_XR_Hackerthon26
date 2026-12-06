@@ -1,0 +1,35 @@
+# 화면(xr/web: 웹, 휴대폰, Quest 앱)을 GitHub Pages에 올린다. docs/DEPLOY.md 2단계.
+# config.js의 AI 서버 주소는 저장소 Variables의 CX_API_URL (예: https://아이디-crystal-xr.hf.space)로 바꿔 쓴다.
+name: Pages
+on:
+  push:
+    branches: [main, claude/clever-hypatia-v4bipn]
+    paths: ['xr/web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: 화면 파일 모으기
+        env: { API: '${{ vars.CX_API_URL }}' }
+        run: |
+          mkdir _site && cp -r xr/web/. _site/
+          touch _site/.nojekyll
+          if [ -n "$API" ]; then
+            printf "// 배포 때 만든 파일 (pages.yml). 키는 넣지 않는다.\nglobalThis.CX_CONFIG = { api: '%s' };\n" "${API%/}" > _site/config.js
+          else
+            echo "::warning::저장소 Variables에 CX_API_URL이 없습니다. AI 없이 기본 구조만 보이는 화면으로 올립니다."
+          fi
+          cat _site/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4

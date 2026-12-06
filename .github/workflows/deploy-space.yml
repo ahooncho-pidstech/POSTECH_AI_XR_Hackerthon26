@@ -1,0 +1,18 @@
+# 코드가 바뀌면 Hugging Face Space(AI 서버)를 새로 빌드시킨다. docs/DEPLOY.md 3단계.
+# 필요: 저장소 Secrets의 HF_TOKEN (Hugging Face 쓰기 토큰), Variables의 HF_SPACE (예: 아이디/crystal-xr). 없으면 건너뛴다.
+name: Space
+on:
+  push:
+    branches: [main, claude/clever-hypatia-v4bipn]
+    paths: ['*.py', 'xr/*.py', 'data/**', 'requirements-front.txt', 'deploy/hf-space/**']
+  workflow_dispatch:
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Space 다시 빌드
+        env: { HF_TOKEN: '${{ secrets.HF_TOKEN }}', SPACE: '${{ vars.HF_SPACE }}' }
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$SPACE" ]; then echo "::warning::HF_TOKEN 또는 HF_SPACE가 없어 건너뜁니다."; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/spaces/$SPACE/restart?factory=true"
+          echo "다시 빌드를 요청했습니다. 5~15분 걸립니다: https://huggingface.co/spaces/$SPACE"

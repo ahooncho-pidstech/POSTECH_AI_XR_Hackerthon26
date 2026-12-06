@@ -567,13 +567,60 @@ def stt():
 app = FastAPI(title="Crystal XR")
 
 
+# 요청 제한: 제출용 공개 서버에서는 APP_TOKEN 대신 이것으로 남용을 막는다 (사용자에게 토큰을 묻지 않는다).
+# 무거운 요청만 센다. 한 IP당 시간당 RATE_PER_HOUR, 서버 전체 하루 RATE_PER_DAY. 0이면 제한 없음.
+RATE_PATHS = ("/api/ask", "/api/stt", "/api/upload", "/api/relax", "/api/phonon", "/api/configs")
+RATE_PER_HOUR = int(os.environ.get("RATE_PER_HOUR", "120"))
+RATE_PER_DAY = int(os.environ.get("RATE_PER_DAY", "3000"))
+_rate_ip: dict[str, list[float]] = {}
+_rate_day: list[float] = []
+_rate_lock = threading.Lock()
+
+
+def _client_ip(request: Request) -> str:
+    # Hugging Face·Funnel 같은 프록시 뒤에서는 X-Forwarded-For의 첫 주소가 실제 사용자
+    fwd = request.headers.get("x-forwarded-for", "")
+    return (fwd.split(",")[0].strip() if fwd else "") or (request.client.host if request.client else "?")
+
+
+def _rate_ok(ip: str) -> str:
+    now = time.time()
+    with _rate_lock:
+        hits = [t for t in _rate_ip.get(ip, []) if now - t < 3600]
+        _rate_day[:] = [t for t in _rate_day if now - t < 86400]
+        if RATE_PER_HOUR and len(hits) >= RATE_PER_HOUR:
+            _rate_ip[ip] = hits
+            return "요청이 너무 많습니다. 한 시간쯤 뒤에 다시 시도하세요."
+        if RATE_PER_DAY and len(_rate_day) >= RATE_PER_DAY:
+            return "오늘 서버 사용량이 다 찼습니다. 내일 다시 시도하세요."
+        hits.append(now); _rate_ip[ip] = hits; _rate_day.append(now)
+        if len(_rate_ip) > 5000:     # 오래된 IP 정리
+            for k in [k for k, v in _rate_ip.items() if not v or now - v[-1] > 3600]:
+                _rate_ip.pop(k, None)
+    return ""
+
+
 @app.middleware("http")
 async def token_guard(request: Request, call_next):
-    if APP_TOKEN and request.url.path.startswith("/api/") and request.url.path != "/api/health":
-        tok = request.headers.get("x-app-token") or request.query_params.get("token")
-        if tok != APP_TOKEN:
-            return JSONResponse({"error": "invalid token"}, status_code=401)
+    path = request.url.path
+    if request.method != "OPTIONS" and path.startswith("/api/") and path != "/api/health":
+        if APP_TOKEN:
+            tok = request.headers.get("x-app-token") or request.query_params.get("token")
+            if tok != APP_TOKEN:
+                return JSONResponse({"error": "invalid token"}, status_code=401)
+        if path.startswith(RATE_PATHS):
+            why = _rate_ok(_client_ip(request))
+            if why:
+                return JSONResponse({"error": why}, status_code=429)
     return await call_next(request)
+
+
+# 화면을 다른 주소(GitHub Pages)에 둘 때: 그 주소만 이 서버를 부를 수 있게 한다. 쉼표로 여러 개
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+if CORS_ORIGINS:
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "OPTIONS"],
+                       allow_headers=["*"], max_age=86400)
 
 
 class AskBody(BaseModel):

@@ -1,0 +1,15 @@
+# 무료 Hugging Face Space는 48시간 동안 아무도 안 쓰면 잠든다. 하루 두 번 깨워 둔다. docs/DEPLOY.md 5단계.
+# GitHub은 정해진 시간 작업을 기본 브랜치(main)에 있는 이 파일로만 돌린다. main에 합친 뒤부터 동작한다.
+name: Keep alive
+on:
+  schedule: [{ cron: '17 3,15 * * *' }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { API: '${{ vars.CX_API_URL }}' }
+        run: |
+          [ -n "$API" ] || { echo "CX_API_URL이 없습니다."; exit 0; }
+          for i in 1 2 3 4 5 6; do curl -fsS -m 60 "${API%/}/api/health" && exit 0; sleep 60; done
+          echo "::warning::AI 서버가 6분 동안 답하지 않았습니다."

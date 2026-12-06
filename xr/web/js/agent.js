@@ -10,17 +10,36 @@ export async function measure(mp, kind, zone) {
   if (MEAS[key] && MEAS[key] !== 'loading' && !MEAS[key].error) return MEAS[key];
   if (MEAS[key] === 'loading') return null;
   MEAS[key] = 'loading'; emit('measure');
-  try { MEAS[key] = await api(`/api/measure/${mp}?kind=${kind}${z ? `&zone=${z.join(',')}` : ''}`); }
-  catch (e) { MEAS[key] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message }; }
+  try { MEAS[key] = (await offline('measure', key)) || await api(`/api/measure/${mp}?kind=${kind}${z ? `&zone=${z.join(',')}` : ''}`); }
+  catch (e) { MEAS[key] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결되면 계산합니다.' : e.message }; }
   emit('measure'); return MEAS[key];
 }
 export const measKey = (mp, kind, zone) => `${mp}|${kind}|${kind === 'saed' ? (zone || [0, 0, 1]).join(',') : ''}`;
 
 const QS = new URLSearchParams(location.search);
-const API = QS.get('api') || store.get('cx.api') || '';            // 기본: 같은 서버
+// 서버 주소: ?api= → 기기에 기억한 주소 → config.js(배포할 때 정함) → 같은 서버
+const CFG = globalThis.CX_CONFIG || {};
+const API = (QS.get('api') || store.get('cx.api') || CFG.api || '').replace(/\/$/, '');
 if (QS.get('api')) store.set('cx.api', QS.get('api'));
+// 토큰은 예전 APK·개인 서버용으로만 받는다. 사용자에게 묻지 않는다 (공개 서버는 요청 제한으로 막는다)
 let TOKEN = QS.get('token') || store.get('cx.token') || '';
 if (QS.get('token')) store.set('cx.token', QS.get('token'));
+
+// 화면 파일의 뿌리: Quest 앱은 /quest/ 아래에서 돌아 '../'
+let ROOT = '';
+export const setRoot = r => { ROOT = r; };
+// 미리 계산한 결과 (offline/index.json): 기본 구조의 측정·셀 분석·포논. 서버 없이도, 서버가 깨는 동안에도 바로 보인다
+let OFF = null, OFFIX = null;
+const offIndex = () => (OFF ||= fetch(ROOT + 'offline/index.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
+  .then(ix => { OFFIX = ix; emit('agent'); return ix; }));
+// 화면이 바로 판단할 때 쓰는 동기 버전 (목록을 받기 전에는 false)
+export const offlineHas = (kind, key) => !!OFFIX?.[kind]?.[key];
+export async function offline(kind, key) {
+  const f = (await offIndex())[kind]?.[key];
+  if (!f) return null;
+  try { const r = await fetch(ROOT + 'offline/' + f); return r.ok ? await r.json() : null; } catch { return null; }
+}
+export async function hasOffline(kind, key) { return !!(await offIndex())[kind]?.[key]; }
 
 async function api(path, opts = {}) {
   const headers = Object.assign({ 'ngrok-skip-browser-warning': '1' }, opts.headers);
@@ -29,11 +48,9 @@ async function api(path, opts = {}) {
 }
 async function handle(r) {
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) {
-    const t = prompt('서버 접속 토큰(APP_TOKEN)을 입력하세요');
-    if (t) { TOKEN = t; store.set('cx.token', t); }
-    throw new Error('접속 토큰이 필요합니다. 입력 후 다시 시도하세요.');
-  }
+  if (r.status === 401) throw new Error('서버가 이 앱의 접속을 받지 않습니다. 앱을 최신 버전으로 받아 주세요.');
+  if (r.status === 429) throw new Error(j.error || '요청이 너무 많습니다. 잠시 뒤 다시 시도하세요.');
+  if (r.status === 502 || r.status === 503) throw new Error('AI 서버가 깨어나는 중입니다. 1~2분 뒤 다시 시도하세요.');
   if (!r.ok) throw new Error(friendly(j.detail || j.error || `서버 오류 (HTTP ${r.status})`));
   return j;
 }
@@ -47,8 +64,11 @@ function friendly(m) {
 }
 
 export async function health() {
+  offIndex();
   try {
-    const r = await fetch(API + '/api/health', { headers: { 'ngrok-skip-browser-warning': '1' } });
+    // 잠든 서버는 깨는 데 오래 걸린다: 10초 넘게 답이 없으면 일단 '연결 안 됨'으로 두고 30초마다 다시 본다
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    const r = await fetch(API + '/api/health', { headers: { 'ngrok-skip-browser-warning': '1' }, signal: ac.signal }).finally(() => clearTimeout(t));
     const j = await r.json();
     A.online = !!j.ok; A.tokenRequired = !!j.token_required;
     A.relax = !!j.relax; A.mlip = j.mlip || ''; A.phonon = !!j.phonon;
@@ -242,10 +262,10 @@ export async function analyzeStructure(d, force = false) {
   if (ANAL[d.mp] === 'loading') return null;
   ANAL[d.mp] = 'loading'; emit('anal');
   try {
-    ANAL[d.mp] = await api('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    ANAL[d.mp] = (!edited(d) && await offline('analyze', d.mp)) || await api('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ base: baseOf(d) }) });
   } catch (e) {
-    ANAL[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message };
+    ANAL[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결되면 계산합니다.' : e.message };
   }
   emit('anal'); return ANAL[d.mp];
 }
@@ -290,11 +310,14 @@ export async function openConfig(d, cfg, meta) {
 }
 // ---------- 포논 진동 (/api/phonon, phonopy + MLIP) ----------
 export async function computePhonon(d, supercell = null) {
-  if (!editable(d) || !A.phonon) return null;
+  if (!editable(d)) return null;
+  // 기본 구조는 미리 계산한 결과를 먼저 쓴다 (서버 없이도 진동이 보인다)
+  const off = !edited(d) && !supercell && await hasOffline('phonon', d.mp);
+  if (!off && !A.phonon) return null;
   if (PHON[d.mp] === 'loading') return null;
   PHON[d.mp] = 'loading'; emit('phonon');
   try {
-    const r = await api('/api/phonon', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = (off && await offline('phonon', d.mp)) || await api('/api/phonon', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ base: baseOf(d), ...(supercell ? { supercell } : {}) }) });
     PHON[d.mp] = r;
     // 허수 모드가 있으면 첫 허수 모드, 아니면 가장 센 광학 모드를 바로 선택
@@ -303,7 +326,7 @@ export async function computePhonon(d, supercell = null) {
     S.phMode = im ? im.i : (opt ? opt.i : -1);
     S.phPlay = true; S.spin = false;
   } catch (e) {
-    PHON[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결할 수 없습니다.' : e.message };
+    PHON[d.mp] = { error: /fetch|NetworkError/i.test(e.message) ? '서버에 연결되면 계산합니다.' : e.message };
   }
   emit('phonon'); return PHON[d.mp];
 }

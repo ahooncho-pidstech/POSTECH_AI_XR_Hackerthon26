@@ -254,7 +254,7 @@ function renderCalc() {
   const el = $('pg-calc'); if (!el) return;
   const d = cur();
   if (!d || !calc.crystal(d)) { el.innerHTML = `<p class="calc-empty">결정 구조에서 계산할 수 있습니다.</p>`; return; }
-  if (S.calc === 'anal' && !ANAL[d.mp] && A.online === true) queueMicrotask(() => agent.analyzeStructure(cur()));
+  if (S.calc === 'anal' && !ANAL[d.mp] && (A.online === true || agent.offlineHas('analyze', d.mp))) queueMicrotask(() => agent.analyzeStructure(cur()));
   const sy = el.parentElement.scrollTop;
   el.innerHTML = calc.tools(d).map(t => {
     const open = S.calc === t.key && t.ok;
@@ -602,7 +602,7 @@ function measSVG(d, kind, w) {
 }
 function measDrawer(d) {
   const kind = S.mtab, m = mdata(d, kind);
-  if (!m && A.online !== false) agent.measure(d.mp, kind, S.zone);
+  if (!m && (A.online !== false || agent.offlineHas('measure', agent.measKey(d.mp, kind, S.zone)))) agent.measure(d.mp, kind, S.zone);
   let zones = '';
   if (kind === 'saed') {
     const Z = (m && m !== 'loading' && m.zones) || [[0, 0, 1], [0, 1, 1], [1, 1, 1]], z = S.zone || [0, 0, 1];
@@ -610,7 +610,7 @@ function measDrawer(d) {
   }
   const pick = S.msel?.hkl ? `<span class="readout"><b>${HKL(S.msel.hkl, d)}</b></span>` : S.msel?.el ? `<span class="readout"><b class="f">${esc(S.msel.el)}</b></span>` : `<span class="readout dim">${kind === 'eels' ? '흡수단을 선택하세요' : kind === 'sem' ? '면을 선택하세요' : '회절점을 선택하세요'}</span>`;
   const head = `<div class="dh">${mtabs()}${zones}${pick}${closeBtn('t:xrd')}</div>`;
-  if (A.online === false && !(m && m !== 'loading' && !m.error)) return head + `<p class="mnote">서버에 연결되면 표시됩니다.</p>`;
+  if (A.online === false && (!m || m.error)) return head + `<p class="mnote">서버에 연결되면 표시됩니다.</p>`;
   if (!m || m === 'loading') return head + `<p class="mnote busy"><span class="spin"></span>계산 중…</p>`;
   if (m.error) return head + `<p class="mnote bad">${esc(m.error)} <button class="ask-link" data-act="mretry">다시 시도</button></p>`;
   return head + `<div class="msvg" data-kind="${kind}" data-w="900">${measSVG(d, kind, 900)}</div><p class="mcap">${esc(measCaption(kind, m))}</p>`;
