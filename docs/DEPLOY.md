@@ -5,7 +5,7 @@
 | 맡는 것 | 어디서 | 비용 | 꺼지면 |
 |---|---|---|---|
 | 화면 (웹, 휴대폰, Quest 앱 `/quest/`) | GitHub Pages | 무료 | 꺼지지 않음 |
-| AI 서버 (`/api`: AI 답, 음성 인식, 검색, 원자 편집, 구조 풀기, 포논) | Hugging Face Space (Docker, 무료 CPU) | 무료 (Anthropic API 사용료만) | 48시간 안 쓰면 잠듦 |
+| AI 서버 (`/api`: AI 답, 음성 인식, 검색, 원자 편집, 구조 풀기, 포논) | Hugging Face Space (Docker, CPU basic) | HF PRO 월 9달러 + Anthropic API 사용료 | 48시간 안 쓰면 잠듦 |
 | 서버 깨우기 | GitHub Actions (하루 두 번 `/api/health`) | 무료 | — |
 
 AI 서버가 잠들었거나 꺼져 있어도 기본 구조 21개는 모든 탭이 그대로 보인다. 측정(TEM·EELS·SEM), 셀 분석, 포논 결과는 `xr/web/offline/`에 미리 계산해 두었다 (`xr/make_offline.py`). XRD는 화면이 직접 계산한다. 서버가 없을 때 할 수 없는 것은 AI 질문, 물질 검색, 원자 편집·풀기, 배치 나열이다. 이때 화면에는 "서버에 연결되지 않았습니다" 또는 "AI 서버가 깨어나는 중입니다. 1~2분 뒤 다시 시도하세요."가 나온다.
@@ -31,8 +31,10 @@ AI 서버가 잠들었거나 꺼져 있어도 기본 구조 21개는 모든 탭�
 ## 3. AI 서버: Hugging Face Space 만들기
 
 1. https://huggingface.co 가입 → 오른쪽 위 New → Space.
-   - Space name: `crystal-xr`, SDK: **Docker** (Blank), Hardware: CPU basic (무료), Public.
-2. Space의 Files → Add file → Upload files로 `deploy/hf-space/Dockerfile`과 `deploy/hf-space/README.md` 두 개를 올린다. README.md는 Space가 만든 것을 덮어쓴다.
+   - Space name: `crystal-xr`, SDK: **Docker** (Blank), Hardware: CPU basic, Public.
+   - 2026-12 기준 Docker Space는 PRO(월 9달러) 계정만 만들 수 있다. 무료 계정은 Static만 된다.
+   - 지금 쓰는 Space: `ahooncho/crystal-xr` → `https://ahooncho-crystal-xr.hf.space`
+2. GitHub의 `deploy/hf-space/`에서 두 파일을 받아(파일 열기 → Download raw file), Space의 Files → Add file → Upload files로 `deploy/hf-space/Dockerfile`과 `deploy/hf-space/README.md` 두 개를 올린다. README.md는 Space가 만든 것을 덮어쓴다.
 3. Space Settings → Variables and secrets → New secret:
    - `ANTHROPIC_API_KEY`
    - `MP_API_KEY`
