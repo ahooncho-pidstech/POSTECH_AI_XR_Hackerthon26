@@ -376,7 +376,7 @@ const VR_BODY = {
     if (!ph) { P.add(txt('원자를 조금씩 밀어 감마점 진동 모드를 구합니다. 수십 초 걸립니다.', { fontSize: 18, color: T2 })); P.add(btn('계산', () => agent.computePhonon(d), { Icon: Waves })); return; }
     if (ph === 'loading') { P.add(busyRow('계산 중…')); return; }
     if (ph.error) { P.add(txt(ph.error, { fontSize: 18, color: BAD })); P.add(btn('다시 계산', () => agent.computePhonon(d), { size: 'sm' })); return; }
-    P.add(row({ gap: 12 }, txt(ph.stable ? '안정, 허수 모드 없음' : `허수 모드 ${ph.imaginary_count}개`, { fontSize: 20, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
+    P.add(row({ gap: 12 }, txt(calc.phVerdict(ph).text, { fontSize: 20, fontWeight: 'semi-bold', color: ph.stable ? OK : BAD }),
       txt(`${(ph.supercell || []).join('×')} 초격자`, { fontSize: 17, color: T3 })));
     const modes = (ph.modes || []).filter(m => !m.acoustic);
     if (!modes.length) { P.add(txt('광학 모드가 없습니다.', { fontSize: 17, color: T3 })); return; }

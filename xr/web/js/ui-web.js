@@ -339,7 +339,7 @@ const CALC_BODY = {
     if (ph === 'loading') return spin('계산 중…');
     if (ph.error) return `<p class="err">${esc(ph.error)}</p><button class="btn sm" data-act="ph-run">다시 계산</button>`;
     const modes = (ph.modes || []).filter(m => !m.acoustic), th = ph.thermal;
-    const rows = [['결과', ph.stable ? '<b class="okc">안정</b>, 허수 모드 없음' : `<b class="badc">허수 모드 ${ph.imaginary_count}개</b>`],
+    const rows = [['결과', ((v) => `<b class="${v.ok ? 'okc' : 'badc'}">${v.text}</b>`)(calc.phVerdict(ph))],
       ['초격자', esc((ph.supercell || []).join('×'))],
       ...(th ? [['자유 에너지', `${th.free_energy_kj_mol} kJ/mol`], ['엔트로피', `${th.entropy_j_k_mol} J/(mol K)`], ['열용량', `${th.cv_j_k_mol} J/(mol K)`]] : [])];
     let h = `<dl class="kv r-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -613,7 +613,7 @@ function measDrawer(d) {
   if (A.online === false && (!m || m.error)) return head + `<p class="mnote">서버에 연결되면 표시됩니다.</p>`;
   if (!m || m === 'loading') return head + `<p class="mnote busy"><span class="spin"></span>계산 중…</p>`;
   if (m.error) return head + `<p class="mnote bad">${esc(m.error)} <button class="ask-link" data-act="mretry">다시 시도</button></p>`;
-  return head + `<div class="msvg" data-kind="${kind}" data-w="900">${measSVG(d, kind, 900)}</div><p class="mcap">${esc(measCaption(kind, m))}</p>`;
+  return head + `<div class="msvg" data-kind="${kind}" data-w="900">${measSVG(d, kind, 900)}</div>${kind === 'sem' && !m.wulff ? '' : `<p class="mcap">${esc(measCaption(kind, m))}</p>`}`;   // 표면 에너지가 없으면 위에 이미 쓴 안내를 되풀이하지 않는다
 }
 // 분자 π MO 에너지 준위 (Hückel): 아래 = 낮은 에너지(β < 0 이라 x가 클수록 아래), 누르면 그 ψ를 3D에
 function moDrawer(d) {

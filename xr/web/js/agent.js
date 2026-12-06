@@ -50,13 +50,14 @@ async function handle(r) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) throw new Error('서버가 이 앱의 접속을 받지 않습니다. 앱을 최신 버전으로 받아 주세요.');
   if (r.status === 429) throw new Error(j.error || '요청이 너무 많습니다. 잠시 뒤 다시 시도하세요.');
-  if (r.status === 502 || r.status === 503) throw new Error('AI 서버가 깨어나는 중입니다. 1~2분 뒤 다시 시도하세요.');
+  // 서버가 자기 오류(detail)를 준 502는 그 내용을 보여 준다. 내용 없는 502·503은 잠든 서버(Space)가 깨는 중
+  if ((r.status === 502 || r.status === 503) && !j.detail && !j.error) throw new Error('AI 서버가 깨어나는 중입니다. 1~2분 뒤 다시 시도하세요.');
   if (!r.ok) throw new Error(friendly(j.detail || j.error || `서버 오류 (HTTP ${r.status})`));
   return j;
 }
 // 서버가 돌려준 기술적 오류를 사용자가 할 일로 바꿔 보여 준다
 function friendly(m) {
-  if (/AuthenticationError|invalid.*(api|bearer|x-api-key)|401/i.test(m)) return 'AI 키가 올바르지 않습니다. 서버의 .env에서 ANTHROPIC_API_KEY를 확인하세요.';
+  if (/AuthenticationError|invalid.*(api|bearer|x-api-key)|401/i.test(m)) return 'AI 키가 올바르지 않습니다. 서버의 ANTHROPIC_API_KEY(.env 또는 Space Secrets)를 확인하세요.';
   if (/Overloaded|529|rate.?limit|429/i.test(m)) return 'AI가 바쁩니다. 잠시 후 다시 시도하세요.';
   if (/timeout|timed out/i.test(m)) return '응답 시간이 초과되었습니다. 다시 시도하세요.';
   if (/Materials Project|mp_api|MPRest/i.test(m)) return 'Materials Project에 연결할 수 없습니다.';

@@ -9,6 +9,15 @@ export const LIMIT = { combos: 300000, rank: 20, relax: 200, phonon: 48, n: 4 };
 const NOBLE = new Set(['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn']);
 const ALL_EL = SYMBOLS.slice(0, 83).filter(s => !NOBLE.has(s));       // H…Bi
 
+// 포논 결과 한 줄 판정 (웹·VR·Quest 공통). Γ점 허수 모드가 없어도 메쉬(브릴루앙 영역 안쪽)에 허수 진동이 있으면
+// 불안정이다 (예: 입방 SrTiO₃의 영역 경계 불안정). 그때 "허수 모드 0개"를 빨갛게 보여 주면 모순처럼 읽힌다.
+export function phVerdict(ph) {
+  if (ph.stable) return { ok: true, text: '안정, 허수 모드 없음' };
+  if (ph.imaginary_count > 0) return { ok: false, text: `Γ점 허수 모드 ${ph.imaginary_count}개` };
+  const n = ph.thermal?.mesh_imag_points || 0;
+  return { ok: false, text: `Γ점은 안정, 영역 안쪽 ${n}점에 허수 진동` };
+}
+
 export function comb(m, n) {
   if (n < 0 || n > m) return 0;
   let r = 1;
