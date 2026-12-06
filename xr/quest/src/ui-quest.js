@@ -225,16 +225,18 @@ function line(parts, o = {}) {
   // 각 조각의 자연 기준선(줄 상자 위에서). 아래첨자 dy는 기준선을 공통선 B보다 dy만큼 내린다
   const bl = ps.map(p => p.spacer ? 0 : (lh * p.fs) / 2 + BASE_AT * p.fs);
   const B = Math.max(...bl, 0);
-  const r = new UI.Container({ flexDirection: 'row', alignItems: 'flex-start', ...o });
+  const sub = Math.max(0, ...ps.map(p => p.dy || 0));
+  const r = new UI.Container({ flexDirection: 'row', alignItems: 'flex-start', ...(sub ? { paddingBottom: Math.ceil(sub) } : {}), ...o });
   ps.forEach((p, i) => {
     if (p.spacer) { r.add(new UI.Container({ flexGrow: 1, flexShrink: 1 })); return; }
+    const shift = B - bl[i] + (p.dy || 0);
     const t = T({ text: vrText(p.t), fontFamily: p.f || 'pretendard', fontSize: p.fs, lineHeight: lh, ...(p.w ? { fontWeight: p.w } : {}), ...(p.color ? { color: p.color } : {}),
-      ...(p.ml ? { marginLeft: p.ml } : {}), ...(p.width ? { width: p.width } : {}), wordBreak: 'keep-all', flexShrink: p.shrink ? 1 : 0 }, B - bl[i] + (p.dy || 0));
+      ...(p.ml ? { marginLeft: p.ml } : {}), ...(p.width ? { width: p.width } : {}), wordBreak: 'keep-all', flexShrink: p.shrink ? 1 : 0 }, p.bar ? 0 : shift);
     if (!p.bar) { r.add(t); return; }
     // 위에 줄: 숫자 윗면(기준선 - 대문자 높이) 위로 0.08 × 크기 띄워 그린다
-    const top = B - (CAP[p.f || 'stix'] + 0.08) * p.fs - Math.max(1.4, p.fs * 0.06);
+    const top = bl[i] - (CAP[p.f || 'stix'] + 0.08) * p.fs - Math.max(1.4, p.fs * 0.06);
     const w = p.fs * 0.42;
-    r.add(new UI.Container({ positionType: 'relative', flexShrink: 0 }).add(t,
+    r.add(new UI.Container({ positionType: 'relative', flexShrink: 0, marginTop: shift, marginBottom: -shift }).add(t,
       new UI.Container({ positionType: 'absolute', positionTop: top, positionLeft: '50%', marginLeft: -w / 2, width: w, height: Math.max(1.4, p.fs * 0.06), backgroundColor: p.color || 'rgba(255,255,255,0.93)' })));
   });
   return r;
@@ -507,7 +509,7 @@ function calcCard(P, d) {
     return;
   }
   // 뒤로: 꺾쇠와 제목을 한 버튼으로 (Horizon tertiary, 왼쪽 정렬)
-  P.add(btn(t.title, () => calc.setCalc(null), { Icon: ChevronLeft, variant: 'tertiary', alignSelf: 'flex-start', marginLeft: -12 }));
+  P.add(btn(t.title, () => calc.setCalc(null), { Icon: ChevronLeft, variant: 'tertiary', alignSelf: 'flex-start', paddingLeft: 0 }));
   VR_BODY[t.key](P, d);
 }
 // 선 그래프 하나 (캔버스 그림): 바닥선 하나, 눈금 글자 14, 선 2, 고른 점·눈금은 분홍. 계산 탭 g(r)·포논 상태밀도
@@ -657,7 +659,9 @@ function planeBox(d, compact = false) {
   const pv = planeView(d), I = pv.info;
   const step = j => col({ gap: 4, alignItems: 'center' },
     stepBtn(ChevronUp, () => { const h = [...S.hkl]; h[j] = Math.min(6, h[j] + 1); setPlane(h); }),
-    txt(S.hkl[j] < 0 ? '-' + -S.hkl[j] : String(S.hkl[j]), { fontSize: 32, fontFamily: 'stix', lineHeight: 1.1, color: S.plane ? BAD : 'rgba(255,255,255,0.93)' }),
+    // 숫자는 기준선 맞춤으로 아래로 조금 내려가므로 칸에 담는다 (아래 버튼과 겹치지 않게)
+    new UI.Container({ height: 40, alignItems: 'center', justifyContent: 'center' }).add(
+      txt(S.hkl[j] < 0 ? '-' + -S.hkl[j] : String(S.hkl[j]), { fontSize: 32, fontFamily: 'stix', lineHeight: 1.1, color: S.plane ? BAD : 'rgba(255,255,255,0.93)' })),
     stepBtn(ChevronDown, () => { const h = [...S.hkl]; h[j] = Math.max(-6, h[j] - 1); setPlane(h); }));
   const paren = c => txt(c, { fontSize: 32, color: T3, fontFamily: 'stix', lineHeight: 1.1 });
   const vals = col({ gap: 8, flexGrow: 1 });
@@ -909,11 +913,11 @@ function xrdChart(d, I, H = 210) {
     chart.add(T({ text: `흐린 막대: ${B.name}`, fontSize: 13, color: T3, positionType: 'absolute', positionLeft: 76, positionTop: 12 }));
   }
   for (const p of d.extra.xrd.peaks) {
-    const on = isOn(p), h = barH(p);
-    const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - 14, positionBottom: base, width: 28, height: H - base - 6,
-      flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
+    const on = isOn(p), h = barH(p), named = top.includes(p.two_theta) || on, cw = Math.max(28, named ? Math.ceil(lw(p)) : 0);
+    const hit = new UI.Container({ positionType: 'absolute', positionLeft: X(p.two_theta) - cw / 2, positionBottom: base, width: cw, height: H - base - 6,
+      flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 9, borderRadius: 8, hover: { backgroundColor: 'rgba(255,255,255,0.08)' },
       onClick: () => (on ? setPlane(S.hkl, false) : setPlane(p.hkl)), cursor: 'pointer' });
-    if (top.includes(p.two_theta) || on) hit.add(T({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
+    if (named) hit.add(T({ text: vrText(hklText(p.hkl, d).replace(/[() ]/g, '')), fontFamily: 'stix', fontSize: 16, fontWeight: on ? 'semi-bold' : 'normal', color: on ? '#ff8ab4' : T2, wordBreak: 'keep-all' }));
     hit.add(new UI.Container({ width: on ? 5 : 3, height: h, borderRadius: 1.5, backgroundColor: on ? '#ff8ab4' : 'rgba(255,255,255,0.9)' }));
     chart.add(hit);
   }
