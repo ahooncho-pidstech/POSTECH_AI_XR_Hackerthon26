@@ -172,7 +172,7 @@ function buildMoire(d) {
     if (layer === 1) { g.rotation.z = THREE.MathUtils.degToRad(S.twist); moireTop = g; }
     model.add(g);
   }
-  root.rotation.set(-0.35, 0, 0);
+  root.rotation.set(-0.35, 0, 0); pivA?.rotation.set(0, 0, 0);   // 앞 구조의 자동 회전이 남으면 층이 옆으로 누워 보인다
 }
 function setTwistVisual() { if (moireTop) moireTop.rotation.z = THREE.MathUtils.degToRad(S.twist); }
 
