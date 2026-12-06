@@ -52,7 +52,7 @@ export const hasXRD = d => !!d.extra?.xrd?.peaks?.length && ['bulk', 'upload', '
 export function xrdBefore(d) {
   const id = d?.extra?.relaxed_from || d?.extra?.edit?.root;
   const p = (id && id !== d.mp && DATA.find(x => x.mp === id)) || (d?.extra?.edit && d._base) || null;
-  return p?.extra?.xrd?.peaks?.length ? { name: p.extra?.relax ? '완화 전' : '편집 전', peaks: p.extra.xrd.peaks } : null;
+  return p?.extra?.xrd?.peaks?.length ? { name: d.extra?.relaxed_from ? '완화 전' : '편집 전', peaks: p.extra.xrd.peaks } : null;
 }
 export const hasPlanes = d => ['bulk', 'upload', 'supercell', 'defect'].includes(kindOf(d));
 // 배위 다면체: 음이온(O·F·Cl·S…)이 있고 다른 원소가 있는 구조. 실제로 그릴 다면체가 있는지는 scene.js가 계산해 d._poly에 적는다
