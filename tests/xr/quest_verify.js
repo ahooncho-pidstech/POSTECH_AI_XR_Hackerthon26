@@ -62,6 +62,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
     // 측정 결과는 measure 탭이 서버에 직접 묻는다: 그림이 뜰 때까지
     await until(() => Object.entries(window.__MEAS).some(([k, v]) => k.includes(window.__S.mtab) && v && v !== 'loading'));
     await sleep(1500); await shot(`측정_${nm}`, 'left');
+    if (mk === 'eels') { await ev(() => window.__vr().eels('low')); await sleep(1000); await shot('측정_EELS_저손실', 'left'); }
   }
   // 4. 계산 (Si)
   await sel('Si'); await tab('calc'); await shot('계산_목록', 'left');

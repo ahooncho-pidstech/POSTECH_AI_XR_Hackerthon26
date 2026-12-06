@@ -24,6 +24,7 @@
 - APK는 Meta가 지금 안내하는 Bubblewrap(몰입형 PWA)으로 `xr/apk/build_apk.sh`. 옛 `ovr-platform-util create-pwa` 방식은 지웠습니다.
 - 패널 코드는 `xr/quest/src/ui-quest.js` (옛 `panels.js`는 없음). 웹 VR 화면(`ui-vr.js`)의 기능(측정, 계산, 원자 편집, 오비탈, 모아레)을 모두 갖춤. 기능별 검증 사진: `node tests/xr/quest_verify.js http://localhost:8000/quest/` → `docs/verify/quest/`.
 - 사용자 평가(2026-12-06): 왼쪽 패널과 EELS 그래프가 아직 매우 마음에 들지 않음. 다음 세션에서 다시 디자인할 것.
+  - 원인: 구현이 v4 시안(`docs/mockups/quest_left_v4.png`)과 달랐음. EELS는 웹용 `measure.js` 다크 캔버스를 그대로 써서 패널 안에 검은 상자, 제목과 값이 반복됨. 2026-12-06 고침: EELS는 칩(저손실 | 흡수단) → 큰 값 한 줄 → `lineChart` 하나 (상자 없음, 선 2, 분홍 세로선에 '흡수단 535.3 eV' / '플라즈몬 26.5 eV', 0 eV에 '투과 빔'), XRD는 상자 없이 막대 3, 소멸 반사는 바닥선 위 빈 동그라미(누르면 그 면), 축 제목은 아래 오른쪽. 측정 카드의 회색 바탕도 뺌. 시안과 다르게 구현하지 말 것.
 - 2026-12-06 사용자 Mac에서 APK를 만들어 Quest 실기기에 설치함. 겪은 문제와 해결:
   - bubblewrap이 JDK와 Android SDK 압축 풀기에서 말없이 끝남 → brew openjdk@17과 Google commandlinetools zip을 직접 두고 `~/.bubblewrap/config.json`에 경로 지정. Mac에서 jdkPath는 `.../openjdk.jdk`까지(`Contents/Home`은 bubblewrap이 붙임).
   - ngrok 무료 주소는 브라우저 요청에 경고 HTML을 줘서 Quest의 assetlinks 확인이 실패, 앱이 열리자마자 닫힘 → Tailscale Funnel(`tailscale funnel --bg 8000`)로 바꿈.
