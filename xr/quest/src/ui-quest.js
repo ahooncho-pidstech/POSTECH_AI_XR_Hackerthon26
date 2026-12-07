@@ -1007,4 +1007,8 @@ function pickMeas(a, v) {
   else { const again = S.msel?.el === v; S.msel = again ? null : { el: v }; S.hlEl = again ? null : v; }
   emitView();
 }
-export const vrDebug = () => ({ eels: k => { eelsOne[cur().mp] = k; renderLeft(); }, renderMs, root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, openSec: (...k) => { openSec = new Set(k); renderLeft(); }, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
+// aiState: AI 창 글(쓰는 중이면 그 글, 아니면 마지막 답)과 그 스크롤 위치 (tests/xr/quest_iwsdk.js)
+const aiScroller = () => { let f = null; panels.right?.traverse(o => { if (!f && scrollers.has(o)) f = o; }); return ai.liveSc || f; };
+export const vrDebug = () => ({ eels: k => { eelsOne[cur().mp] = k; renderLeft(); },
+  aiState: () => { const sc = aiScroller(); return { text: A.busy ? agent.liveText() : (A.thread[A.thread.length - 1]?.a || ''), busy: !!A.busy,
+    y: sc?.scrollPosition.peek()?.[1] || 0, max: sc?.maxScrollPosition?.peek?.()?.[1] || 0, rec: !!A.rec }; }, renderMs, root, panels, groups, pointers, ai, openPicker, showHint, setTab, tab: () => tab, calc, agent, openSec: (...k) => { openSec = new Set(k); renderLeft(); }, planeDial: v => { planeDial = v; renderLeft(); }, setCalc: calc.setCalc, openCalc: v => { vrCalc = v !== false; renderLeft(); renderStrip(); } });
